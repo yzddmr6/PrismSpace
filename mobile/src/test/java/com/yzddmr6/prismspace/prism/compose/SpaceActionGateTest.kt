@@ -30,6 +30,7 @@ class SpaceActionGateTest {
             SpaceUsability.Suspended to FailureReason.SpacePaused,
             SpaceUsability.LockedNeedsUnlock to FailureReason.SpaceLocked,
             SpaceUsability.BridgeNotReady to FailureReason.SpaceDisconnected,
+            SpaceUsability.Incomplete to FailureReason.SpaceIncomplete,
             SpaceUsability.Unknown to FailureReason.SpaceStateUnknown,
         )
         SpaceUsability.entries.forEach { usability ->

@@ -81,7 +81,7 @@ class FailureCarrierTest {
         assertEquals(SpaceUsability.NotProvisioned, spaceCauseOf(FailureReason.SpaceMissing))
         assertEquals(SpaceUsability.LockedNeedsUnlock, spaceCauseOf(FailureReason.SpaceLocked))
         assertEquals(SpaceUsability.BridgeNotReady, spaceCauseOf(FailureReason.SpaceDisconnected))
-        assertEquals(SpaceUsability.BridgeNotReady, spaceCauseOf(FailureReason.SpaceIncomplete))
+        assertEquals(SpaceUsability.Incomplete, spaceCauseOf(FailureReason.SpaceIncomplete))
         val locked = PendingFailure(1, Failure(FailureReason.SpaceLocked, "x"))
         assertFalse(isCauseResolved(locked, SpaceUsability.LockedNeedsUnlock))
         assertTrue(isCauseResolved(locked, SpaceUsability.Usable))

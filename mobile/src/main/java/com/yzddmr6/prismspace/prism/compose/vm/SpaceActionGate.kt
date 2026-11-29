@@ -20,6 +20,7 @@ fun spaceUsabilityReason(usability: SpaceUsability): FailureReason? = when (usab
     SpaceUsability.Suspended -> FailureReason.SpacePaused
     SpaceUsability.LockedNeedsUnlock -> FailureReason.SpaceLocked
     SpaceUsability.BridgeNotReady -> FailureReason.SpaceDisconnected
+    SpaceUsability.Incomplete -> FailureReason.SpaceIncomplete
     SpaceUsability.Unknown -> FailureReason.SpaceStateUnknown
 }
 

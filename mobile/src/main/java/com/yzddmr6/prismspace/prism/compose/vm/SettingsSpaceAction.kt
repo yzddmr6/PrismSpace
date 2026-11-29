@@ -95,6 +95,7 @@ private fun bridgeCauseSummary(cause: SpaceBridgeCause?): Int = when (cause) {
 internal fun spaceDisabledReasonRes(usability: SpaceUsability): Int? = when (usability) {
     SpaceUsability.LockedNeedsUnlock -> R.string.lz_set_suspend_disabled_locked
     SpaceUsability.BridgeNotReady -> R.string.lz_set_suspend_disabled_bridge
+    SpaceUsability.Incomplete -> R.string.lz_set_disabled_incomplete
     SpaceUsability.Suspended -> R.string.lz_set_suspend_disabled_paused
     SpaceUsability.Unknown -> R.string.lz_set_disabled_unknown
     SpaceUsability.Usable, SpaceUsability.NotProvisioned -> null

@@ -15,7 +15,8 @@ class SpaceUsabilityTest {
         assertEquals(SpaceUsability.NotProvisioned, spaceUsabilityFromState(SpaceState.OrphanProfile(userId), userId))
         assertEquals(SpaceUsability.NotProvisioned, spaceUsabilityFromState(SpaceState.ForeignProfile(999), userId))
         assertEquals(SpaceUsability.Unknown, spaceUsabilityFromState(SpaceState.Provisioning(userId), userId))
-        assertEquals(SpaceUsability.BridgeNotReady, spaceUsabilityFromState(SpaceState.HalfProvisioned(userId, true), userId))
+        // F17: incomplete, not disconnected.
+        assertEquals(SpaceUsability.Incomplete, spaceUsabilityFromState(SpaceState.HalfProvisioned(userId, true), userId))
         assertEquals(SpaceUsability.LockedNeedsUnlock, spaceUsabilityFromState(SpaceState.Locked(userId), userId))
         assertEquals(SpaceUsability.Suspended, spaceUsabilityFromState(SpaceState.Inactive(userId), userId))
         assertEquals(
@@ -23,6 +24,18 @@ class SpaceUsabilityTest {
             spaceUsabilityFromState(SpaceState.BridgeDown(userId, SpaceBridgeCause.TimedOut), userId),
         )
         assertEquals(SpaceUsability.Usable, spaceUsabilityFromState(SpaceState.Healthy(userId), userId))
+    }
+
+    /** F17: the gate of a half-created space names the same reason and way out as its primary action. */
+    @Test fun `a half-created space gates with space_incomplete and continue-setup, matching its primary action`() {
+        val state = SpaceState.HalfProvisioned(18, resumable = true, prismIsOwner = true)
+        val gate = com.yzddmr6.prismspace.prism.compose.vm.spaceActionGate(spaceUsabilityFromState(state, 18), "test.op")
+        assertEquals(com.yzddmr6.prismspace.failure.FailureReason.SpaceIncomplete, gate.failure?.reason)
+        assertEquals(com.yzddmr6.prismspace.prism.compose.space.stateFailureReason(state), gate.failure?.reason)
+        assertEquals(com.yzddmr6.prismspace.prism.compose.space.SpaceAction.ContinueSetup,
+            com.yzddmr6.prismspace.prism.compose.space.primaryAction(state))
+        assertEquals(com.yzddmr6.prismspace.failure.FailureAction.RepairSpace,
+            com.yzddmr6.prismspace.failure.FailureReason.SpaceIncomplete.defaultAction)
     }
 
     @Test fun `healthy remains usable without consulting an expiring bridge cache`() {

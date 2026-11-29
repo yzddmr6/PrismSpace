@@ -87,7 +87,8 @@ internal fun spaceCauseOf(reason: FailureReason): SpaceUsability? = when (reason
     FailureReason.SpaceMissing -> SpaceUsability.NotProvisioned
     FailureReason.SpacePaused, FailureReason.SpaceActivationDeclined -> SpaceUsability.Suspended
     FailureReason.SpaceLocked -> SpaceUsability.LockedNeedsUnlock
-    FailureReason.SpaceDisconnected, FailureReason.SpaceIncomplete -> SpaceUsability.BridgeNotReady
+    FailureReason.SpaceDisconnected -> SpaceUsability.BridgeNotReady
+    FailureReason.SpaceIncomplete -> SpaceUsability.Incomplete
     FailureReason.SpaceStateUnknown -> SpaceUsability.Unknown
     else -> null
 }
