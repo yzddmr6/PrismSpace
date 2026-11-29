@@ -107,13 +107,6 @@ class SpaceInventoryParsersTest {
         assertTrue(command.contains("pm list packages --user 999 '$PRISM'"))
     }
 
-    @Test fun `listed user ids come from pm list users`() {
-        assertEquals(setOf(0, 25), parseListedUserIds(listOf("Users:", "\tUserInfo{0:Owner:4c13} running", "\tUserInfo{25:双开空间:1030} running")))
-        assertEquals(emptySet<Int>(), parseListedUserIds(listOf("Users:")))
-        assertNull(parseListedUserIds(null))
-        assertNull(parseListedUserIds(listOf("Error: something")))
-    }
-
     @Test fun `user kinds come from the platform type only`() {
         assertEquals(UserKind.Managed, userKindOf("android.os.usertype.profile.MANAGED"))
         assertEquals(UserKind.Clone, userKindOf("android.os.usertype.profile.CLONE"))

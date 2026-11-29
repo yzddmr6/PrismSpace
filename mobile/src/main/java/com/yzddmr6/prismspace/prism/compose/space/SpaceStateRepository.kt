@@ -313,10 +313,14 @@ private class SpaceStateFactCollector(private val appContext: Context) {
         } else null
         // The one probe → state mapping: no health (the probe was not made, failed, or got no answer
         // before this profile ever answered) is "not known yet" (null, NotChecked), never "down".
-        val bridgeReady = cachedHealth?.available
+        val probedReady = cachedHealth?.available
         // The profile's own answer is the only source of "provisioning complete" (the marker is not):
         // asked whenever the bridge to a profile carrying our package is up, marked or not.
-        val exact = if (!foreign && packagePresent == true && bridgeReady == true) exactProfileFacts(profile) else null
+        val exact = if (!foreign && packagePresent == true && probedReady == true) exactProfileFacts(profile) else null
+        // No answer to that question is the bridge not having answered yet ("checking"), not an
+        // unreadable fact: the state stays BridgeDown(NotChecked) until the profile answers.
+        val unanswered = probedReady == true && exact == null
+        val bridgeReady = if (unanswered) null else probedReady
         if (exact?.profileOwner == true && exact.provisionComplete == true) {
             SpaceProvisioningTracker.finished(ProvisioningEndSignal.ProvisioningProbe)
         }
@@ -330,7 +334,7 @@ private class SpaceStateFactCollector(private val appContext: Context) {
             unlocked = unlocked,
             quietMode = quiet,
             bridgeReady = bridgeReady,
-            bridgeCause = cachedHealth?.ping?.toBridgeCause() ?: SpaceBridgeCause.NotChecked,
+            bridgeCause = if (unanswered) SpaceBridgeCause.NotChecked else cachedHealth?.ping?.toBridgeCause() ?: SpaceBridgeCause.NotChecked,
             // Without the profile's own answer, the latest user-triggered inventory may know the owner.
             profileOwner = exact?.profileOwner ?: inventoryOwnerFact(userId),
             provisionComplete = exact?.provisionComplete,

@@ -166,12 +166,3 @@ fun parsePackagePresence(lines: List<String>?, packageName: String): Map<Int, Bo
     close()
     return result
 }
-
-private val LISTED_USER = Regex("""UserInfo\{(\d+):""")
-
-/** `pm list users` → the listed user ids; null when there was no output to read. */
-fun parseListedUserIds(lines: List<String>?): Set<Int>? {
-    if (lines.isNullOrEmpty()) return null
-    val ids = lines.flatMap { line -> LISTED_USER.findAll(line).map { it.groupValues[1].toInt() }.toList() }.toSet()
-    return ids.takeIf { it.isNotEmpty() || lines.any { it.contains("Users:") } }
-}
