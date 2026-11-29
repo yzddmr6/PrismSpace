@@ -1,6 +1,8 @@
 package com.yzddmr6.prismspace.prism.compose.vm
 
 import com.yzddmr6.prismspace.mobile.R
+import com.yzddmr6.prismspace.prism.compose.space.KnownSpace
+import com.yzddmr6.prismspace.prism.compose.space.OwnerFact
 import com.yzddmr6.prismspace.prism.compose.space.SpaceAction
 import com.yzddmr6.prismspace.prism.compose.space.SpacePresentation
 import com.yzddmr6.prismspace.prism.compose.space.SpacePresentationKind
@@ -21,6 +23,7 @@ internal fun spaceActionLabelRes(action: SpaceAction): Int? = when (action) {
     SpaceAction.Create -> R.string.lz_set_create_title
     SpaceAction.ContinueSetup -> R.string.lz_set_continue_title
     SpaceAction.DeleteAndRecreate -> R.string.lz_set_recreate_title
+    SpaceAction.SlotHeldByOther -> R.string.lz_set_slot_held_action
     SpaceAction.Resume -> R.string.lz_set_resume_title
     SpaceAction.Unlock -> R.string.lz_set_unlock_title
     SpaceAction.Reconnect -> R.string.lz_set_reconnect_title
@@ -32,14 +35,22 @@ internal fun settingsSpaceAction(
     presentation: SpacePresentation,
     res: StringResolver,
     isMiui: Boolean = false,
+    primary: KnownSpace? = null,
+    appLabel: (String) -> String = { it },
 ): SettingsSpaceAction {
     fun text(id: Int) = res(id, emptyArray())
-    val action = primaryAction(presentation)
+    val action = primaryAction(presentation, primary)
     val label = spaceActionLabelRes(action)?.let(::text)
     return when (action) {
         SpaceAction.Create -> SettingsSpaceAction(action, label!!, text(R.string.lz_set_create_summary), true)
         SpaceAction.ContinueSetup -> SettingsSpaceAction(action, label!!, text(R.string.lz_set_continue_summary), true)
         SpaceAction.DeleteAndRecreate -> SettingsSpaceAction(action, label!!, text(R.string.lz_set_recreate_summary), true)
+        SpaceAction.SlotHeldByOther -> SettingsSpaceAction(
+            action,
+            text(R.string.lz_set_slot_held_title),
+            slotHeldSummary(primary?.owner, res, appLabel),
+            true,
+        )
         SpaceAction.Resume -> SettingsSpaceAction(action, label!!, text(R.string.lz_set_resume_summary), true)
         SpaceAction.Unlock -> SettingsSpaceAction(action, label!!, text(R.string.lz_set_unlock_summary), true)
         SpaceAction.Reconnect -> SettingsSpaceAction(
@@ -60,6 +71,11 @@ internal fun settingsSpaceAction(
         }
     }
 }
+
+/** "这个空间由 <应用名> 管理，占用了工作资料名额…" — the same wording family as the "other spaces" rows. */
+internal fun slotHeldSummary(owner: OwnerFact?, res: StringResolver, appLabel: (String) -> String): String =
+    if (owner is OwnerFact.Package) res(R.string.lz_set_slot_held_summary, arrayOf(appLabel(owner.packageName)))
+    else res(R.string.lz_set_slot_held_summary_unknown, emptyArray())
 
 private fun bridgeCauseSummary(cause: SpaceBridgeCause?): Int = when (cause) {
     SpaceBridgeCause.PermissionDenied -> R.string.lz_set_reconnect_permission_denied

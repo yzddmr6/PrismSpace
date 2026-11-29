@@ -13,6 +13,7 @@ import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.prism.compose.nav.AppLaunchSignals
 import com.yzddmr6.prismspace.prism.compose.vm.ActionFeedback
 import com.yzddmr6.prismspace.prism.compose.vm.AppFeedbackBus
+import com.yzddmr6.prismspace.prism.compose.vm.slotHolderLabel
 import com.yzddmr6.prismspace.prism.failure.FailureCenter
 import com.yzddmr6.prismspace.prism.service.ProfileEntryLauncher
 import com.yzddmr6.prismspace.prism.service.ProfileRecoveryService
@@ -80,6 +81,7 @@ object SpaceActionRunner {
         nowMs = SystemClock::elapsedRealtime,
         sleep = { delay(it) },
         log = { DiagnosticLog.i(TAG, it) },
+        primary = { currentSpaceCatalog(context).firstOrNull { it.category == SpaceCategory.Mine } },
     )
 
     private suspend fun perform(context: Context, action: SpaceAction, state: SpaceState): ActionStep {
@@ -92,6 +94,8 @@ object SpaceActionRunner {
                 AppLaunchSignals.signalOpenRunMode()   // the Settings tab, whose space section runs the plan
                 ActionStep.HandedOff
             }
+            // Not deletable by PrismSpace: say who holds the slot; its next step is system settings.
+            SpaceAction.SlotHeldByOther -> failed(FailureReason.WorkProfileSlotOccupied, "owner is another app")
             SpaceAction.Resume -> {
                 val profile = UserHandles.of(userId ?: return failed(FailureReason.SpaceMissing, "no user"))
                 val ok = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
@@ -142,7 +146,13 @@ object SpaceActionRunner {
             is SpaceActionOutcome.Healthy -> AppFeedbackBus.emit(
                 ActionFeedback(PrismLocale.wrap(context).getString(R.string.lz_space_action_healthy), isError = false),
             )
-            is SpaceActionOutcome.Failed -> FailureCenter.report(context, outcome.failure, action = nextStepAfter(outcome))
+            is SpaceActionOutcome.Failed -> FailureCenter.report(
+                context,
+                outcome.failure,
+                subject = if (outcome.failure.reason == FailureReason.WorkProfileSlotOccupied)
+                    currentSpaceCatalog(context).firstOrNull { it.category == SpaceCategory.Mine }?.let { slotHolderLabel(context, it) } else null,
+                action = nextStepAfter(outcome),
+            )
             is SpaceActionOutcome.HandedOff, is SpaceActionOutcome.NothingToDo, is SpaceActionOutcome.Superseded -> Unit
         }
     }

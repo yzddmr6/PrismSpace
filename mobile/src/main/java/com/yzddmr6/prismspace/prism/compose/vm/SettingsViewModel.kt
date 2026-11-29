@@ -686,16 +686,18 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             res = prismResolver(getApplication()),
         )
         val freezeState = observeSpaceFreezeState(context, presentation.kind)
-        val spaceAction = settingsSpaceAction(
-            presentation,
-            prismResolver(context),
-            isMiui = com.yzddmr6.prismspace.util.RomVariants.isMiui(),
-        )
         val mode = capRepo.selectedMode.value
         val catalog = parentSideSpaces(
             isParentProfile = Users.isParentProfile(),
             lookup = { currentSpaceCatalog(context) },
             onFailure = { DiagnosticLog.w(TAG, "space catalogue unavailable", it) },
+        )
+        val spaceAction = settingsSpaceAction(
+            presentation,
+            prismResolver(context),
+            isMiui = com.yzddmr6.prismspace.util.RomVariants.isMiui(),
+            primary = catalog.firstOrNull { it.category == SpaceCategory.Mine },
+            appLabel = { ownerAppLabel(context, it) },
         )
         val dual = spaceRepo.dualSpace()
         val usability = dual?.let { spaceRepo.usabilityOf(it) } ?: SpaceUsability.NotProvisioned

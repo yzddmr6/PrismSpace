@@ -57,6 +57,25 @@ class SettingsSpaceActionTest {
         }
     }
 
+    @Test fun aSpaceOwnedByAnotherAppIsAHeldSlotNamingTheOwner() {
+        val owned = com.yzddmr6.prismspace.prism.compose.space.KnownSpace(
+            userId = 22, category = com.yzddmr6.prismspace.prism.compose.space.SpaceCategory.Mine,
+            kind = com.yzddmr6.prismspace.prism.compose.space.UserKind.Managed,
+            owner = com.yzddmr6.prismspace.prism.compose.space.OwnerFact.Package("com.example.mdm"),
+            prismInstalled = true, parentIsCurrent = true, disabled = null, partial = false, visible = true,
+            entryLaunchable = false, state = null, scope = com.yzddmr6.prismspace.prism.compose.space.DeletionScope.OutOfScope,
+        )
+        val resolver: (Int, Array<out Any>) -> String = { id, args -> "$id:${args.joinToString()}" }
+        val action = settingsSpaceAction(
+            presentSpace(SpaceState.HalfProvisioned(22, resumable = false, prismIsOwner = false)), resolver,
+            primary = owned, appLabel = { "MDM" },
+        )
+        assertEquals(SpaceAction.SlotHeldByOther, action.action)
+        assertEquals("${R.string.lz_set_slot_held_title}:", action.title)
+        assertEquals("${R.string.lz_set_slot_held_summary}:MDM", action.summary)
+        assertTrue(action.enabled)
+    }
+
     @Test fun bridgeFailureCopyRetainsTheClassifiedCause() {
         val denied = row(SpaceState.BridgeDown(22, SpaceBridgeCause.PermissionDenied))
         val timeout = row(SpaceState.BridgeDown(22, SpaceBridgeCause.TimedOut))

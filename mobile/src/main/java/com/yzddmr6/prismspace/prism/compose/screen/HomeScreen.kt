@@ -183,6 +183,7 @@ fun HomeScreen(nav: NavHostController) {
                                     SpaceAction.Create -> PrismIcons.Add
                                     SpaceAction.Resume -> PrismIcons.Play
                                     SpaceAction.DeleteAndRecreate -> PrismIcons.Trash
+                                    SpaceAction.SlotHeldByOther -> PrismIcons.Info
                                     SpaceAction.Retry -> PrismIcons.Refresh
                                     SpaceAction.ContinueSetup, SpaceAction.Unlock, SpaceAction.Reconnect, SpaceAction.None -> PrismIcons.Wrench
                                 },

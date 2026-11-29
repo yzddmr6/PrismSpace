@@ -73,4 +73,8 @@
     <string name="lz_pf_conn_ok_summary">主空間已可以管理這裡的分身。</string>
     <string name="lz_pf_conn_down">暫未連上主空間</string>
     <string name="lz_pf_conn_down_summary">回到主空間後點「重新連線雙開空間」再試一次。</string>
+    <string name="lz_set_slot_held_title">名額被其他應用程式佔用</string>
+    <string name="lz_set_slot_held_action">查看如何移除</string>
+    <string name="lz_set_slot_held_summary">這個空間由 %1$s 管理，佔用了工作資料夾名額，需在該應用程式或系統設定中移除。</string>
+    <string name="lz_set_slot_held_summary_unknown">這個空間不歸 PrismSpace 管理，佔用了工作資料夾名額，需在管理它的應用程式或系統設定中移除。</string>
 </resources>

@@ -4,8 +4,12 @@ import com.yzddmr6.prismspace.failure.Failure
 import com.yzddmr6.prismspace.failure.FailureReason
 import com.yzddmr6.prismspace.space.SpaceState
 
-/** The one primary action of each space state (space-lifecycle spec table). */
-enum class SpaceAction { Create, ContinueSetup, DeleteAndRecreate, Resume, Unlock, Reconnect, Retry, None }
+/**
+ * The one primary action of each space state (space-lifecycle spec table). [SlotHeldByOther] is the
+ * non-destructive form of "delete and create again" for a space the deletion plan can never delete
+ * (its owner is known to be another app): it explains who holds the slot and where it is removed.
+ */
+enum class SpaceAction { Create, ContinueSetup, DeleteAndRecreate, SlotHeldByOther, Resume, Unlock, Reconnect, Retry, None }
 
 /**
  * The state → primary action table, shared by the Home main button and the Settings space row.
@@ -24,11 +28,22 @@ fun primaryAction(state: SpaceState): SpaceAction = when (state) {
     is SpaceState.Healthy -> SpaceAction.None
 }
 
+/**
+ * The table refined by what the deletion plan can actually do with the primary space [primary]
+ * (its catalogue entry: public facts plus the latest inventory): "delete and create again" is only
+ * offered when a delete route exists; out of the deletable scope it becomes [SpaceAction.SlotHeldByOther].
+ */
+fun primaryAction(state: SpaceState, primary: KnownSpace?): SpaceAction {
+    val action = primaryAction(state)
+    val undeletable = primary != null && primary.userId == state.userId && primary.scope == DeletionScope.OutOfScope
+    return if (action == SpaceAction.DeleteAndRecreate && undeletable) SpaceAction.SlotHeldByOther else action
+}
+
 /** Checking (nothing read yet) shows progress; an unreadable state offers retry. */
-fun primaryAction(presentation: SpacePresentation): SpaceAction = when (presentation.kind) {
+fun primaryAction(presentation: SpacePresentation, primary: KnownSpace? = null): SpaceAction = when (presentation.kind) {
     SpacePresentationKind.Checking -> SpaceAction.None
     SpacePresentationKind.Unavailable -> SpaceAction.Retry
-    else -> presentation.state?.let(::primaryAction) ?: SpaceAction.Retry
+    else -> presentation.state?.let { primaryAction(it, primary) } ?: SpaceAction.Retry
 }
 
 /** The catalogue reason a not-healthy state is reported with after an action; null when healthy. */
@@ -72,6 +87,8 @@ class SpaceActionSteps(
     val nowMs: () -> Long,
     val sleep: suspend (Long) -> Unit,
     val log: (String) -> Unit = {},
+    /** The primary space's catalogue entry after the fresh classification (decides [SpaceAction.SlotHeldByOther]). */
+    val primary: () -> KnownSpace? = { null },
 )
 
 const val SPACE_ACTION_OPERATION = "space.action"
@@ -96,7 +113,7 @@ suspend fun runSpaceAction(
         return SpaceActionOutcome.Failed(action, Failure(FailureReason.SpaceStateUnknown, SPACE_ACTION_OPERATION, "preflight unreadable requested=$requested"), null)
             .also { steps.log("op=$SPACE_ACTION_OPERATION requested=$requested state=unreadable") }
     }
-    val action = primaryAction(fresh)
+    val action = primaryAction(fresh, steps.primary())
     if (requested != null && requested != SpaceAction.Retry && requested != action) {
         steps.log("op=$SPACE_ACTION_OPERATION requested=$requested superseded_by=$action state=$fresh")
         return SpaceActionOutcome.Superseded(action, requested)

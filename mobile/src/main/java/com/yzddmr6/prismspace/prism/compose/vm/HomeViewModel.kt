@@ -13,7 +13,10 @@ import com.yzddmr6.prismspace.prism.compose.space.SpaceRepository
 import com.yzddmr6.prismspace.prism.compose.space.SpaceRepositoryProvider
 import com.yzddmr6.prismspace.prism.compose.space.SpaceSnapshot
 import com.yzddmr6.prismspace.prism.compose.space.SpaceStateRepository
+import com.yzddmr6.prismspace.prism.compose.space.KnownSpace
 import com.yzddmr6.prismspace.prism.compose.space.SpaceAction
+import com.yzddmr6.prismspace.prism.compose.space.SpaceCategory
+import com.yzddmr6.prismspace.prism.compose.space.currentSpaceCatalog
 import com.yzddmr6.prismspace.prism.compose.space.SpaceActionRunner
 import com.yzddmr6.prismspace.prism.compose.space.SpacePresentation
 import com.yzddmr6.prismspace.prism.compose.space.SpacePresentationKind
@@ -97,8 +100,9 @@ internal fun mapHome(
     mainCount: Int,
     cloneCount: Int,
     resolve: (Int) -> String,
+    primary: KnownSpace? = null,
 ): HomeUiModel {
-    val action = primaryAction(presentation)
+    val action = primaryAction(presentation, primary)
     // The card's one button is the shared primary action; its label is the Settings row's title.
     val label = spaceActionLabelRes(action)?.let(resolve).orEmpty()
     fun model(level: PrismLevel, title: Int, body: Int, tag: Int) = HomeUiModel(
@@ -143,8 +147,9 @@ internal fun mapHomeState(
     deviceText: String,
     profileOwnerLabel: String = "",
     resolve: (Int) -> String,
+    primary: KnownSpace? = null,
 ): HomeUiModel {
-    val base = mapHome(presentation, mainCount, cloneCount, resolve)
+    val base = mapHome(presentation, mainCount, cloneCount, resolve, primary)
     return base.copy(
         capabilityText    = capabilityText,
         versionName       = versionName,
@@ -360,6 +365,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             deviceText         = deviceText,
             profileOwnerLabel  = profileOwnerLabel,
             resolve            = resolve,
+            // The deletion plan's facts decide whether "delete and create again" can be offered.
+            primary            = runCatching { currentSpaceCatalog(context).firstOrNull { it.category == SpaceCategory.Mine } }.getOrNull(),
         ).copy(
             pendingInstallLabels = pendingLabels,
             installEntryEnabled = installGate.enabled,

@@ -115,4 +115,8 @@
     <string name="lz_delete_inside_body">It cannot be deleted from the main space right now. Open PrismSpace inside the dual space, choose \"Delete this dual space\" at the bottom and confirm there.</string>
     <string name="lz_delete_inside_open">Open the dual space</string>
     <string name="lz_delete_leftover_warning">Permanently deletes leftover space user %1$d with everything in it. This cannot be undone.</string>
+    <string name="lz_set_slot_held_title">Slot held by another app</string>
+    <string name="lz_set_slot_held_action">How to remove it</string>
+    <string name="lz_set_slot_held_summary">This space is managed by %1$s and takes the work profile slot; remove it in that app or in system settings.</string>
+    <string name="lz_set_slot_held_summary_unknown">This space is not managed by PrismSpace and takes the work profile slot; remove it in the app that manages it or in system settings.</string>
 </resources>
