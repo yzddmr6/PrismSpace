@@ -48,11 +48,15 @@ prism_profile_owner_package() {
   ' "$owners_file"
 }
 
+# Only live Android users count: DevicePolicyManager can keep listing the owner of a user
+# that was already removed.
 prism_owned_profile_ids() {
   local owners_file="$1"
   local package_name="$2"
-  local user_id
+  local user_id live_users
+  live_users=" $(prism_user_ids | tr '\n' ' ') "
   while IFS= read -r user_id; do
+    [[ "$live_users" == *" $user_id "* ]] || continue
     if [[ "$(prism_profile_owner_package "$owners_file" "$user_id")" == "$package_name" ]]; then
       printf '%s\n' "$user_id"
     fi
