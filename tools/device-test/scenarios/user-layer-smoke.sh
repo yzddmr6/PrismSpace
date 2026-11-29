@@ -312,8 +312,14 @@ delete_space_through_app() {
   open_prism_fresh || return 1
   ui_tap 10 "last:text=$(L nav_settings)" settings || return 1
   ui_scroll_to_and_tap 30 "text=$(L settings_delete)" delete-row || return 1
-  ui_wait_any 15 delete-sheet "text=$(L delete_continue)" "text=$(L delete_inside_open)" || return 1
-  if ((UI_MATCH_INDEX == 1)); then
+  ui_wait_any 15 delete-sheet "text=$(L delete_continue)" "text=$(L delete_inside_open)" \
+    "text=$(L inside_delete)" || return 1
+  if ((UI_MATCH_INDEX == 2)); then
+    # The app's bridge auto-recovery put the dual-space PrismSpace page in front (it does
+    # so while the bridge is down); the user deletes from the page that is on screen.
+    fact delete_route "inside the dual space (its page was brought to the front: $(ui_focus))"
+    ui_scroll_to_and_tap 30 "text=$(L inside_delete)" inside-delete-row || return 1
+  elif ((UI_MATCH_INDEX == 1)); then
     # The main space cannot delete directly (for example its bridge to the space is down)
     # and sends the user into the dual space: follow that path, as a user would.
     fact delete_route "inside the dual space (main space offered $(L delete_inside_open))"
