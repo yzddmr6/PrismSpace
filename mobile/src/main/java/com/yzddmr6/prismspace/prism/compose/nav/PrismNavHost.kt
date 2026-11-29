@@ -76,10 +76,8 @@ private suspend fun awaitUsableSpace(context: android.content.Context, userId: I
     return null
 }
 
-/** A managed space PrismSpace owns right now (never a deleted or foreign profile). */
-private fun isManagedSpace(userId: Int): Boolean = runCatching {
-    Users.getProfilesManagedByPrism().any { it.toId() == userId }
-}.getOrDefault(false)
+/** The dual space PrismSpace owns right now (never a deleted, leftover or foreign profile). */
+private fun isManagedSpace(userId: Int): Boolean = Users.profile?.toId() == userId
 
 /** Navigation before NavHost has set the graph throws; effects can run first after a recreation. */
 private suspend fun awaitGraph(navController: NavHostController) {

@@ -133,10 +133,9 @@ object PrismAppShortcut {
 	@OwnerUser @RequiresApi(O) fun updateAllInActiveProfiles(context: Context) {
 		val dynamic = isDynamicLabelEnabled(context)
 		updateAll(context, dynamic)
-		Users.getProfilesManagedByPrism().forEach {
-			BridgeTargets.profile(it.toId())?.let { target ->
-				Bridge.inProfile(context, target).execute(UpdateAllShortcutsInProfile(dynamic))
-			}}
+		Users.profile?.let { BridgeTargets.profile(it.toId()) }?.let { target ->
+			Bridge.inProfile(context, target).execute(UpdateAllShortcutsInProfile(dynamic))
+		}
 	}
 
 	@RequiresApi(O) fun updateAll(context: Context, dynamic: Boolean) {

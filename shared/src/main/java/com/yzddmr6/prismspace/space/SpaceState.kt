@@ -23,21 +23,20 @@ enum class VendorProfileType { Unknown, Managed, Clone, Private, Other }
 
 /**
  * The single ownership partition of the visible non-parent profiles produced by
- * [SpaceStateClassifier.ownership]. Ids are in rank order (foreign: by user id). [managed] is the
- * set every "which dual space" consumer works on; [primary] is the one classified state target.
+ * [SpaceStateClassifier.ownership]: mutually exclusive, together covering every input profile.
+ * [primary] is the one dual space every consumer targets; [leftover] holds every other profile
+ * with PrismSpace evidence (marked or not), in rank order, never a target; [foreign] by user id.
  */
 data class ProfileOwnership(
     val primary: Int?,
-    val owned: List<Int>,
-    val surplus: List<Int>,
+    val leftover: List<Int>,
     val foreign: List<Int>,
-    val managed: List<Int>,
 ) {
     fun diagnosticLine(): String =
-        "primary=${primary ?: "-"} owned=$owned surplus=$surplus foreign=$foreign"
+        "primary=${primary ?: "-"} leftover=$leftover foreign=$foreign"
 
     companion object {
-        val EMPTY = ProfileOwnership(null, emptyList(), emptyList(), emptyList(), emptyList())
+        val EMPTY = ProfileOwnership(null, emptyList(), emptyList())
     }
 }
 
@@ -85,10 +84,6 @@ object SpaceStateClassifier {
             profile.vendorProfileType == VendorProfileType.Private ||
             !hasPrismOwnershipEvidence(profile, prismPackage)
 
-    /** Provisioning finished here (marker) or PrismSpace is the confirmed profile owner. */
-    fun isOwned(profile: SpaceProfileFacts, prismPackage: String): Boolean =
-        profile.ownershipMarkerPresent || profile.profileOwnerPackage == prismPackage
-
     /**
      * The only ownership ranking. Foreign profiles are dropped first. Ownership evidence outranks
      * every other signal, a marker is the strongest per-Prism evidence, package presence is the
@@ -107,35 +102,17 @@ object SpaceStateClassifier {
     fun primary(facts: SpaceFacts, prismPackage: String): SpaceProfileFacts? =
         rank(facts, prismPackage).firstOrNull()
 
-    /** Every provisioned profile (several in the experimental multi-space mode), rank order. */
-    fun owned(facts: SpaceFacts, prismPackage: String): List<SpaceProfileFacts> =
-        rank(facts, prismPackage).filter { isOwned(it, prismPackage) }
-
-    /** Profiles with our evidence that are neither provisioned nor the primary (e.g. a second
-     *  package-only profile). Never a target of any action. */
-    fun surplus(facts: SpaceFacts, prismPackage: String): List<SpaceProfileFacts> {
-        val ranked = rank(facts, prismPackage)
-        val primary = ranked.firstOrNull()
-        return ranked.filter { it.userId != primary?.userId && !isOwned(it, prismPackage) }
-    }
-
-    /** owned ∪ {primary}, rank order. A package-only primary stays managed so half-provisioning
-     *  repair can still probe and resume it over the bridge. */
-    fun managed(facts: SpaceFacts, prismPackage: String): List<SpaceProfileFacts> {
-        val ranked = rank(facts, prismPackage)
-        val primary = ranked.firstOrNull()
-        return ranked.filter { it.userId == primary?.userId || isOwned(it, prismPackage) }
-    }
+    /** Every non-primary profile with PrismSpace evidence, rank order; never an action target. */
+    fun leftover(facts: SpaceFacts, prismPackage: String): List<SpaceProfileFacts> =
+        rank(facts, prismPackage).drop(1)
 
     fun foreign(facts: SpaceFacts, prismPackage: String): List<SpaceProfileFacts> =
         facts.profiles.filter { isForeign(it, prismPackage) }.sortedBy { it.userId }
 
     fun ownership(facts: SpaceFacts, prismPackage: String): ProfileOwnership = ProfileOwnership(
         primary = primary(facts, prismPackage)?.userId,
-        owned = owned(facts, prismPackage).map { it.userId },
-        surplus = surplus(facts, prismPackage).map { it.userId },
+        leftover = leftover(facts, prismPackage).map { it.userId },
         foreign = foreign(facts, prismPackage).map { it.userId },
-        managed = managed(facts, prismPackage).map { it.userId },
     )
 
     /**

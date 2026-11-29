@@ -344,9 +344,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
         // Work-profile status flags used to derive the overview state.
         val profile = state.userId?.let(UserHandles::of)
-        val profileOwner = runCatching {
-            profile?.let { Users.isProfileManagedByPrism(context, it) } == true
-        }.getOrDefault(false)
+        val profileOwner = profile != null && profile == Users.profile
 		val running = runCatching {
 			profile?.let { Users.isProfileRunning(context, it) } == true
 		}.getOrDefault(false)
@@ -371,9 +369,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         // reconciliation all derive from this single query.
         val dualApps = if (profileOwner) {
             runCatching {
-                spaceRepo.dualSpaces().flatMap { d ->
-                    runCatching { spaceRepo.installedApps(d) }.getOrElse { emptyList() }
-                }
+                spaceRepo.dualSpace()?.let { spaceRepo.installedApps(it).toList() }.orEmpty()
             }.getOrElse { emptyList() }
         } else emptyList()
         val userClones = dualApps.filter { app ->

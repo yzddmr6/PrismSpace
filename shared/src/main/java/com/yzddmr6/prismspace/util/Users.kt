@@ -70,7 +70,7 @@ class Users : PseudoContentProvider() {
 		const val ACTION_USER_INFO_CHANGED = "android.intent.action.USER_INFO_CHANGED"  // Hidden in Intent
 		const val EXTRA_USER_HANDLE = "android.intent.extra.user_handle"                // Hidden in Intent
 
-		@JvmField var profile: UserHandle? = null // The first profile managed by PrismSpace (semi-immutable, until profile is created or destroyed)
+		@JvmField var profile: UserHandle? = null // The one dual space: the ownership primary (semi-immutable, until profile is created or destroyed)
 		@JvmStatic lateinit var parentProfile: UserHandle; private set
 		@JvmStatic fun hasProfile() = profile != null
 
@@ -98,35 +98,29 @@ class Users : PseudoContentProvider() {
 			// vendor clone users legitimately use ids >= 100, so classification must use evidence.
 			val profiles = um.userProfiles.orEmpty()
 			sProfileCount = profiles.size
-			val profilesByPrism = ArrayList<UserHandle>(profiles.size)
 			parentProfile = profiles.firstOrNull() ?: CURRENT
 			sCurrentProfileManagedByPrism = false
 			if (parentProfile == CURRENT) {      // Running in parent profile
 				// Same evidence and same ranking as SpaceStateClassifier.classify: profile == the
-				// classified state's userId, managed = owned ∪ {primary}, never enumeration order.
+				// classified state's userId, never enumeration order. Every other ranked profile is leftover.
 				val collector = ProfileOwnershipEvidenceCollector(context, TAG)
 				val candidates = profiles.filterNot { it == parentProfile }
 				val facts = SpaceFacts(candidates.map { collector.collect(it).toFacts(it.toId()) })
 				val ownership = SpaceStateClassifier.ownership(facts, Modules.MODULE_ENGINE)
 				val byId = candidates.associateBy { it.toId() }
 				profile = ownership.primary?.let(byId::get)
-				sSurplusProfiles = ownership.surplus.mapNotNull(byId::get)
-				sProfilesManagedByPrism = ownership.managed.mapNotNull(byId::get)
+				sLeftoverProfiles = ownership.leftover.mapNotNull(byId::get)
 				sOwnership = ownership
 				logOwnership(ownership)
 			} else {
 				sCurrentProfileManagedByPrism = runCatching { DevicePolicies(context).isProfileOwner }.getOrDefault(false)
 				for (user in profiles.filterNot { it == parentProfile })
 					if (user != CURRENT) Log.w(TAG, "Skip sibling profile (may not managed by PrismSpace): ${user.toId()}")
-					else if (sCurrentProfileManagedByPrism) profilesByPrism.add(user).also {
-						Log.i(TAG, "Profile managed by PrismSpace: ${user.toId()}")
-					} else Log.w(TAG, "Current profile is not managed by PrismSpace: ${user.toId()}")
+					else if (sCurrentProfileManagedByPrism) Log.i(TAG, "Profile managed by PrismSpace: ${user.toId()}")
+					else Log.w(TAG, "Current profile is not managed by PrismSpace: ${user.toId()}")
 
-				profile = profilesByPrism.lastOrNull()
-
-				profilesByPrism.sortWith(Comparator.comparing { um.getSerialNumberForUser(it) })
-				sSurplusProfiles = emptyList()
-				sProfilesManagedByPrism = profilesByPrism
+				profile = CURRENT.takeIf { sCurrentProfileManagedByPrism }
+				sLeftoverProfiles = emptyList()
 			}
 		}
 
@@ -193,23 +187,8 @@ class Users : PseudoContentProvider() {
 		@JvmStatic fun isParentProfile(userId: Int) = userId == parentProfile.toId()
 		@JvmStatic fun isCurrentProfileManagedByPrism() = sCurrentProfileManagedByPrism
 
-		@OwnerUser @JvmStatic fun isProfileManagedByPrism(context: Context, user: UserHandle): Boolean {
-			ensureParentProfile()
-			if (user.isParentProfile()) {
-				if (isParentProfile()) return DevicePolicies(context).isProfileOwner
-				throw IllegalArgumentException("Not working for profile parent user") }
-			return isProfileManagedByPrism(user)
-		}
-
-		@OwnerUser @JvmStatic fun isProfileManagedByPrism(user: UserHandle): Boolean {
-			ensureParentProfile()
-			return ! user.isParentProfile() && sProfilesManagedByPrism.contains(user)
-		}
-
-		/** Excluding parent profile */
-		@OwnerUser @JvmStatic fun getProfilesManagedByPrism() = sProfilesManagedByPrism.also { ensureParentProfile() }
-		/** Profiles carrying our package but neither provisioned nor primary; never an action target. */
-		@OwnerUser @JvmStatic fun getSurplusProfiles(): List<UserHandle> = sSurplusProfiles.also { ensureParentProfile() }
+		/** Profiles with PrismSpace evidence other than [profile] (marked or not); never an action target. */
+		@OwnerUser @JvmStatic fun getLeftoverProfiles(): List<UserHandle> = sLeftoverProfiles.also { ensureParentProfile() }
 		/** Last parent-side ownership partition (diagnostics); [ProfileOwnership.EMPTY] before the first refresh. */
 		@OwnerUser @JvmStatic fun ownership(): ProfileOwnership = sOwnership.also { ensureParentProfile() }
 		/** Including parent profile and profiles not managed by PrismSpace (probably created by other DPC in non-primary user. */
@@ -264,8 +243,7 @@ class Users : PseudoContentProvider() {
 		private var mDebugBuild = false
 		private var sProfileCount: Int = 0
 		@Volatile private var sCurrentProfileManagedByPrism = false
-		@Volatile private var sProfilesManagedByPrism: List<UserHandle> = emptyList() // Also safe if initialized in another process.
-		@Volatile private var sSurplusProfiles: List<UserHandle> = emptyList()
+		@Volatile private var sLeftoverProfiles: List<UserHandle> = emptyList() // Also safe if initialized in another process.
 		@Volatile private var sOwnership: ProfileOwnership = ProfileOwnership.EMPTY
 		private const val PER_USER_RANGE = 100000
 		private const val TAG = "Prism.Users"

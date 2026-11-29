@@ -50,7 +50,7 @@ import com.yzddmr6.prismspace.util.DevicePolicies
  *
  * Constraints:
  *  - This Activity runs in managed profile (user 12+), CANNOT access @OwnerUser APIs
- *    (Users.getProfilesManagedByPrism, SpaceRepository.dualSpaces, etc.)
+ *    (Users.getLeftoverProfiles, SpaceRepository.dualSpace, etc.)
  *  - PackageManager.getInstalledApplications only sees this profile's apps, not user 0
  *  - DevicePolicies(context).isProfileOwner is the profile-local DPM check (safe)
  *  - Versions/Build are device-level, identical across users

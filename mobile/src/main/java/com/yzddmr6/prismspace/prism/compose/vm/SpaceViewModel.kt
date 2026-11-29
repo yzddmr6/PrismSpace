@@ -25,7 +25,9 @@ import com.yzddmr6.prismspace.engine.LaunchResult
 import com.yzddmr6.prismspace.prism.compose.space.PrismSpace
 import com.yzddmr6.prismspace.prism.compose.space.PrismSpaceKind
 import com.yzddmr6.prismspace.prism.compose.space.isUserClone
-import com.yzddmr6.prismspace.prism.compose.space.resolveSpaceSelection
+import com.yzddmr6.prismspace.prism.compose.space.DUAL_SPACE_ID
+import com.yzddmr6.prismspace.prism.compose.space.MAIN_SPACE_ID
+import com.yzddmr6.prismspace.prism.compose.space.resolveSpaceSegment
 import com.yzddmr6.prismspace.prism.compose.space.SpaceRepository
 import com.yzddmr6.prismspace.prism.compose.space.SpaceRepositoryProvider
 import com.yzddmr6.prismspace.prism.compose.space.SpaceSnapshot
@@ -336,7 +338,6 @@ data class SpaceUiState(
     val refreshing: Boolean = false,
     val calculating: Boolean = false,
     val refreshError: String? = null,
-    val selectedDualSpaceId: String? = null,
     val spaces: List<PrismSpace> = emptyList(),
     val feedbackMessage: String? = null,
     val feedbackIsError: Boolean = false,
@@ -345,14 +346,14 @@ data class SpaceUiState(
     // Dead-end escape offer: set when a restore left the clone suspended by a foreign suspender.
     val suspendRecovery: SuspendRecoveryPrompt? = null,
 ) {
-    val activeSpaceId: String get() = if (segment == SpaceSegment.Main) "main" else selectedDualSpaceId ?: "dual"
+    val activeSpaceId: String get() = if (segment == SpaceSegment.Main) MAIN_SPACE_ID else DUAL_SPACE_ID
     val browse: SpaceBrowseOptions get() = browsing[activeSpaceId] ?: SpaceBrowseOptions()
     val sortOrder: SortOrder get() = browse.sort
     val cloneFilter: CloneFilter get() = browse.filter
     val query: String get() = browse.query
     val systemQuery: String get() = browse.systemQuery
-    val showSystem: Boolean get() = browsing["main"]?.showSystem ?: false
-    val showSystemDual: Boolean get() = browsing[selectedDualSpaceId]?.showSystem ?: false
+    val showSystem: Boolean get() = browsing[MAIN_SPACE_ID]?.showSystem ?: false
+    val showSystemDual: Boolean get() = browsing[DUAL_SPACE_ID]?.showSystem ?: false
     val current: SpaceSegmentState get() = if (segment == SpaceSegment.Dual) dual else main
     val dualCount: Int get() = (dual as? SpaceSegmentState.Content)?.rows?.size ?: 0
     val mainCount: Int get() = (main as? SpaceSegmentState.Content)?.rows?.size ?: 0
@@ -384,7 +385,6 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
 
     private val _uiState = MutableStateFlow(SpaceUiState(
         browsing = savedState.get<HashMap<String, SpaceBrowseOptions>>("space_browsing")?.toMap().orEmpty(),
-        selectedDualSpaceId = savedState["selected_dual"],
         segment = savedState.get<String>("space_segment")?.let { runCatching { SpaceSegment.valueOf(it) }.getOrNull() } ?: SpaceSegment.Dual,
     ))
     val uiState: StateFlow<SpaceUiState> = _uiState
@@ -452,18 +452,6 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
         savedState["space_segment"] = segment.name
     }
 
-    fun selectSpace(dualSpaceId: String) {
-        val current = _uiState.value
-        if (current.batchProgress != null || (current.segment == SpaceSegment.Dual && current.selectedDualSpaceId == dualSpaceId)) return
-        val space = current.spaces.firstOrNull { it.id == dualSpaceId && it.kind == PrismSpaceKind.Dual } ?: return
-        val targetChanged = current.selectedDualSpaceId != dualSpaceId
-        publishViews(current.copy(segment = SpaceSegment.Dual, selectedDualSpaceId = dualSpaceId))
-        savedState["space_segment"] = SpaceSegment.Dual.name
-        savedState["selected_dual"] = dualSpaceId
-        if (space.id !in snapshots) reloads.request(SpaceReloadRequest(setOf(space.userId)))
-        if (targetChanged) projectViews()
-    }
-
     private fun setFeedback(message: String, isError: Boolean) {
         _uiState.value = _uiState.value.copy(feedbackMessage = message, feedbackIsError = isError)
         AppFeedbackBus.emit(ActionFeedback(message, isError))
@@ -495,10 +483,14 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
             if (stateRepo.state.value is SpaceSnapshot.Loading) return
             if (stateRepo.state.value is SpaceSnapshot.Failed) throw IllegalStateException("space_facts_unavailable")
             val previous = snapshots
+            val previousSpaces = _uiState.value.spaces
             val (spaces, updated) = withContext(Dispatchers.IO) {
                 val spaces = spaceRepo.spaces()
-                val updated = previous.filterKeys { id -> spaces.any { it.id == id } }.toMutableMap()
-                spaces.filter { request.users == null || it.userId in request.users || it.id !in previous }.forEach { space ->
+                // Segment ids are fixed, so a snapshot survives only while its segment is still the same user.
+                val updated = previous.filterKeys { id ->
+                    spaces.any { space -> space.id == id && previousSpaces.any { it.id == id && it.userId == space.userId } }
+                }.toMutableMap()
+                spaces.filter { request.users == null || it.userId in request.users || it.id !in updated }.forEach { space ->
                     if (space.kind == PrismSpaceKind.Main || spaceRepo.usabilityOf(space) == SpaceUsability.Usable) {
                         DiagnosticLog.d(TAG, "load app snapshot space=${space.id}")
                         val apps = loadApps(space, request.reason)
@@ -513,12 +505,11 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
                 spaces to updated.toMap()
             }
             snapshots = updated
-            views = views.filterKeys { id -> spaces.any { it.id == id } }
+            views = views.filterKeys { id -> id in updated }
             val current = _uiState.value
-            val selection = resolveSpaceSelection(current.segment, current.selectedDualSpaceId, spaces)
-            savedState["space_segment"] = selection.segment.name
-            savedState["selected_dual"] = selection.selectedDualSpaceId
-            publishViews(current.copy(spaces = spaces, segment = selection.segment, selectedDualSpaceId = selection.selectedDualSpaceId))
+            val segment = resolveSpaceSegment(current.segment, spaces)
+            savedState["space_segment"] = segment.name
+            publishViews(current.copy(spaces = spaces, segment = segment))
             projectViews()
         } finally {
             _uiState.value = _uiState.value.copy(refreshing = false)
@@ -537,7 +528,7 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
         val version = ++projectionVersion
         val source = snapshots
         val browsing = _uiState.value.browsing
-        val target = _uiState.value.selectedDualSpaceId
+        val target = _uiState.value.spaces.firstOrNull { it.kind == PrismSpaceKind.Dual }?.id
         val previous = projections
         _uiState.value = _uiState.value.copy(calculating = true)
         projectionJob = viewModelScope.launch {
@@ -588,13 +579,12 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
 
     private fun publishViews(state: SpaceUiState) {
         val fallback = if (state.refreshError == null) SpaceSegmentState.Loading else SpaceSegmentState.Unavailable
-        val selected = state.selectedDualSpaceId
-        val usability = state.spaces.firstOrNull { it.id == selected }
+        val usability = state.spaces.firstOrNull { it.kind == PrismSpaceKind.Dual }
             ?.let { spaceRepo.usabilityOf(it) } ?: SpaceUsability.NotProvisioned
         _uiState.value = state.copy(
-            main = views["main"]?.normal ?: fallback,
-            dual = views[selected]?.normal ?: if (usability == SpaceUsability.Usable) fallback else SpaceSegmentState.Unavailable,
-            systemApps = views[selected]?.system ?: fallback,
+            main = views[MAIN_SPACE_ID]?.normal ?: fallback,
+            dual = views[DUAL_SPACE_ID]?.normal ?: if (usability == SpaceUsability.Usable) fallback else SpaceSegmentState.Unavailable,
+            systemApps = views[DUAL_SPACE_ID]?.system ?: fallback,
             dualUsability = if (stateRepo.state.value is SpaceSnapshot.Loaded) usability else SpaceUsability.Unknown,
         )
     }
@@ -603,7 +593,7 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
         if (isEmpty()) SpaceSegmentState.Empty else SpaceSegmentState.Content(this)
 
     fun appFor(pkg: String, segment: SpaceSegment): PrismAppInfo? =
-        snapshots[if (segment == SpaceSegment.Main) "main" else _uiState.value.selectedDualSpaceId]?.apps?.get(pkg)
+        snapshots[if (segment == SpaceSegment.Main) MAIN_SPACE_ID else DUAL_SPACE_ID]?.apps?.get(pkg)
 
     // -----------------------------------------------------------------------
     // Multi-select
@@ -766,11 +756,11 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
         PrismAppControl.launch(context, app)
     }
 
-    /** Fresh usability of the selected dual space — the single source both launch and uninstall
+    /** Fresh usability of the dual space — the single source both launch and uninstall
      *  gating read from. A missing space reads as [SpaceUsability.NotProvisioned]. */
     private suspend fun selectedDualUsability(): SpaceUsability = withContext(Dispatchers.IO) {
-        val sel = _uiState.value.selectedDualSpaceId?.let { spaceRepo.space(it) } ?: spaceRepo.dualSpace()
-        if (sel == null) SpaceUsability.NotProvisioned else spaceRepo.usabilityOf(sel)
+        val dual = spaceRepo.dualSpace()
+        if (dual == null) SpaceUsability.NotProvisioned else spaceRepo.usabilityOf(dual)
     }
 
     /** Emits the state-specific uninstall guidance for an unusable space; fires no request. */

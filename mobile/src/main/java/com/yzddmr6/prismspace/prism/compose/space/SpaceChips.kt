@@ -9,45 +9,13 @@ data class SpaceChip(
     val selected: Boolean,
 )
 
-/** First dual space id in [spaces] order (assumed userId-sorted by SpaceRepository.spaces()), or null when none. */
-fun pickDefaultDualSpaceId(spaces: List<PrismSpace>): String? =
-    spaces.firstOrNull { it.kind == PrismSpaceKind.Dual }?.id
+/** A Dual segment is valid only while the dual space exists. */
+fun resolveSpaceSegment(requested: SpaceSegment, spaces: List<PrismSpace>): SpaceSegment =
+    if (spaces.any { it.kind == PrismSpaceKind.Dual }) requested else SpaceSegment.Main
 
-data class ResolvedSpaceSelection(
-    val segment: SpaceSegment,
-    val selectedDualSpaceId: String?,
-)
-
-/** A Dual segment is valid only while at least one real dual space exists. */
-fun resolveSpaceSelection(
-    requestedSegment: SpaceSegment,
-    selectedDualSpaceId: String?,
-    spaces: List<PrismSpace>,
-): ResolvedSpaceSelection {
-    val duals = spaces.filter { it.kind == PrismSpaceKind.Dual }
-    if (duals.isEmpty()) return ResolvedSpaceSelection(SpaceSegment.Main, null)
-    val resolvedDualId = selectedDualSpaceId?.takeIf { selected -> duals.any { it.id == selected } }
-        ?: duals.first().id
-    return ResolvedSpaceSelection(requestedSegment, resolvedDualId)
-}
-
-/** Mutual-exclusion gate: a dual chip may be highlighted ONLY when the Dual
- *  segment is active; on Main no dual chip is selected. Preserves last-selected
- *  dual (selectedDualSpaceId untouched; restored when segment returns to Dual). */
-fun selectedDualChipId(
-    segment: SpaceSegment,
-    selectedDualSpaceId: String?,
-    spaces: List<PrismSpace>,
-): String? = if (segment == SpaceSegment.Dual)
-    (selectedDualSpaceId ?: pickDefaultDualSpaceId(spaces)) else null
-
-/** Chip row = main + each real dual space in order. */
-fun spaceChips(
-    spaces: List<PrismSpace>,
-    selectedMain: Boolean,
-    selectedDualId: String?,
-): List<SpaceChip> =
+/** Chip row = main + the dual space when it exists; exactly the selected segment is highlighted. */
+fun spaceChips(spaces: List<PrismSpace>, segment: SpaceSegment): List<SpaceChip> =
     spaces.map { space ->
-        val selected = if (space.kind == PrismSpaceKind.Main) selectedMain else space.id == selectedDualId
+        val selected = if (space.kind == PrismSpaceKind.Main) segment == SpaceSegment.Main else segment == SpaceSegment.Dual
         SpaceChip(space.id, space.displayName, selected)
     }

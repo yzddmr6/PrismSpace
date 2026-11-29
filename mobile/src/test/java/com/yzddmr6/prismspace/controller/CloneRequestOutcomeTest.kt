@@ -13,8 +13,8 @@ class CloneRequestOutcomeTest {
         val request = source.substringAfter("fun request(): CloneRequestOutcome")
             .substringBefore("fun requestForBatch")
 
-        assertTrue(request.contains("names.isEmpty()"))
+        assertTrue(request.contains("Users.profile ?: run"))
         assertTrue(request.contains("CloneRequestOutcome.Unavailable"))
-        assertTrue(!request.contains("check(names.isNotEmpty())"))
+        assertTrue(!request.contains("checkNotNull(Users.profile)"))
     }
 }

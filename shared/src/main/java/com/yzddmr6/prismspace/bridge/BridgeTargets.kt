@@ -3,6 +3,7 @@ package com.yzddmr6.prismspace.bridge
 import android.content.Context
 import android.os.UserHandle
 import androidx.annotation.WorkerThread
+import com.yzddmr6.prismspace.analytics.DiagnosticLog
 import com.yzddmr6.prismspace.util.UserHandles
 import com.yzddmr6.prismspace.util.Users
 import com.yzddmr6.prismspace.util.Users.Companion.toId
@@ -28,6 +29,8 @@ class ParentTarget private constructor(internal val handle: UserHandle) : Bridge
 }
 
 object BridgeTargets {
+    private const val TAG = "Prism.BridgeTargets"
+
     fun profile(): ProfileTarget? = Users.profile?.let { profile(it.toId()) }
 
     fun profile(userId: Int): ProfileTarget? {
@@ -35,10 +38,17 @@ object BridgeTargets {
         val valid = if (handle == Users.current()) {
             !Users.isParentProfile() && Users.isCurrentProfileManagedByPrism()
         } else {
-            Users.isParentProfile() && runCatching { Users.isProfileManagedByPrism(handle) }.getOrDefault(false)
+            val primaryUserId = Users.profile?.toId()
+            Users.isParentProfile() && primaryOnly(userId, primaryUserId).also { allowed ->
+                if (!allowed) DiagnosticLog.w(TAG, "bridge target refused user=$userId primary=${primaryUserId ?: "-"}")
+            }
         }
         return handle.takeIf { valid }?.let(ProfileTarget::validated)
     }
+
+    /** The only profile a parent-side bridge may address is the ownership primary: leftover and
+     *  foreign profiles are refused before anything is sent. */
+    internal fun primaryOnly(targetUserId: Int, primaryUserId: Int?): Boolean = targetUserId == primaryUserId
 
     @WorkerThread
     fun profileFresh(context: Context, userId: Int): ProfileTarget? {

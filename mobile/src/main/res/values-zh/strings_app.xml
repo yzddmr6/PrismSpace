@@ -12,8 +12,6 @@
     <string name="lz_app_clone_to_dual_space">克隆到双开空间</string>
 
     <!-- AppClonesBottomSheet -->
-    <string name="lz_app_copy_to">复制到</string>
-    <string name="lz_app_target_already_in_space">%1$s · 已在此空间</string>
 
     <!-- 克隆安装方式标签 -->
     <string name="lz_app_method_filesync_title">系统确认安装</string>

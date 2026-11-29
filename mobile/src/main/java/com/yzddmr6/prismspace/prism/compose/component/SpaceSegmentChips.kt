@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yzddmr6.prismspace.prism.compose.space.MAIN_SPACE_ID
 import com.yzddmr6.prismspace.prism.compose.space.SpaceChip
 import com.yzddmr6.prismspace.prism.compose.theme.LocalPrismExtraColors
 import com.yzddmr6.prismspace.prism.compose.theme.PrismMinTouchTarget
@@ -40,7 +41,7 @@ import com.yzddmr6.prismspace.prism.compose.theme.PrismSpacing
 fun SpaceSegmentChips(
     chips: List<SpaceChip>,
     onSelectMain: () -> Unit,
-    onSelectDual: (String) -> Unit,
+    onSelectDual: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
@@ -69,7 +70,7 @@ fun SpaceSegmentChips(
                                 this.selected = selected
                             }
                             .clickable(enabled = enabled) {
-                                if (chip.id == "main") onSelectMain() else onSelectDual(chip.id)
+                                if (chip.id == MAIN_SPACE_ID) onSelectMain() else onSelectDual()
                             },
                     ) {
                         Row(
