@@ -86,7 +86,7 @@ object SpaceInventoryReader {
     }
 
     private fun SpaceInventory.diagnosticLine(): String = users.joinToString(prefix = "users=[", postfix = "]") { u ->
-        "${u.userId}:type=${u.type ?: "-"},parent=${u.parentId ?: "-"},disabled=${u.disabled},partial=${u.partial}," +
+        "${u.userId}:type=${u.type ?: "-"},parent=${u.parentId ?: "-"},disabled=${u.disabled},partial=${u.partial},removing=${u.removing}," +
             "owner=${owners.ownerOf(u.userId)},prism=${prismInstalled[u.userId]}"
     }
 

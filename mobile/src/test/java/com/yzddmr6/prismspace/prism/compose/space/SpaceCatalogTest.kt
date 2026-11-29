@@ -105,15 +105,18 @@ class SpaceCatalogTest {
 
     @Test fun `a user the system is removing is never a leftover and gets no clean-up`() {
         val users = parseDumpsysUsers(DUMPSYS_USER_WITH_REMOVING)
-        val removing = users.single { it.userId == 30 }
-        assertTrue(removing.removing && removing.partial && removing.disabled == true)
-        assertTrue(users.filter { it.userId != 30 }.none { it.removing })
+        listOf(20, 21).forEach { id ->
+            val removing = users.single { it.userId == id }
+            assertTrue(removing.removing && removing.partial && removing.disabled == true)
+        }
+        assertTrue(users.filter { it.userId != 20 && it.userId != 21 }.none { it.removing })
         // Invisible to the public list (the deletion is done there) and owner-less while it goes away.
-        val invisible = catalog(SpaceFacts(emptyList()), inventory(DUMPSYS_USER_WITH_REMOVING, DPM_NO_OWNERS, 30 to true, 999 to false))
-        assertTrue(invisible.none { it.userId == 30 })
-        // Still in the public list for a moment: not "mine", not a leftover either.
-        val visible = catalog(SpaceFacts(listOf(profile(25), profile(30))), inventory(DUMPSYS_USER_WITH_REMOVING, DPM_OWNERS_ANDROID16, 25 to true, 30 to true))
-        assertTrue(visible.none { it.userId == 30 })
+        val invisible = catalog(SpaceFacts(emptyList()), inventory(DUMPSYS_USER_WITH_REMOVING, DPM_NO_OWNERS, 20 to true, 21 to false, 999 to false))
+        assertTrue(invisible.none { it.userId == 20 || it.userId == 21 })
+        // Should the public list still show it (a removing user is DISABLED, so it normally does not):
+        // never a leftover either.
+        val visible = catalog(SpaceFacts(listOf(profile(25), profile(21, marker = false))), inventory(DUMPSYS_USER_WITH_REMOVING, DPM_OWNERS_ANDROID16, 25 to true, 21 to true))
+        assertTrue(visible.none { it.userId == 21 })
         assertEquals(SpaceCategory.Mine, visible.single { it.userId == 25 }.category)
     }
 

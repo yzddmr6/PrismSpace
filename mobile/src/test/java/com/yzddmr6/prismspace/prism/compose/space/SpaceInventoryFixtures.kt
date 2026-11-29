@@ -38,12 +38,20 @@ internal object SpaceInventoryFixtures {
         |    State: -1
     """.trimMargin().lines()
 
-    /** A profile the system is removing (`<removing>`; it is marked partial and DISABLED meanwhile). */
+    /**
+     * Profiles the system is removing, captured on the device right after deletions (verbatim blocks;
+     * `Created:` lines omitted): user 20 is a paused PrismSpace space deleted in-app, user 21 a disposable
+     * profile removed with `pm remove-user` while running. Both lingered as `<removing>  <partial>` + DISABLED.
+     */
     val DUMPSYS_USER_WITH_REMOVING = DUMPSYS_USER_ANDROID16 + """
-        |  UserInfo{30: 双开空间 :1070} serialNo=1021 isPrimary=false parentId=0 <removing>  <partial>
+        |  UserInfo{20: 双开空间 20 :10f0} serialNo=1031 isPrimary=false parentId=0 <removing>  <partial>
         |    Type: android.os.usertype.profile.MANAGED
-        |    Flags: 4208 (DISABLED|INITIALIZED|MANAGED_PROFILE|PROFILE)
+        |    Flags: 4336 (DISABLED|INITIALIZED|MANAGED_PROFILE|PROFILE|QUIET_MODE)
         |    State: -1
+        |  UserInfo{21:probe:1060} serialNo=1032 isPrimary=false parentId=0 <removing>  <partial>
+        |    Type: android.os.usertype.profile.MANAGED
+        |    Flags: 4192 (DISABLED|MANAGED_PROFILE|PROFILE)
+        |    State: SHUTDOWN
     """.trimMargin().lines()
 
     /** Derived: no owners at all ("no owners" wording of `dpm list-owners`). */
