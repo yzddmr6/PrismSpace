@@ -1,10 +1,11 @@
 package com.yzddmr6.prismspace.prism.compose
 
 import com.yzddmr6.prismspace.prism.compose.space.SpacePresentationKind
-import com.yzddmr6.prismspace.prism.compose.space.SpaceRecoveryPlan
+import com.yzddmr6.prismspace.prism.compose.space.SpaceAction
 import com.yzddmr6.prismspace.prism.compose.space.SpaceSnapshot
 import com.yzddmr6.prismspace.prism.compose.space.SpaceSnapshotFailure
 import com.yzddmr6.prismspace.prism.compose.space.presentSpace
+import com.yzddmr6.prismspace.prism.compose.space.primaryAction
 import com.yzddmr6.prismspace.space.SpaceBridgeCause
 import com.yzddmr6.prismspace.space.SpaceState
 import org.junit.Assert.assertEquals
@@ -42,8 +43,8 @@ class SpacePresentationTest {
     }
 
     @Test fun lockedAndInactiveUseDifferentAndroidRecoveryRoutes() {
-        assertEquals(SpaceRecoveryPlan.Activate(22), presentSpace(SpaceState.Inactive(22)).recovery)
-        assertEquals(SpaceRecoveryPlan.OpenProfileUnlock(22), presentSpace(SpaceState.Locked(22)).recovery)
+        assertEquals(SpaceAction.Resume, primaryAction(presentSpace(SpaceState.Inactive(22))))
+        assertEquals(SpaceAction.Unlock, primaryAction(presentSpace(SpaceState.Locked(22))))
     }
 
     @Test fun failedSnapshotKeepsLastKnownOnlyForDisplayAndAuthorizesNothing() {
@@ -54,7 +55,7 @@ class SpacePresentationTest {
         assertEquals(SpacePresentationKind.Unavailable, presentation.kind)
         assertEquals(SpaceState.Healthy(22), presentation.lastKnown)
         assertNull(presentation.state)
-        assertNull(presentation.recovery)
+        assertEquals(SpaceAction.Retry, primaryAction(presentation))
         assertFalse(presentation.permitsStateChange)
         assertFalse(presentation.isReady)
     }
@@ -70,7 +71,7 @@ class SpacePresentationTest {
         val presentation = presentSpace(SpaceState.ForeignProfile(999, null))
 
         assertEquals(SpacePresentationKind.Missing, presentation.kind)
-        assertEquals(SpaceRecoveryPlan.StartSetup, presentation.recovery)
+        assertEquals(SpaceAction.Create, primaryAction(presentation))
         assertFalse(presentation.hasProfile)
         assertFalse(presentation.isReady)
     }

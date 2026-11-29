@@ -25,14 +25,6 @@
     <string name="lz_setvm_update_latest">You\'re on the latest version (%1$s)</string>
 
     <!-- SettingsViewModel: repair space -->
-    <string name="lz_setvm_opening_setup">Opening dual-space setup…</string>
-    <string name="lz_setvm_repairing">Repairing dual space…</string>
-    <string name="lz_setvm_space_already_ready">Dual space is already ready</string>
-    <string name="lz_setvm_bridge_repairing">Reconnecting dual space…</string>
-    <string name="lz_setvm_bridge_repair_opened_profile">Opened the dual space. Return to PrismSpace and retry after it reconnects.</string>
-    <string name="lz_setvm_unlock_opened_profile">Opened the dual-space entry. Complete Android’s work-profile unlock, then return to PrismSpace.</string>
-    <string name="lz_setvm_incomplete_repaired">Dual-space repair started. Rechecking its state…</string>
-    <string name="lz_setvm_provisioning_active">Dual-space setup is still in progress. Keep the Android setup screen open.</string>
     <string name="lz_setvm_state_refresh_failed">Could not confirm the latest dual-space state. Try again; no changes were made.</string>
 
     <!-- SettingsViewModel: diagnostic report export -->

@@ -78,6 +78,15 @@ class SpaceStateRepository(context: Context) {
     /** Most recent facts line behind the current classification; diagnostics-export only. */
     fun lastFactsDiagnosticLine(): String? = store.lastFactsLine
 
+    /** The facts behind the current classification (every visible profile), for the space catalogue. */
+    fun lastFacts(): SpaceFacts? = store.lastFacts
+
+    /** A fresh classification for an action decision; null when collection failed. */
+    suspend fun refreshAndRead(reason: String): SpaceState? = store.refreshAndRead(reason)
+
+    /** Re-classify soon, e.g. after a new inventory added owner facts. */
+    fun invalidate(reason: String) = store.invalidate(reason)
+
     /** Java bridge for legacy callers. Invoke from a worker thread only. */
     fun preflightCreateBlocking(): SpaceState? = runBlocking { preflightCreate() }
 
@@ -118,6 +127,7 @@ internal class SpaceStateStore(
 
     val state: StateFlow<SpaceSnapshot> = mutableState.asStateFlow()
     @Volatile var lastFactsLine: String? = null; internal set
+    @Volatile var lastFacts: SpaceFacts? = null; internal set
 
     init {
         scope.launch {
@@ -206,6 +216,7 @@ private object SpaceStateStores {
                     SpaceStateClassifier.classify(facts, Modules.MODULE_ENGINE).also { state ->
                         val line = "reason=$reason ${facts.diagnosticLine()} -> $state"
                         store.lastFactsLine = line
+                        store.lastFacts = facts
                         // A state snapshot: written only when the facts or the verdict changed.
                         DiagnosticLog.onChange(SpaceStateRepository.TAG, "space_facts", "${facts.diagnosticLine()} -> $state")
                         SpaceBridgeAutoRecovery.maybeRecover(context, state) { userId ->
@@ -307,11 +318,18 @@ private class SpaceStateFactCollector(private val appContext: Context) {
             quietMode = quiet,
             bridgeReady = bridgeReady,
             bridgeCause = cachedHealth?.ping?.toBridgeCause() ?: SpaceBridgeCause.NotChecked,
-            profileOwner = exact?.profileOwner,
+            // Without the profile's own answer, the latest user-triggered inventory may know the owner.
+            profileOwner = exact?.profileOwner ?: inventoryOwnerFact(userId),
             provisionComplete = exact?.provisionComplete,
             profileOwnerPackage = evidence.profileOwnerPackage,
             vendorProfileType = evidence.vendorProfileType,
         )
+    }
+
+    private fun inventoryOwnerFact(userId: Int): Boolean? = when (val owner = SpaceInventoryStore.ownerOf(userId)) {
+        OwnerFact.Unknown -> null
+        OwnerFact.None -> false
+        is OwnerFact.Package -> owner.packageName == Modules.MODULE_ENGINE
     }
 
     private fun exactProfileFacts(profile: UserHandle): ProfileProvisioningFactsDto? {

@@ -65,12 +65,21 @@ class SpaceStateClassifierTest {
     )
 
     @Test fun halfProvisionedIsPreciselyResumableOnlyWithBridgeAndOwnership() {
-        assertEquals(SpaceState.HalfProvisioned(22, true), classify(
+        assertEquals(SpaceState.HalfProvisioned(22, true, prismIsOwner = true), classify(
             SpaceFacts(listOf(profile(marker = false, bridge = true, owner = true)))))
-        assertEquals(SpaceState.HalfProvisioned(22, false), classify(
+        assertEquals(SpaceState.HalfProvisioned(22, false, prismIsOwner = true), classify(
             SpaceFacts(listOf(profile(marker = false, bridge = false, owner = true)))))
-        assertEquals(SpaceState.HalfProvisioned(22, false), classify(
+        assertEquals(SpaceState.HalfProvisioned(22, false, prismIsOwner = false), classify(
             SpaceFacts(listOf(profile(marker = false, bridge = true, owner = false)))))
+    }
+
+    @Test fun halfProvisionedOwnerFactFallsBackToTheOwnerComponentAndIsOtherwiseUnknown() {
+        assertEquals(SpaceState.HalfProvisioned(22, false, prismIsOwner = null), classify(
+            SpaceFacts(listOf(profile(marker = false, bridge = false, owner = null)))))
+        assertEquals(SpaceState.HalfProvisioned(22, false, prismIsOwner = false), classify(
+            SpaceFacts(listOf(profile(marker = false, bridge = false, owner = null, ownerPackage = "com.other.dpc")))))
+        assertEquals(SpaceState.HalfProvisioned(22, false, prismIsOwner = true), classify(
+            SpaceFacts(listOf(profile(marker = false, bridge = false, owner = null, ownerPackage = PRISM_PACKAGE)))))
     }
 
     @Test fun quietModePrecedesItsDerivedStoppedAndLockedFacts() = assertEquals(
@@ -103,7 +112,7 @@ class SpaceStateClassifierTest {
         val half100 = profile(userId = 100, marker = false)
         val managed22 = profile(userId = 22)
         assertEquals(SpaceState.Healthy(22), classify(SpaceFacts(listOf(orphan999, half100, managed22))))
-        assertEquals(SpaceState.HalfProvisioned(100, true), classify(SpaceFacts(listOf(orphan999, half100))))
+        assertEquals(SpaceState.HalfProvisioned(100, true, prismIsOwner = true), classify(SpaceFacts(listOf(orphan999, half100))))
     }
 
     @Test fun specialUserIdsAreDataNotSentinels() {

@@ -30,37 +30,30 @@
     <string name="lz_home_status_normal_title">双开空间正常</string>
     <string name="lz_home_status_normal_body">分身已就绪，随时可启动。</string>
     <string name="lz_home_tag_normal">正常</string>
-    <string name="lz_home_label_add_app">克隆一个应用</string>
 
     <string name="lz_home_status_notcreated_title">双开空间未创建</string>
     <string name="lz_home_status_notcreated_body">请前往设置创建双开空间。</string>
     <string name="lz_home_tag_notcreated">未创建</string>
-    <string name="lz_home_label_create">创建双开空间</string>
 
     <string name="lz_home_status_provisioning_title">双开空间配置进行中</string>
     <string name="lz_home_status_provisioning_body">Android 与 PrismSpace 正在完成工作资料配置。</string>
     <string name="lz_home_tag_provisioning">配置中</string>
-    <string name="lz_home_label_provisioning">打开设置</string>
 
     <string name="lz_home_status_suspended_title">双开空间已暂停</string>
     <string name="lz_home_status_suspended_body">双开空间已暂停，分身应用暂不可用。</string>
     <string name="lz_home_tag_suspended">已暂停</string>
-    <string name="lz_home_label_restore">恢复双开空间</string>
 
     <string name="lz_home_status_locked_title">双开空间已锁定</string>
     <string name="lz_home_status_locked_body">双开空间需先解锁（输入锁屏密码）后才能使用分身。</string>
     <string name="lz_home_tag_locked">未解锁</string>
-    <string name="lz_home_label_unlock">前往解锁</string>
 
     <string name="lz_home_status_checking_title">正在检查双开空间</string>
     <string name="lz_home_status_checking_body">正在确认主空间与双开空间的连接状态。</string>
     <string name="lz_home_tag_checking">检查中</string>
-    <string name="lz_home_label_checking">打开设置</string>
 
     <string name="lz_home_status_needsrepair_title">双开空间需要修复</string>
     <string name="lz_home_status_needsrepair_body">双开空间连接需要修复。点击“修复”并完成可见的空间内步骤；即使拒绝通知权限，此入口仍可使用。</string>
     <string name="lz_home_tag_needsrepair">需要修复</string>
-    <string name="lz_home_label_repair">修复双开空间</string>
 
     <!-- HomeViewModel: 工作资料状态标签 -->
     <string name="lz_home_profile_not_created">未创建</string>

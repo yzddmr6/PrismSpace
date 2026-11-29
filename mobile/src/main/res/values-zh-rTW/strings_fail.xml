@@ -62,7 +62,7 @@
     <string name="fail_external_app_unavailable_title">無法開啟應用程式</string>
     <string name="fail_external_app_unavailable_body">無法開啟 %1$s。請確認它已經安裝。</string>
     <string name="fail_work_profile_slot_occupied_title">名額已被佔用</string>
-    <string name="fail_work_profile_slot_occupied_body">系統裡已有其他工作資料夾或廠商的應用程式雙開功能佔用了名額（Android 只允許一個）。請在系統設定中移除後重試。</string>
+    <string name="fail_work_profile_slot_occupied_body">%1$s佔用了名額（Android 只允許一個）。移除它後才能建立雙開空間；PrismSpace 設定的「雙開空間」分組會列出它屬於哪一類。</string>
     <string name="fail_user_limit_reached_title">已達系統使用者上限</string>
     <string name="fail_user_limit_reached_body">這台裝置的系統使用者數已達上限，無法再建立雙開空間。這是系統限制，PrismSpace 無法解決。</string>
     <string name="fail_provisioning_cancelled_title">雙開空間沒有建立</string>
@@ -74,7 +74,9 @@
     <string name="fail_space_entry_unreachable_title">無法自動開啟雙開空間</string>
     <string name="fail_space_entry_unreachable_body">PrismSpace 無法自動開啟雙開空間。請在桌面找到帶有工作標示的 PrismSpace 圖示，手動開啟一次。</string>
     <string name="fail_delete_needs_system_settings_title">需要在系統設定中刪除</string>
-    <string name="fail_delete_needs_system_settings_body">PrismSpace 無法在應用程式內刪除雙開空間。請開啟系統設定，在「工作資料夾」裡移除它。</string>
+    <string name="fail_delete_needs_system_settings_body">PrismSpace 無法從這裡刪除這個空間。請開啟系統設定，在「帳戶」或「工作資料夾」裡選擇「移除工作資料夾」；不同系統的入口名稱可能不同。</string>
+    <string name="fail_space_inventory_unreadable_title">無法讀取空間列表</string>
+    <string name="fail_space_inventory_unreadable_body">PrismSpace 已用所選的增強方式讀取系統的使用者列表，但無法辨識這台裝置的輸出格式，因此不會據此清理任何空間。</string>
     <string name="fail_diagnostics_unavailable_title">無法產生診斷資訊</string>
     <string name="fail_diagnostics_unavailable_body">這次沒能產生診斷資訊。稍後再試一次。</string>
     <string name="fail_policy_restricted_title">系統不允許這樣做</string>
@@ -88,6 +90,7 @@
 
     <string name="fail_subject_app">這個分身</string>
     <string name="fail_subject_file">這個檔案</string>
+    <string name="fail_subject_slot_holder">系統裡已有其他工作資料夾或廠商的應用程式雙開功能</string>
     <string name="fail_code_label">代碼：%1$s</string>
 
     <string name="fail_attr_app_defect">PrismSpace 的問題</string>
@@ -112,6 +115,7 @@
     <string name="fail_action_open_root_manager_hint">查看執行模式</string>
     <string name="fail_action_open_shizuku">開啟 Shizuku</string>
     <string name="fail_action_open_system_profile_settings">開啟系統設定</string>
+    <string name="fail_action_delete_space">刪除雙開空間</string>
     <string name="fail_dismiss">關閉</string>
     <string name="fail_export_in_main_hint">請回到主空間，在 設定 → 匯出診斷資訊 中匯出。</string>
 </resources>

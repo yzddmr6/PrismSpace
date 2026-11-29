@@ -9,8 +9,6 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
-import android.os.Build
-import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.yzddmr6.prismspace.analytics.DiagnosticLog
@@ -21,12 +19,20 @@ import com.yzddmr6.prismspace.controller.PrismAppControl
 import com.yzddmr6.prismspace.prism.compose.space.countsAsUserClone
 import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.prism.compose.component.PrismLevel
-import com.yzddmr6.prismspace.prism.compose.space.BridgeHealthRepository
-import com.yzddmr6.prismspace.prism.compose.space.DeleteSpaceResult
+import com.yzddmr6.prismspace.prism.compose.space.DeletionOutcome
+import com.yzddmr6.prismspace.prism.compose.space.DeletionPlan
+import com.yzddmr6.prismspace.prism.compose.space.DeletionRoute
+import com.yzddmr6.prismspace.prism.compose.space.InventoryResult
+import com.yzddmr6.prismspace.prism.compose.space.KnownSpace
+import com.yzddmr6.prismspace.prism.compose.space.OwnerFact
+import com.yzddmr6.prismspace.prism.compose.space.SpaceAction
+import com.yzddmr6.prismspace.prism.compose.space.SpaceActionRunner
+import com.yzddmr6.prismspace.prism.compose.space.SpaceCategory
 import com.yzddmr6.prismspace.prism.compose.space.SpaceDeletionCoordinator
-import com.yzddmr6.prismspace.prism.compose.space.DUAL_SPACE_ID
-import com.yzddmr6.prismspace.prism.compose.space.PrismSpace
-import com.yzddmr6.prismspace.prism.compose.space.PrismSpaceKind
+import com.yzddmr6.prismspace.prism.compose.space.SpaceInventoryReader
+import com.yzddmr6.prismspace.prism.compose.space.UserKind
+import com.yzddmr6.prismspace.prism.compose.space.currentSpaceCatalog
+import com.yzddmr6.prismspace.prism.compose.space.planDeletion
 import com.yzddmr6.prismspace.prism.compose.space.ChannelSource
 import com.yzddmr6.prismspace.prism.compose.space.PrivilegedExecutorProvider
 import com.yzddmr6.prismspace.prism.compose.space.PrivilegedResolution
@@ -34,10 +40,8 @@ import com.yzddmr6.prismspace.prism.compose.space.PrivilegedTransport
 import com.yzddmr6.prismspace.prism.compose.space.SpaceRepository
 import com.yzddmr6.prismspace.prism.compose.space.SpaceRepositoryProvider
 import com.yzddmr6.prismspace.prism.compose.space.SpaceUsability
-import com.yzddmr6.prismspace.prism.compose.space.SpaceRecoveryPlan
 import com.yzddmr6.prismspace.prism.compose.space.SpaceStateRepository
 import com.yzddmr6.prismspace.prism.compose.space.SpaceSnapshot
-import com.yzddmr6.prismspace.prism.compose.space.recoveryPlan
 import com.yzddmr6.prismspace.prism.compose.space.presentSpace
 import com.yzddmr6.prismspace.prism.compose.space.SpacePresentationKind
 import com.yzddmr6.prismspace.prism.model.PrismRootStatus
@@ -45,10 +49,8 @@ import com.yzddmr6.prismspace.prism.model.PrismSettingsModeState
 import com.yzddmr6.prismspace.prism.model.PrismShizukuAdbStatus
 import com.yzddmr6.prismspace.prism.model.SettingsActionPlanner
 import com.yzddmr6.prismspace.prism.service.ProfileEntryLauncher
-import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
-import com.yzddmr6.prismspace.prism.service.ProfileRecoveryService
-import com.yzddmr6.prismspace.setup.PrismSetup
 import com.yzddmr6.prismspace.setup.SetupFlow
+import com.yzddmr6.prismspace.util.Modules
 import com.yzddmr6.prismspace.shuttle.ShuttleProvider
 import com.yzddmr6.prismspace.util.PrismLocale
 import com.yzddmr6.prismspace.util.Users
@@ -56,7 +58,6 @@ import com.yzddmr6.prismspace.util.Users.Companion.toId
 import com.yzddmr6.prismspace.util.UserHandles
 import com.yzddmr6.prismspace.space.SpaceState
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -98,12 +99,20 @@ data class SettingsUiModel(
     val selectedMode: PrismMode = PrismMode.Normal,
     // Non-null when an update check found a newer release.
     val updateInfo: UpdateInfo? = null,
+    // "My dual space": its state and the shared primary action (the same table as the Home button).
+    val spaceAction: SpaceAction = SpaceAction.None,
     val spaceActionTitle: String = "",
     val spaceActionSummary: String = "",
-    val spaceActionNeedsConfirmation: Boolean = true,
     val spaceActionEnabled: Boolean = true,
-    // Leftover spaces: every profile with PrismSpace evidence except the primary (diagnostic row only).
-    val leftoverProfileIds: List<Int> = emptyList(),
+    // Leftover spaces and other spaces (read-only), from public facts plus the latest inventory.
+    val otherSpaces: List<KnownSpaceRow> = emptyList(),
+    // 「检查全部空间」: offered only in Root / Shizuku mode, run only on the user's tap.
+    val inventoryOffered: Boolean = false,
+    val inventoryRunning: Boolean = false,
+    // How the dual space would be deleted, decided before any confirmation is shown.
+    val primaryDeletion: DeletionPlan = DeletionPlan.NotOffered,
+    val deletionPrompt: DeletionPrompt? = null,
+    val deleting: Boolean = false,
 ) {
     val spaceSuspended: Boolean get() = spaceFreezeState == SpaceFreezeState.Frozen
 }
@@ -124,7 +133,6 @@ internal fun mapSettingsUiModel(
     runtime: RuntimeCapabilitySnapshot,
     selectedMode: PrismMode = PrismMode.Normal,
     res: StringResolver,
-    leftoverProfileIds: List<Int> = emptyList(),
 ): SettingsUiModel {
     val shizukuCapable = shizukuAuthorized && runtime.shizukuReady
     // Root is usable for the mode body only when it is ready and the user chose it.
@@ -186,23 +194,80 @@ internal fun mapSettingsUiModel(
         } else {
             res(R.string.lz_set_create_summary, emptyArray())
         },
-        spaceActionNeedsConfirmation = profileOwner,
-        leftoverProfileIds = leftoverProfileIds,
     )
 }
 
 /**
- * Leftover spaces are a parent-side ownership fact: inside the managed profile there is nothing
- * to look up (and the owner-user accessor asserts in debug builds), so the lookup is not called.
- * Real lookup failures degrade to no row.
+ * The space catalogue is a parent-side fact: inside the managed profile there is nothing to look up
+ * (and the owner-user accessors assert in debug builds), so the lookup is not called. Real lookup
+ * failures degrade to no rows.
  */
-internal fun settingsLeftoverProfileIds(
+internal fun <T> parentSideSpaces(
     isParentProfile: Boolean,
-    lookup: () -> List<Int>,
+    lookup: () -> List<T>,
     onFailure: (Throwable) -> Unit = {},
-): List<Int> {
+): List<T> {
     if (!isParentProfile) return emptyList()
     return runCatching(lookup).onFailure(onFailure).getOrDefault(emptyList())
+}
+
+/** One leftover or other space row of the Settings space section. */
+data class KnownSpaceRow(
+    val userId: Int,
+    val category: SpaceCategory,
+    val title: String,
+    val summary: String,
+    /** A leftover in the deletable scope: it gets a clean-up button (the deletion plan decides how). */
+    val cleanable: Boolean,
+)
+
+/** The deletion about to be confirmed or presented: the target and the route the plan chose. */
+data class DeletionPrompt(val target: KnownSpace, val route: DeletionRoute, val recreateAfter: Boolean)
+
+/** Leftover and other rows; facts are stated as known, an unknown fact is said to be unknown. */
+internal fun spaceRows(
+    catalog: List<KnownSpace>,
+    mode: PrismMode,
+    prismPackage: String,
+    res: StringResolver,
+    appLabel: (String) -> String,
+): List<KnownSpaceRow> = catalog.filter { it.category != SpaceCategory.Mine }.map { space ->
+    fun text(id: Int, vararg args: Any) = res(id, args)
+    val owner = space.owner
+    val facts = buildList {
+        if (space.category == SpaceCategory.Other) add(text(spaceKindLabel(space.kind)))
+        add(when {
+            owner is OwnerFact.Package && owner.packageName == prismPackage -> text(R.string.lz_space_fact_owner_prism)
+            owner is OwnerFact.Package -> text(R.string.lz_space_fact_owner_app, appLabel(owner.packageName))
+            owner == OwnerFact.None -> text(R.string.lz_space_fact_owner_none)
+            else -> text(R.string.lz_space_fact_owner_unknown)
+        })
+        if (space.disabled == true) add(text(R.string.lz_space_fact_disabled))
+        if (space.partial) add(text(R.string.lz_space_fact_partial))
+        if (!space.visible) add(text(R.string.lz_space_fact_invisible))
+        if (space.category == SpaceCategory.Leftover && space.prismInstalled == true) add(text(R.string.lz_space_fact_prism_installed))
+    }
+    val hint = when {
+        space.category == SpaceCategory.Leftover -> R.string.lz_set_leftover_hint
+        space.kind == UserKind.Managed && owner is OwnerFact.Package && owner.packageName != prismPackage -> R.string.lz_set_other_owned_hint
+        else -> R.string.lz_set_other_readonly_hint
+    }
+    KnownSpaceRow(
+        userId = space.userId,
+        category = space.category,
+        title = text(if (space.category == SpaceCategory.Leftover) R.string.lz_set_leftover_title else R.string.lz_set_other_title, space.userId),
+        summary = facts.joinToString(" · ") + "\n" + text(hint),
+        cleanable = space.category == SpaceCategory.Leftover && planDeletion(space, mode) != DeletionPlan.NotOffered,
+    )
+}
+
+private fun spaceKindLabel(kind: UserKind): Int = when (kind) {
+    UserKind.Managed -> R.string.lz_space_kind_managed
+    UserKind.Clone -> R.string.lz_space_kind_clone
+    UserKind.Private -> R.string.lz_space_kind_private
+    UserKind.OtherProfile -> R.string.lz_space_kind_other_profile
+    UserKind.FullUser -> R.string.lz_space_kind_full
+    UserKind.Unknown -> R.string.lz_space_kind_unknown
 }
 
 // ---------------------------------------------------------------------------
@@ -211,13 +276,10 @@ internal fun settingsLeftoverProfileIds(
 
 private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
 private const val SHIZUKU_PERMISSION_REQUEST = 1601
-private const val REPAIR_CONVERGENCE_WAIT_MS = 15_000L
-private const val REPAIR_CONVERGENCE_POLL_MS = 500L
 private const val PRISM_PROBE_PACKAGE = "com.yzddmr6.prismprobe"
 private const val PRISM_PROBE_NAME = "PrismProbe"
 private const val SHIZUKU_NAME = "Shizuku"
 private const val SUSPEND_OPERATION = "space.set_all_frozen"
-private const val REPAIR_OPERATION = "space.repair"
 private const val DELETE_OPERATION = "space.delete"
 
 /** Centralized PrismSpace repository URL. */
@@ -226,7 +288,6 @@ const val PRISM_RELEASES_URL = "https://github.com/yzddmr6/PrismSpace"
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     private val spaceRepo: SpaceRepository by lazy { SpaceRepositoryProvider.get(getApplication()) }
-    private val bridgeHealthRepo: BridgeHealthRepository by lazy { BridgeHealthRepository(getApplication()) }
     private val stateRepo: SpaceStateRepository by lazy { SpaceStateRepository(getApplication()) }
     private val capRepo: CapabilityRepository by lazy { CapabilityRepositoryProvider.get(getApplication()) }
 
@@ -434,201 +495,115 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------------------------------------------------------------------------
-    // Create/repair entry point. When the profile is absent, this opens the normal setup
-    // wizard. When it exists but is paused/locked, it asks Android to bring that profile back.
+    // The space section: the primary action, the inventory and the deletion ladder.
     // ---------------------------------------------------------------------------
-    fun repairSpace(context: Context, activationOnly: Boolean = false) {
-        viewModelScope.launch {
-            val appContext = context.applicationContext
-            if (!stateRepo.refresh("settings_repair")) {
-                reportFailure(Failure(FailureReason.SpaceStateUnknown, REPAIR_OPERATION, "refresh failed"))
-                return@launch
-            }
-            val plan = withContext(Dispatchers.IO) {
-                val initial = (stateRepo.state.value as? SpaceSnapshot.Loaded)?.state
-                    ?: return@withContext null
-                if (initial is SpaceState.HalfProvisioned || initial is SpaceState.BridgeDown) {
-                    initial.userId?.let(UserHandles::of)?.let { profile ->
-                        runCatching { bridgeHealthRepo.refreshHealth(profile) }
-                            .onFailure { DiagnosticLog.w(TAG, "refresh bridge health before repair failed", it) }
-                    }
-                }
-                if (!stateRepo.refresh("settings_repair_health")) return@withContext null
-                (stateRepo.state.value as? SpaceSnapshot.Loaded)?.state?.let(::recoveryPlan)
-            }
-            if (plan == null) {
-                reportFailure(Failure(FailureReason.SpaceStateUnknown, REPAIR_OPERATION, "no plan"))
-                return@launch
-            }
-            DiagnosticLog.i(TAG, "settings repair plan=$plan activationOnly=$activationOnly")
-            // A home-page resume request must not turn into setup or policy repair if facts
-            // changed while navigating. Those operations retain their explicit settings entry.
-            if (activationOnly && plan !is SpaceRecoveryPlan.Activate &&
-                plan !is SpaceRecoveryPlan.OpenProfileUnlock && plan !is SpaceRecoveryPlan.AlreadyReady) {
-                refreshCapabilities()
-                return@launch
-            }
-            when (plan) {
-                SpaceRecoveryPlan.StartSetup -> {
-                    setFeedback(str(R.string.lz_setvm_opening_setup), isError = false)
-                    SetupFlow.open(context)
-                }
-				is SpaceRecoveryPlan.Activate -> {
-					setFeedback(str(R.string.lz_setvm_repairing), isError = false)
-					val profile = UserHandles.of(plan.userId)
-					val ok = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-						runCatching { Users.requestQuietModeDisabled(context, profile) }
-							.onFailure { DiagnosticLog.e(TAG, "profile activation failed", it) }
-							.getOrDefault(false)
-					} else {
-						false
-					}
-                    if (ok) {
-                        setFeedback(str(R.string.lz_setvm_space_resumed), isError = false)
-                    } else {
-                        reportFailure(Failure(FailureReason.SpaceActivationDeclined, REPAIR_OPERATION, "plan=$plan", plan.userId))
-                    }
-                    refreshCapabilities()
-                }
-                is SpaceRecoveryPlan.ActivateThenOpenEntry -> {
-                    setFeedback(str(R.string.lz_setvm_repairing), isError = false)
-                    val profile = UserHandles.of(plan.userId)
-                    val active = Users.isProfileAvailable(context, profile) ||
-                        (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
-                            runCatching { Users.requestQuietModeDisabled(context, profile) }.getOrDefault(false))
-                    when {
-                        !active -> reportFailure(Failure(FailureReason.SpaceActivationDeclined, REPAIR_OPERATION, "plan=$plan", plan.userId))
-                        ProfileEntryLauncher.isEnabled(context, profile) -> {
-                            if (ProfileEntryLauncher.start(context, profile)) setFeedback(str(R.string.lz_setvm_bridge_repair_opened_profile), isError = false)
-                            else reportFailure(Failure(FailureReason.SpaceEntryUnreachable, REPAIR_OPERATION, "plan=$plan entry did not start", plan.userId))
-                        }
-                        else -> {
-                            // Entry disabled ⟺ profile-side provisioning never ran, so opening the
-                            // entry is guaranteed to fail and the bridge is down by definition.
-                            // Drive convergence through the always-on trampoline instead.
-                            val triggered = ProfileEntryLauncher.startConvergence(context, profile)
-                            DiagnosticLog.i(TAG, "settings repair convergence trigger user=${plan.userId} triggered=$triggered")
-                            if (triggered) {
-                                // Bounded convergence wait; refreshCapabilities() afterwards
-                                // carries the final state either way.
-                                val deadline = SystemClock.elapsedRealtime() + REPAIR_CONVERGENCE_WAIT_MS
-                                while (SystemClock.elapsedRealtime() < deadline) {
-                                    val healthy = runCatching {
-                                        stateRepo.refresh("settings_repair_convergence") &&
-                                            stateRepo.currentState() is SpaceState.Healthy
-                                    }.getOrDefault(false)
-                                    if (healthy) break
-                                    delay(REPAIR_CONVERGENCE_POLL_MS)
-                                }
-                                setFeedback(str(R.string.lz_setvm_incomplete_repaired), isError = false)
-                            } else {
-                                reportFailure(Failure(FailureReason.SpaceIncomplete, REPAIR_OPERATION, "plan=$plan convergence not triggered", plan.userId))
-                            }
-                        }
-                    }
-                    refreshCapabilities()
-                }
-                is SpaceRecoveryPlan.OpenProfileUnlock -> {
-                    val profile = UserHandles.of(plan.userId)
-                    if (ProfileEntryLauncher.start(context, profile)) setFeedback(str(R.string.lz_setvm_unlock_opened_profile), isError = false)
-                    else reportFailure(Failure(FailureReason.SpaceEntryUnreachable, REPAIR_OPERATION, "plan=$plan entry did not start", plan.userId))
-                    refreshCapabilities()
-                }
-                is SpaceRecoveryPlan.RepairIncrementally -> {
-                    setFeedback(str(R.string.lz_setvm_repairing), isError = false)
-                    val result = withContext(Dispatchers.IO) {
-                        ProfileRecoveryService.repair(appContext, UserHandles.of(plan.userId))
-                    }
-                    when {
-                        result is ShuttleOutcome.Value && result.value == true ->
-                            setFeedback(str(R.string.lz_setvm_incomplete_repaired), isError = false)
-                        // The space could not be reached to repair it: the bridge's own reason.
-                        result is ShuttleOutcome.Failed -> reportFailure(result.failure)
-                        else -> reportFailure(Failure(FailureReason.SpaceIncomplete, REPAIR_OPERATION, "plan=$plan repair declined", plan.userId))
-                    }
-                    refreshCapabilities()
-                }
-                is SpaceRecoveryPlan.ReconnectBridge -> {
-                    setFeedback(str(R.string.lz_setvm_bridge_repairing), isError = false)
-                    val opened = ProfileEntryLauncher.start(context, UserHandles.of(plan.userId))
-                    if (opened) {
-                        setFeedback(str(R.string.lz_setvm_bridge_repair_opened_profile), isError = false)
-                    } else {
-                        reportFailure(Failure(FailureReason.SpaceEntryUnreachable, REPAIR_OPERATION, "plan=$plan entry did not start", plan.userId))
-                    }
-                    refreshCapabilities()
-                }
-                is SpaceRecoveryPlan.OpenSystemProfileSettings -> {
-                    val manager = stateRepo.profileOwnerPackage(plan.userId) ?: "unknown"
-                    reportFailure(Failure(FailureReason.WorkProfileSlotOccupied, REPAIR_OPERATION, "owner=$manager", plan.userId))
-                    (context as? Activity)?.let(PrismSetup::promptManualRemoval)
-                }
-                is SpaceRecoveryPlan.WaitForProvisioning ->
-                    setFeedback(str(R.string.lz_setvm_provisioning_active), isError = false)
-                is SpaceRecoveryPlan.AlreadyReady -> {
-                    setFeedback(str(R.string.lz_setvm_space_already_ready), isError = false)
-                    refreshCapabilities()
-                }
-            }
-        }
+
+    /** The "my dual space" row: the shared executor runs the primary action of the fresh state. */
+    fun runPrimaryAction(context: Context) {
+        SpaceActionRunner.run(context, _uiState.value?.spaceAction)
     }
 
-    // Delete is exposed from Settings, but still delegates to the existing space deletion path.
-    fun deleteDualSpace(activity: Activity?) {
-        if (activity == null) {
-            reportFailure(Failure(FailureReason.Unexpected, DELETE_OPERATION, "no host activity"))
-            return
-        }
-        val res: StringResolver = prismResolver(getApplication())
+    /** 「检查全部空间」: only on this tap, in Root / Shizuku mode, through the selected mode's channel. */
+    fun checkAllSpaces() {
+        val current = _uiState.value ?: return
+        if (current.inventoryRunning || !current.inventoryOffered) return
+        _uiState.value = current.copy(inventoryRunning = true)
         viewModelScope.launch {
-            setFeedback(res(R.string.lz_vm_deleting_space, emptyArray()), isError = false)
-            if (!stateRepo.refresh("settings_delete_preflight")) {
-                reportFailure(Failure(FailureReason.SpaceStateUnknown, DELETE_OPERATION, "refresh failed"))
-                return@launch
-            }
-            val space = withContext(Dispatchers.IO) {
-                val state = (stateRepo.state.value as? SpaceSnapshot.Loaded)?.state
-                    ?: return@withContext null
-                state.userId?.let { userId ->
-                    spaceRepo.dualSpace() ?: PrismSpace(
-                        id = DUAL_SPACE_ID,
-                        userId = userId,
-                        kind = PrismSpaceKind.Dual,
-                        displayName = res(R.string.lz_vm_default_space_name, emptyArray()),
+            when (val result = SpaceInventoryReader.read(getApplication())) {
+                is InventoryResult.Read -> {
+                    // New owner facts may change the primary's action (e.g. a half-created space).
+                    stateRepo.refresh("inventory")
+                    val catalog = withContext(Dispatchers.IO) { currentSpaceCatalog(getApplication()) }
+                    setFeedback(
+                        str(R.string.lz_set_inventory_done,
+                            catalog.count { it.category == SpaceCategory.Leftover },
+                            catalog.count { it.category == SpaceCategory.Other }),
+                        isError = false,
                     )
                 }
+                is InventoryResult.Failed -> reportFailure(result.failure)
             }
-            if (space == null) {
-                reportFailure(Failure(FailureReason.SpaceMissing, DELETE_OPERATION, "no space to delete"))
-                refreshCapabilities()
-                return@launch
-            }
-            val result = SpaceDeletionCoordinator.delete(
-                getApplication(),
-                space,
-            )
-            when (result) {
-                DeleteSpaceResult.Success -> {
-                    // Pending-install markers target a space that no longer exists — clear them so the
-                    // home todo card and the main-space rows stop offering 待安装 for a deleted space.
-                    ClonePreparationStore.clear(getApplication())
-                    setFeedback(res(R.string.lz_vm_delete_success, emptyArray()), isError = false)
-                }
-                is DeleteSpaceResult.Failed -> {
-                    reportFailure(result.failure)
-                    if (result.routeToSystemRemoval) PrismSetup.promptManualRemoval(activity)
-                }
-            }
+            _uiState.value = _uiState.value?.copy(inventoryRunning = false)
             refreshCapabilities()
         }
     }
 
-    /** Leftover spaces are never removed in-app: only the existing system removal guidance. */
-    fun openLeftoverSpaceRemoval(activity: Activity?) {
-        val ids = _uiState.value?.leftoverProfileIds.orEmpty()
-        DiagnosticLog.i(TAG, "leftover space removal guidance users=$ids opened=${activity != null}")
-        activity ?: return
-        PrismSetup.promptManualRemoval(activity, R.string.lz_set_leftover_spaces_removal_message)
+    /**
+     * Starts deleting a space ([userId] null = the dual space): fresh facts, then the plan, and only
+     * then the route's own presentation — the destructive two-step confirmation for routes that
+     * delete on confirmation, the in-space sheet, or the system-settings failure. Out-of-scope
+     * targets get nothing.
+     */
+    fun requestDeletion(userId: Int?, recreateAfter: Boolean = false) {
+        if (_uiState.value?.deleting == true) return
+        viewModelScope.launch {
+            if (!stateRepo.refresh("settings_delete_plan")) {
+                reportFailure(Failure(FailureReason.SpaceStateUnknown, DELETE_OPERATION, "refresh failed"))
+                return@launch
+            }
+            val catalog = withContext(Dispatchers.IO) { currentSpaceCatalog(getApplication()) }
+            val target = catalog.firstOrNull { if (userId == null) it.category == SpaceCategory.Mine else it.userId == userId }
+            if (target == null) {
+                reportFailure(Failure(FailureReason.SpaceMissing, DELETE_OPERATION, "no target user=$userId"))
+                return@launch
+            }
+            val plan = planDeletion(target, capRepo.selectedMode.value)
+            DiagnosticLog.i(TAG, "delete plan user=${target.userId} category=${target.category} scope=${target.scope} plan=$plan")
+            when (plan) {
+                DeletionPlan.NotOffered -> Unit
+                is DeletionPlan.Use -> presentDeletion(target, plan.route, recreateAfter, previous = null)
+            }
+        }
+    }
+
+    private fun presentDeletion(target: KnownSpace, route: DeletionRoute, recreateAfter: Boolean, previous: Failure?) {
+        previous?.let { reportFailure(it) }
+        if (route == DeletionRoute.SystemSettings) {
+            _uiState.value = _uiState.value?.copy(deletionPrompt = null)
+            reportFailure(Failure(FailureReason.DeleteNeedsSystemSettings, DELETE_OPERATION, "route=system_settings scope=${target.scope}", target.userId))
+            return
+        }
+        _uiState.value = _uiState.value?.copy(deletionPrompt = DeletionPrompt(target, route, recreateAfter))
+    }
+
+    fun dismissDeletion() {
+        _uiState.value = _uiState.value?.copy(deletionPrompt = null)
+    }
+
+    /** Route 3: open PrismSpace inside the target space, where the user confirms the deletion. */
+    fun openDeletionInSpace() {
+        val prompt = _uiState.value?.deletionPrompt ?: return
+        dismissDeletion()
+        val opened = ProfileEntryLauncher.start(getApplication(), UserHandles.of(prompt.target.userId))
+        if (!opened) reportFailure(Failure(FailureReason.SpaceEntryUnreachable, DELETE_OPERATION, "route=inside entry did not start", prompt.target.userId))
+    }
+
+    /**
+     * The user confirmed a route that deletes now: the deletion ladder runs from that plan. Success
+     * is reported only after the main space confirmed the user is gone; a route that removed nothing
+     * re-plans into the next applicable route's presentation.
+     */
+    fun deleteDualSpace(activity: Activity?) {
+        val prompt = _uiState.value?.deletionPrompt ?: return
+        if (_uiState.value?.deleting == true) return
+        _uiState.value = _uiState.value?.copy(deletionPrompt = null, deleting = true)
+        viewModelScope.launch {
+            val outcome = SpaceDeletionCoordinator.delete(getApplication(), prompt.target, capRepo.selectedMode.value)
+            _uiState.value = _uiState.value?.copy(deleting = false)
+            when (outcome) {
+                DeletionOutcome.Deleted -> {
+                    // Pending-install markers target a space that no longer exists — clear them so the
+                    // home todo card and the main-space rows stop offering 待安装 for a deleted space.
+                    if (prompt.target.category == SpaceCategory.Mine) ClonePreparationStore.clear(getApplication())
+                    setFeedback(str(R.string.lz_vm_delete_success), isError = false)
+                    if (prompt.recreateAfter) SetupFlow.open(activity ?: getApplication())
+                }
+                is DeletionOutcome.Failed -> reportFailure(outcome.failure)
+                is DeletionOutcome.InsideSpace -> presentDeletion(prompt.target, DeletionRoute.InsideSpace, prompt.recreateAfter, outcome.previous)
+                is DeletionOutcome.SystemSettings -> presentDeletion(prompt.target, DeletionRoute.SystemSettings, prompt.recreateAfter, outcome.previous)
+            }
+            refreshCapabilities()
+        }
     }
 
     fun exportLogs(context: Context) {
@@ -709,18 +684,18 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             runtime = runtime,
             selectedMode = runtime.preferredMode,
             res = prismResolver(getApplication()),
-            leftoverProfileIds = settingsLeftoverProfileIds(
-                isParentProfile = Users.isParentProfile(),
-                lookup = { Users.getLeftoverProfiles().map { it.toId() } },
-                onFailure = { DiagnosticLog.w(TAG, "leftover space lookup failed", it) },
-            ),
         )
         val freezeState = observeSpaceFreezeState(context, presentation.kind)
         val spaceAction = settingsSpaceAction(
-            presentation.kind,
-            presentation.bridgeCause,
+            presentation,
             prismResolver(context),
             isMiui = com.yzddmr6.prismspace.util.RomVariants.isMiui(),
+        )
+        val mode = capRepo.selectedMode.value
+        val catalog = parentSideSpaces(
+            isParentProfile = Users.isParentProfile(),
+            lookup = { currentSpaceCatalog(context) },
+            onFailure = { DiagnosticLog.w(TAG, "space catalogue unavailable", it) },
         )
         val dual = spaceRepo.dualSpace()
         val usability = dual?.let { spaceRepo.usabilityOf(it) } ?: SpaceUsability.NotProvisioned
@@ -739,10 +714,16 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             spaceFreezeState = freezeState,
             spaceUsability = usability,
             cloneCount = cloneCount,
+            spaceAction = spaceAction.action,
             spaceActionTitle = spaceAction.title,
             spaceActionSummary = spaceAction.summary,
-            spaceActionNeedsConfirmation = spaceAction.needsConfirmation,
             spaceActionEnabled = spaceAction.enabled,
+            otherSpaces = spaceRows(catalog, mode, Modules.MODULE_ENGINE, prismResolver(context)) { ownerAppLabel(context, it) },
+            inventoryOffered = mode != PrismMode.Normal,
+            inventoryRunning = current?.inventoryRunning ?: false,
+            primaryDeletion = catalog.firstOrNull { it.category == SpaceCategory.Mine }?.let { planDeletion(it, mode) } ?: DeletionPlan.NotOffered,
+            deletionPrompt = current?.deletionPrompt,
+            deleting = current?.deleting ?: false,
         )
     }
 
@@ -769,10 +750,11 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             level = PrismLevel.Neutral,
             profileOwnerReady = false,
             spaceFreezeState = SpaceFreezeState.Unknown,
+            spaceAction = SpaceAction.Retry,
             spaceActionTitle = str(R.string.lz_set_state_unavailable_title),
-            spaceActionSummary = str(R.string.lz_set_state_unavailable_summary),
-            spaceActionNeedsConfirmation = false,
-            spaceActionEnabled = false,
+            spaceActionSummary = str(R.string.lz_set_retry_summary),
+            spaceActionEnabled = true,
+            primaryDeletion = DeletionPlan.NotOffered,
         )
     }
 

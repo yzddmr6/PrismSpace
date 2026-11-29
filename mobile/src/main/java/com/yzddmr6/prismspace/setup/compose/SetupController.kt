@@ -72,11 +72,14 @@ class SetupController(
                 // Nothing of ours exists — including the case where only a foreign profile
                 // (MIUI XSpace, a vendor clone user, another DPC) is present. Setup may proceed.
                 SpaceStateClassifier.ownProfileAbsent(preflight) -> Unit
+                // A space or a leftover already exists: PrismSpace's space section is where it is
+                // repaired or cleaned up, so that is the first way out offered.
                 preflight is SpaceState.OrphanProfile -> {
                     stateVm.setUiState(SetupUiState.Error(
                         messageRes = R.string.setup_error_orphan_profile,
                         messageParams = null,
-                        extraActionRes = R.string.button_setup_help,
+                        extraActionRes = R.string.button_return_to_prismspace,
+                        secondaryActionRes = R.string.button_setup_help,
                     ))
                     return@launch
                 }
@@ -84,7 +87,8 @@ class SetupController(
                     stateVm.setUiState(SetupUiState.Error(
                         messageRes = R.string.setup_error_existing_space_state,
                         messageParams = null,
-                        extraActionRes = R.string.button_setup_help,
+                        extraActionRes = R.string.button_return_to_prismspace,
+                        secondaryActionRes = R.string.button_setup_help,
                     ))
                     return@launch
                 }
@@ -116,6 +120,8 @@ class SetupController(
                 if (!stateVm.provisioningLaunched) launchManagedProvisioning(precheckRefused = true)
             }
             R.string.button_return_to_prismspace -> {
+                // Land on the Settings space section, where the existing space is handled.
+                com.yzddmr6.prismspace.prism.compose.nav.AppLaunchSignals.signalOpenRunMode()
                 activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
                 activity.finish()
             }

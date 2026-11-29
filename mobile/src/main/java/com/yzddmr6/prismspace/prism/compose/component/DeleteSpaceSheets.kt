@@ -16,11 +16,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.prism.compose.theme.PrismMinTouchTarget
 import com.yzddmr6.prismspace.prism.compose.theme.PrismSpacing
-import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------------------
 // DeleteWarningSheet: first destructive confirmation.
@@ -42,6 +36,8 @@ internal fun DeleteWarningSheet(
     cloneCount: Int,
     onContinue: () -> Unit,
     onDismiss: () -> Unit,
+    /** Replaces the clone-count statement when the count is not known (a leftover space). */
+    message: String? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -67,7 +63,7 @@ internal fun DeleteWarningSheet(
             }
             Text(
                 // 两步确认第一步：陈述目标、数量与不可恢复后果。
-                text = stringResource(R.string.lz_app_delete_dual_space_warning_count, cloneCount),
+                text = message ?: stringResource(R.string.lz_app_delete_dual_space_warning_count, cloneCount),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = PrismSpacing.Xl),
@@ -149,38 +145,34 @@ internal fun DeleteFinalSheet(
     }
 }
 
+/**
+ * Route 3 of the deletion ladder, shown directly (no destructive confirmation): the space is deleted
+ * by the user inside the dual space, from PrismSpace's own entry there.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun RepairConfirmSheet(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun DeleteInSpaceSheet(onOpen: () -> Unit, onDismiss: () -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
-    var confirming by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(Modifier.padding(horizontal = PrismSpacing.Lg).padding(bottom = PrismSpacing.Xl)) {
-            Text(stringResource(R.string.lz_app_repair_dual_space_title), style = MaterialTheme.typography.titleLarge,
+            Text(stringResource(R.string.lz_delete_inside_title), style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(bottom = PrismSpacing.Md))
             Text(
-                text = stringResource(R.string.lz_app_repair_dual_space_body),
+                text = stringResource(R.string.lz_delete_inside_body),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = PrismSpacing.Xl),
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PrismSpacing.Md)) {
                 OutlinedButton(
-                    onClick = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } },
+                    onClick = onDismiss,
                     modifier = Modifier.weight(1f).heightIn(min = PrismMinTouchTarget),
                 ) { Text(stringResource(R.string.lz_app_cancel)) }
                 Button(
-                    onClick = {
-                        if (!confirming) {
-                            confirming = true
-                            scope.launch { sheetState.hide() }.invokeOnCompletion { onConfirm() }
-                        }
-                    },
-                    enabled = !confirming,
+                    onClick = onOpen,
                     modifier = Modifier.weight(1f).heightIn(min = PrismMinTouchTarget),
-                ) { Text(stringResource(R.string.lz_app_start_repair)) }
+                ) { Text(stringResource(R.string.lz_delete_inside_open)) }
             }
         }
     }

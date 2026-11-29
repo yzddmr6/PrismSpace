@@ -32,4 +32,14 @@
     <string name="lz_pf_install_open_with_system">用系统安装器打开</string>
     <string name="lz_pf_install_busy">正在安装…</string>
     <string name="lz_pf_install_done_title">「%1$s」已安装</string>
+    <string name="lz_pf_delete_title">删除此双开空间</string>
+    <string name="lz_pf_delete_summary">在这里直接删除这个双开空间及其中的全部分身和数据，不需要连接主空间。</string>
+    <string name="lz_pf_delete_not_owner_title">无法在这里删除</string>
+    <string name="lz_pf_delete_not_owner_body">PrismSpace 不是这个工作资料的管理者，不能删除它。请在系统设置的「账号」或「工作资料」中选择「移除工作资料」；不同系统的入口名称可能不同。</string>
+    <string name="lz_pf_open_system_settings">打开系统设置</string>
+    <string name="lz_pf_conn_checking">正在确认与主空间的连接…</string>
+    <string name="lz_pf_conn_ok">已与主空间连接</string>
+    <string name="lz_pf_conn_ok_summary">主空间已可以管理这里的分身。</string>
+    <string name="lz_pf_conn_down">暂未连上主空间</string>
+    <string name="lz_pf_conn_down_summary">回到主空间后点「重新连接双开空间」再试一次。</string>
 </resources>

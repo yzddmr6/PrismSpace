@@ -53,7 +53,10 @@ sealed interface SpaceState {
      *  work profile, Samsung Secure Folder). Never repaired, blocked or deleted by PrismSpace. */
     data class ForeignProfile(override val userId: Int, val ownerPackage: String? = null) : SpaceState
     data class Provisioning(override val userId: Int) : SpaceState
-    data class HalfProvisioned(override val userId: Int, val resumable: Boolean) : SpaceState
+    /** [prismIsOwner]: whether PrismSpace is this profile's owner — true / false when a fact says
+     *  so (the profile's own answer over the bridge, the owner component, or a privileged
+     *  inventory), null when no fact is available. It decides the primary action, never the rank. */
+    data class HalfProvisioned(override val userId: Int, val resumable: Boolean, val prismIsOwner: Boolean? = null) : SpaceState
     data class Locked(override val userId: Int) : SpaceState
     data class Inactive(override val userId: Int) : SpaceState
     data class BridgeDown(override val userId: Int, val cause: SpaceBridgeCause) : SpaceState
@@ -130,7 +133,8 @@ object SpaceStateClassifier {
         if (profile.provisioningActive) return SpaceState.Provisioning(profile.userId)
         if (!profile.ownershipMarkerPresent) {
             val resumable = profile.bridgeReady == true && profile.profileOwner == true
-            return SpaceState.HalfProvisioned(profile.userId, resumable)
+            val prismIsOwner = profile.profileOwner ?: profile.profileOwnerPackage?.let { it == prismPackage }
+            return SpaceState.HalfProvisioned(profile.userId, resumable, prismIsOwner)
         }
         if (profile.quietMode || !profile.running) return SpaceState.Inactive(profile.userId)
         if (!profile.unlocked) return SpaceState.Locked(profile.userId)

@@ -51,7 +51,15 @@ import com.yzddmr6.prismspace.prism.compose.component.ModeGuideSheet
 import com.yzddmr6.prismspace.prism.compose.component.NavRow
 import com.yzddmr6.prismspace.prism.compose.component.PrismIcons
 import com.yzddmr6.prismspace.prism.compose.component.PrismTextButton
-import com.yzddmr6.prismspace.prism.compose.component.RepairConfirmSheet
+import com.yzddmr6.prismspace.prism.compose.component.DeleteInSpaceSheet
+import com.yzddmr6.prismspace.prism.compose.component.StatusRow
+import com.yzddmr6.prismspace.prism.compose.space.DeletionPlan
+import com.yzddmr6.prismspace.prism.compose.space.DeletionRoute
+import com.yzddmr6.prismspace.prism.compose.space.SpaceAction
+import com.yzddmr6.prismspace.prism.compose.space.SpaceActionRunner
+import com.yzddmr6.prismspace.prism.compose.space.SpaceCategory
+import com.yzddmr6.prismspace.prism.compose.space.SpaceLifecycleSignals
+import com.yzddmr6.prismspace.prism.compose.space.deletesOnConfirm
 import com.yzddmr6.prismspace.prism.compose.component.SwitchRow
 import com.yzddmr6.prismspace.prism.compose.component.UpdateAvailableDialog
 import com.yzddmr6.prismspace.prism.compose.theme.PrismSpacing
@@ -76,9 +84,12 @@ fun SettingsScreen() {
     val uiState by vm.uiState.collectAsState()
     val context = LocalContext.current
 
+    val runningAction by SpaceActionRunner.running.collectAsState()
+
     LaunchedEffect(Unit) { vm.refreshCapabilities() }
     LaunchedEffect(Unit) {
-        AppLaunchSignals.activateSpace.collect { vm.repairSpace(context, activationOnly = true) }
+        // "Delete and create again" from Home or a failure card: the plan is built here, before any confirmation.
+        SpaceLifecycleSignals.deletionRequests.collect { vm.requestDeletion(it.userId, it.recreateAfter) }
     }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -93,8 +104,6 @@ fun SettingsScreen() {
     var showModeSheet by remember { mutableStateOf(false) }
     var showSpaceDetails by remember { mutableStateOf(false) }
     var showAboutSheet by remember { mutableStateOf(false) }
-    var showRepairConfirm by remember { mutableStateOf(false) }
-    var showDeleteWarning by remember { mutableStateOf(false) }
     var showDeleteFinal by remember { mutableStateOf(false) }
     var showLangDialog by remember { mutableStateOf(false) }
 
@@ -136,16 +145,16 @@ fun SettingsScreen() {
                         onClick = {},
                     )
                 } else {
-                    // 状态/操作行（创建/恢复/解锁/重连/修复，统一呈现策略驱动）。
+                    // 我的双开空间：状态 + 主动作（与首页主按钮同一张表），健康时查看空间信息。
+                    val running = runningAction != null
                     ActionRow(
                         title = state.spaceActionTitle,
-                        summary = state.spaceActionSummary,
+                        summary = if (running) stringResource(R.string.lz_set_action_running) else state.spaceActionSummary,
                         leadingIcon = PrismIcons.Wrench,
-                        enabled = state.spaceActionEnabled || state.spaceUsability == com.yzddmr6.prismspace.prism.compose.space.SpaceUsability.Usable,
+                        enabled = state.spaceActionEnabled && !running,
                         onClick = {
-                            if (state.spaceUsability == com.yzddmr6.prismspace.prism.compose.space.SpaceUsability.Usable) showSpaceDetails = true
-                            else if (state.spaceActionNeedsConfirmation) showRepairConfirm = true
-                            else vm.repairSpace(context)
+                            if (state.spaceAction == SpaceAction.None) showSpaceDetails = true
+                            else vm.runPrimaryAction(Activities.findActivityFrom(context) ?: context)
                         },
                     )
                     if (state.spaceUsability != com.yzddmr6.prismspace.prism.compose.space.SpaceUsability.NotProvisioned) {
@@ -165,18 +174,38 @@ fun SettingsScreen() {
                             onClick = { AppLaunchSignals.signalOpenSpaceSystemApps() },
                         )
                     }
-                    // Diagnostic only: leftover spaces are never targets and never removed in-app.
-                    if (state.leftoverProfileIds.isNotEmpty()) {
-                        ActionRow(
-                            title = stringResource(R.string.lz_set_leftover_spaces_title),
-                            summary = stringResource(
-                                R.string.lz_set_leftover_spaces_summary,
-                                state.leftoverProfileIds.joinToString(", "),
-                            ),
+                    // 遗留空间（可按删除阶梯清理）与其它空间（只读，不提供删除）。
+                    state.otherSpaces.forEach { row ->
+                        if (row.cleanable) ActionRow(
+                            title = row.title,
+                            summary = row.summary,
                             leadingIcon = PrismIcons.Alert,
-                            onClick = { vm.openLeftoverSpaceRemoval(Activities.findActivityFrom(context)) },
+                            enabled = !state.deleting,
+                            trailing = {
+                                PrismTextButton(onClick = { vm.requestDeletion(row.userId) }, enabled = !state.deleting) {
+                                    Text(stringResource(R.string.lz_set_cleanup))
+                                }
+                            },
+                            onClick = { vm.requestDeletion(row.userId) },
+                        ) else StatusRow(
+                            title = row.title,
+                            summary = row.summary,
+                            leadingIcon = if (row.category == SpaceCategory.Leftover) PrismIcons.Alert else PrismIcons.Info,
                         )
                     }
+                    // 清点只由用户触发；普通模式说明需要什么。
+                    if (state.inventoryOffered) ActionRow(
+                        title = stringResource(R.string.lz_set_inventory_title),
+                        summary = if (state.inventoryRunning) stringResource(R.string.lz_set_inventory_running)
+                            else stringResource(R.string.lz_set_inventory_summary, stringResource(prismModeLabelRes(state.selectedMode))),
+                        leadingIcon = PrismIcons.Refresh,
+                        enabled = !state.inventoryRunning,
+                        onClick = { vm.checkAllSpaces() },
+                    ) else StatusRow(
+                        title = stringResource(R.string.lz_set_inventory_title),
+                        summary = stringResource(R.string.lz_set_inventory_normal_hint),
+                        leadingIcon = PrismIcons.Info,
+                    )
                 }
             }
 
@@ -254,15 +283,22 @@ fun SettingsScreen() {
                 )
             }
 
-            // ── 危险区 ───────────────────────────────────────────────────
-            if (state?.profileOwnerReady == true) {
+            // ── 危险区：删除路线在确认之前已定，文案与路线一致 ─────────────────────
+            val deletion = state?.primaryDeletion
+            if (deletion is DeletionPlan.Use) {
                 GroupCard(title = stringResource(R.string.lz_set_group_danger)) {
                     ActionRow(
                         title = stringResource(R.string.lz_set_delete_space_title),
-                        summary = stringResource(R.string.lz_set_delete_space_summary),
+                        summary = stringResource(when {
+                            state.deleting -> R.string.lz_set_deleting
+                            deletion.deletesOnConfirm -> R.string.lz_set_delete_space_summary
+                            deletion.route == DeletionRoute.InsideSpace -> R.string.lz_set_delete_space_summary_inside
+                            else -> R.string.lz_set_delete_space_summary_system
+                        }),
                         leadingIcon = PrismIcons.Trash,
                         danger = true,
-                        onClick = { showDeleteWarning = true },
+                        enabled = !state.deleting,
+                        onClick = { vm.requestDeletion(userId = null) },
                     )
                 }
             }
@@ -296,21 +332,22 @@ fun SettingsScreen() {
         )
     }
 
-    if (showRepairConfirm) {
-        RepairConfirmSheet(
-            onConfirm = { showRepairConfirm = false; vm.repairSpace(context) },
-            onDismiss = { showRepairConfirm = false },
-        )
-    }
-    if (showDeleteWarning) {
-        DeleteWarningSheet(
+    // Deletion: the route was planned before this point. Routes that delete on confirmation get the
+    // two-step destructive confirmation; "delete inside the dual space" is presented directly.
+    val prompt = uiState?.deletionPrompt
+    if (prompt != null && !showDeleteFinal) when (prompt.route) {
+        DeletionRoute.BridgeSelf, DeletionRoute.Privileged -> DeleteWarningSheet(
             cloneCount = uiState?.cloneCount ?: 0,
-            onContinue = {
-                showDeleteWarning = false
-                showDeleteFinal = true
-            },
-            onDismiss = { showDeleteWarning = false },
+            message = if (prompt.target.category == SpaceCategory.Mine) null
+                else stringResource(R.string.lz_delete_leftover_warning, prompt.target.userId),
+            onContinue = { showDeleteFinal = true },
+            onDismiss = { vm.dismissDeletion() },
         )
+        DeletionRoute.InsideSpace -> DeleteInSpaceSheet(
+            onOpen = { vm.openDeletionInSpace() },
+            onDismiss = { vm.dismissDeletion() },
+        )
+        DeletionRoute.SystemSettings -> Unit
     }
     if (showDeleteFinal) {
         DeleteFinalSheet(
@@ -318,7 +355,7 @@ fun SettingsScreen() {
                 showDeleteFinal = false
                 vm.deleteDualSpace(Activities.findActivityFrom(context))
             },
-            onDismiss = { showDeleteFinal = false },
+            onDismiss = { showDeleteFinal = false; vm.dismissDeletion() },
         )
     }
 

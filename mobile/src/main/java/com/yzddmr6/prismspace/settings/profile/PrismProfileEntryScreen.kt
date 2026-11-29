@@ -237,6 +237,8 @@ fun PrismProfileEntryScreen() {
                     )
                 }
 
+                ProfileSpaceLifecycleSection(state.isProfileOwner)
+
                 Spacer(Modifier.height(4.dp))
 
                 // Secondary profile guidance and build/device context.

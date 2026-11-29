@@ -4,6 +4,7 @@ import com.yzddmr6.prismspace.space.SpaceBridgeCause
 import com.yzddmr6.prismspace.space.SpaceState
 import com.yzddmr6.prismspace.space.SpaceStateClassifier
 
+/** The one presentation kind of the space, shared by Home and Settings (status copy, level). */
 enum class SpacePresentationKind {
     Checking,
     Unavailable,
@@ -17,12 +18,12 @@ enum class SpacePresentationKind {
     Ready,
 }
 
-/** One lossless semantic projection shared by all screens; copy and layout remain screen-owned. */
+/** One lossless semantic projection shared by all screens; copy and layout remain screen-owned.
+ *  The next step of each state is [primaryAction]. */
 data class SpacePresentation(
     val kind: SpacePresentationKind,
     val state: SpaceState?,
     val lastKnown: SpaceState? = null,
-    val recovery: SpaceRecoveryPlan? = null,
     val bridgeCause: SpaceBridgeCause? = null,
 ) {
     val isReady: Boolean get() = kind == SpacePresentationKind.Ready
@@ -43,53 +44,14 @@ fun presentSpace(snapshot: SpaceSnapshot): SpacePresentation = when (snapshot) {
 }
 
 fun presentSpace(state: SpaceState): SpacePresentation = when (state) {
-    SpaceState.NoProfile -> SpacePresentation(
-        SpacePresentationKind.Missing,
-        state,
-        recovery = SpaceRecoveryPlan.StartSetup,
-    )
-    /** A foreign profile is not PrismSpace's to repair or remove; the space simply does not
-     *  exist yet, so the honest recovery is creating one. */
-    is SpaceState.ForeignProfile -> SpacePresentation(
-        SpacePresentationKind.Missing,
-        state,
-        recovery = SpaceRecoveryPlan.StartSetup,
-    )
-    is SpaceState.OrphanProfile -> SpacePresentation(
-        SpacePresentationKind.Orphan,
-        state,
-        recovery = SpaceRecoveryPlan.OpenSystemProfileSettings(state.userId),
-    )
-    is SpaceState.Provisioning -> SpacePresentation(
-        SpacePresentationKind.Provisioning,
-        state,
-        recovery = SpaceRecoveryPlan.WaitForProvisioning(state.userId),
-    )
-    is SpaceState.HalfProvisioned -> SpacePresentation(
-        SpacePresentationKind.Incomplete,
-        state,
-        recovery = if (state.resumable) SpaceRecoveryPlan.RepairIncrementally(state.userId)
-        else SpaceRecoveryPlan.ActivateThenOpenEntry(state.userId),
-    )
-    is SpaceState.Inactive -> SpacePresentation(
-        SpacePresentationKind.Inactive,
-        state,
-        recovery = SpaceRecoveryPlan.Activate(state.userId),
-    )
-    is SpaceState.Locked -> SpacePresentation(
-        SpacePresentationKind.Locked,
-        state,
-        recovery = SpaceRecoveryPlan.OpenProfileUnlock(state.userId),
-    )
-    is SpaceState.BridgeDown -> SpacePresentation(
-        SpacePresentationKind.BridgeUnavailable,
-        state,
-        recovery = SpaceRecoveryPlan.ReconnectBridge(state.userId),
-        bridgeCause = state.cause,
-    )
-    is SpaceState.Healthy -> SpacePresentation(
-        SpacePresentationKind.Ready,
-        state,
-        recovery = SpaceRecoveryPlan.AlreadyReady(state.userId),
-    )
+    SpaceState.NoProfile -> SpacePresentation(SpacePresentationKind.Missing, state)
+    /** A foreign profile is not PrismSpace's to repair or remove; the space simply does not exist yet. */
+    is SpaceState.ForeignProfile -> SpacePresentation(SpacePresentationKind.Missing, state)
+    is SpaceState.OrphanProfile -> SpacePresentation(SpacePresentationKind.Orphan, state)
+    is SpaceState.Provisioning -> SpacePresentation(SpacePresentationKind.Provisioning, state)
+    is SpaceState.HalfProvisioned -> SpacePresentation(SpacePresentationKind.Incomplete, state)
+    is SpaceState.Inactive -> SpacePresentation(SpacePresentationKind.Inactive, state)
+    is SpaceState.Locked -> SpacePresentation(SpacePresentationKind.Locked, state)
+    is SpaceState.BridgeDown -> SpacePresentation(SpacePresentationKind.BridgeUnavailable, state, bridgeCause = state.cause)
+    is SpaceState.Healthy -> SpacePresentation(SpacePresentationKind.Ready, state)
 }

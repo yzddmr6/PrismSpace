@@ -30,9 +30,6 @@
     <string name="lz_app_final_confirmation">Final confirmation</string>
     <string name="lz_app_delete_final_warning">Once confirmed, the dual space is deleted immediately and all cloned data is unrecoverable.</string>
     <string name="lz_app_permanently_delete">Permanently delete</string>
-    <string name="lz_app_repair_dual_space_title">Repair dual space?</string>
-    <string name="lz_app_repair_dual_space_body">This action re-establishes the Profile Owner binding of the work profile and should only be used when the dual space is in an abnormal state.\n\nNote:\n• All running cloned apps will be closed during the repair.\n• The system may briefly take you out of PrismSpace; please return to this app afterwards to check the result.\n• In most cases this feature is not needed.</string>
-    <string name="lz_app_start_repair">Start repair</string>
     <!-- Clone confirmation sheet: configured method + live capability, no per-add picker -->
     <string name="lz_clone_confirm_title">Add a clone of "%1$s"</string>
     <string name="lz_clone_confirm_body_filesync">PrismSpace copies the complete install package into the dual space, then Android asks you to confirm the install.</string>

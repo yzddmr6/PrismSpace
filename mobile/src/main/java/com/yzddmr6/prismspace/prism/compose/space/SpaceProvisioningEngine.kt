@@ -138,26 +138,34 @@ object SpaceProvisioningEngine {
         return false
     }
 
-    suspend fun deleteSpace(context: Context, space: PrismSpace, shell: PrivilegedShell): DeleteSpaceResult = withContext(Dispatchers.IO) {
-        val output = shell.run(buildVerifiedRootRemovalCommand(space.userId, Modules.MODULE_ENGINE))
-        if (rootRemovalOwnerMismatch(output)) {
-            return@withContext DeleteSpaceResult.Failed(
-                Failure(FailureReason.DeleteNeedsSystemSettings, DELETE_OPERATION, "route=privileged transport=${shell.name} owner mismatch", space.userId),
-                routeToSystemRemoval = true,
+    /**
+     * The privileged route: one shell command verifies the deletable scope and only then removes
+     * [userId]; success is the user being gone from the main space's view ([visible]: it was in the
+     * public profile list) and from the full user list.
+     */
+    suspend fun deleteSpace(context: Context, userId: Int, visible: Boolean, shell: PrivilegedShell): RemovalRun = withContext(Dispatchers.IO) {
+        val output = shell.run(buildVerifiedRootRemovalCommand(userId, Users.currentId(), Modules.MODULE_ENGINE))
+        rootRemovalRefusal(output)?.let { refusal ->
+            DiagnosticLog.w(TAG, "privileged delete refused user=$userId transport=${shell.name} reason=$refusal")
+            return@withContext RemovalRun.NotSent(
+                Failure(FailureReason.DeleteNeedsSystemSettings, DELETE_OPERATION, "route=privileged transport=${shell.name} refused=$refusal", userId),
             )
         }
-        when (val r = parsePmRemoveOutput(output)) {
-            PmRemoveOutcome.Removed -> {
-                SpaceStateRepository(context).refresh("privileged_delete_success")
-                DiagnosticLog.i(TAG, "privileged delete success user=${space.userId} transport=${shell.name}")
-                DeleteSpaceResult.Success
-            }
-            is PmRemoveOutcome.Failed -> {
-                DeleteSpaceResult.Failed(
-                    Failure(FailureReason.DeleteNeedsSystemSettings, DELETE_OPERATION, "route=privileged transport=${shell.name} pm remove: ${r.reason}", space.userId),
-                    routeToSystemRemoval = false,
-                )
-            }
+        val removal = parsePmRemoveOutput(output)
+        // A refusal printed by pm is final; without output (transport) the effect is unknown and checked.
+        val refusedByPm = removal is PmRemoveOutcome.Failed && removal.reason != null
+        val gone = !refusedByPm && SpaceDeletionCoordinator.awaitProfileRemoval(context, userId, requireListed = !visible) {
+            parseListedUserIds(shell.run("pm list users"))
+        }
+        SpaceStateRepository(context).refresh("privileged_delete")
+        when {
+            gone -> RemovalRun.Removed.also { DiagnosticLog.i(TAG, "privileged delete success user=$userId transport=${shell.name}") }
+            removal is PmRemoveOutcome.Failed -> RemovalRun.SentFailed(
+                Failure(FailureReason.DeleteNeedsSystemSettings, DELETE_OPERATION, "route=privileged transport=${shell.name} pm remove: ${removal.reason}", userId),
+            )
+            else -> RemovalRun.SentFailed(
+                Failure(FailureReason.DeleteNeedsSystemSettings, DELETE_OPERATION, "route=privileged transport=${shell.name} removal not confirmed", userId),
+            )
         }
     }
 

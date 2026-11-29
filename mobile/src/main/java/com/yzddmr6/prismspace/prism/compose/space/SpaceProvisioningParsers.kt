@@ -45,16 +45,48 @@ fun computeCap(maxUsers: Int?, currentManaged: Int): SpaceCapProbe =
 internal fun effectiveMaxUsers(property: Int?, resource: Int?): Int? =
     listOfNotNull(property?.takeIf { it > 0 }, resource?.takeIf { it > 0 }).maxOrNull()
 
-internal const val ROOT_DELETE_OWNER_MISMATCH = "PRISM_DELETE_REFUSED owner_mismatch"
+internal const val ROOT_DELETE_REFUSED = "PRISM_DELETE_REFUSED"
 
-/** Verifies ownership immediately before removal in the same privileged shell. */
-internal fun buildVerifiedRootRemovalCommand(userId: Int, ownerPackage: String): String {
+/**
+ * The privileged removal, verified in the same shell immediately before `pm remove-user` (the
+ * deletable scope of the space-lifecycle spec). It removes [userId] only when all of these hold:
+ * - its `dumpsys user` block says `Type: android.os.usertype.profile.MANAGED`;
+ * - its UserInfo line carries `parentId=<parentUserId>` after the closing brace (the user name sits
+ *   inside the braces and can never satisfy this);
+ * - the owners list is readable (`N owner(s):` or `no owners`), and either a ProfileOwner line names
+ *   [ownerPackage] for [userId], or [userId] has no owner line at all and [ownerPackage] is installed
+ *   there (exact `package:` line).
+ * Any other case prints `PRISM_DELETE_REFUSED <reason> user=<id>` and exits 42 without removing.
+ */
+internal fun buildVerifiedRootRemovalCommand(userId: Int, parentUserId: Int, ownerPackage: String): String {
     require(userId >= 0) { "Invalid user id $userId" }
-    val ownerPattern = "^User[[:space:]]+$userId: admin=${ownerPackage.replace(".", "\\.")}/[^,]+,.*ProfileOwner"
-    return "dpm list-owners 2>/dev/null | grep -Eq ${shellQuote(ownerPattern)} || " +
-        "{ echo ${shellQuote("$ROOT_DELETE_OWNER_MISMATCH user=$userId")}; exit 42; }; " +
-        "pm remove-user $userId"
+    require(parentUserId >= 0) { "Invalid parent user id $parentUserId" }
+    require(userId != parentUserId) { "Refusing to remove the calling user $userId" }
+    val pkg = ownerPackage.replace(".", "\\.")
+    fun refuse(reason: String) = "{ echo ${shellQuote("$ROOT_DELETE_REFUSED $reason user=$userId")}; exit 42; }"
+    fun lines(variable: String) = "printf '%s\\n' \"\$$variable\""
+    val header = "^[[:space:]]*UserInfo\\{$userId:"
+    val managed = "^[[:space:]]*Type:[[:space:]]*android\\.os\\.usertype\\.profile\\.MANAGED[[:space:]]*$"
+    val child = "$header.*\\}[^}]*[[:space:]]parentId=$parentUserId([[:space:]]|$)"
+    val ownersRead = "^[[:space:]]*([0-9]+[[:space:]]+owners?:|no owners)[[:space:]]*$"
+    val anyOwner = "^[[:space:]]*User[[:space:]]+$userId:[[:space:]]*admin="
+    val ownOwner = "^[[:space:]]*User[[:space:]]+$userId:[[:space:]]*admin=$pkg/[^,]+,.*ProfileOwner"
+    return listOf(
+        "D=\"\$(dumpsys user 2>/dev/null)\"",
+        "${lines("D")} | grep -A2 -E ${shellQuote(header)} | grep -Eq ${shellQuote(managed)} || ${refuse("type")}",
+        "${lines("D")} | grep -Eq ${shellQuote(child)} || ${refuse("parent")}",
+        "O=\"\$(dpm list-owners 2>/dev/null)\"",
+        "${lines("O")} | grep -Eiq ${shellQuote(ownersRead)} || ${refuse("owners_unreadable")}",
+        "if ${lines("O")} | grep -Eq ${shellQuote(anyOwner)}; then " +
+            "${lines("O")} | grep -Eq ${shellQuote(ownOwner)} || ${refuse("owner_mismatch")}; " +
+            "else pm list packages --user $userId ${shellQuote(ownerPackage)} 2>/dev/null | " +
+            "grep -Fxq ${shellQuote("package:$ownerPackage")} || ${refuse("not_installed")}; fi",
+        "pm remove-user $userId",
+    ).joinToString("\n")
 }
 
-internal fun rootRemovalOwnerMismatch(lines: List<String>?): Boolean =
-    lines.orEmpty().any { it.startsWith(ROOT_DELETE_OWNER_MISMATCH) }
+/** The verification's refusal reason (`type`, `parent`, `owners_unreadable`, `owner_mismatch`,
+ *  `not_installed`); null when the shell did not refuse. */
+internal fun rootRemovalRefusal(lines: List<String>?): String? =
+    lines.orEmpty().firstOrNull { it.startsWith("$ROOT_DELETE_REFUSED ") }
+        ?.removePrefix("$ROOT_DELETE_REFUSED ")?.substringBefore(' ')

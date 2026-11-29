@@ -30,9 +30,6 @@
     <string name="lz_app_final_confirmation">最后确认</string>
     <string name="lz_app_delete_final_warning">确认后双开空间立即删除，所有分身数据无法找回。</string>
     <string name="lz_app_permanently_delete">确认永久删除</string>
-    <string name="lz_app_repair_dual_space_title">修复双开空间？</string>
-    <string name="lz_app_repair_dual_space_body">这个操作会重新建立工作资料的 Profile Owner 绑定，仅在双开空间状态异常时使用。\n\n注意：\n• 修复期间所有正在运行的分身应用会被关闭。\n• 系统可能将你短暂带离 PrismSpace，请稍后回到本应用查看结果。\n• 大多数情况下不需要使用此功能。</string>
-    <string name="lz_app_start_repair">开始修复</string>
     <!-- 克隆确认面板：当前方式 + 实时能力，不再每次询问 -->
     <string name="lz_clone_confirm_title">添加「%1$s」分身</string>
     <string name="lz_clone_confirm_body_filesync">PrismSpace 会把完整的应用安装文件复制到双开空间，再由 Android 询问你是否安装。</string>

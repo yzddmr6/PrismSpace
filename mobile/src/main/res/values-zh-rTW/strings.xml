@@ -40,7 +40,7 @@
     <string name="setup_error_provisioning_disallowed_by_policy">系統回報此裝置的系統政策禁止建立工作資料夾（限制項 no_add_managed_profile）。PrismSpace 無法解除該限制。本次沒有建立任何內容。</string>
     <string name="setup_error_provisioning_disallowed_unknown">系統回報目前無法建立工作資料夾，且未向應用程式揭露原因。本次沒有建立任何內容。你可以仍然嘗試系統建立、改用 Shizuku / ROOT，或匯出診斷讓我們查看確切的系統狀態。</string>
     <string name="setup_error_existing_space_state">裝置上已有尚未就緒的雙開資料。請返回設定修復，或刪除後再重新建立。</string>
-    <string name="setup_error_orphan_profile">Android 中已有不受 PrismSpace 管理的工作資料。請先在系統設定中確認並移除該資料。</string>
+    <string name="setup_error_orphan_profile">Android 中已有一個沒有建立完整的 PrismSpace 工作資料夾，它佔用了名額。請返回 PrismSpace，在設定的「雙開空間」分組中刪除它後再建立。</string>
     <string name="setup_solution_for_cancelled_provision">建立雙開空間遇到了困難？\n\n如果建立過程被中斷，請重新進入系統建立流程，並確保 PrismSpace 允許背景啟動。部分深度客製系統還需要先關閉電池最佳化或安全限制，然後再重試。\n\nRoot 建立只作為進階兜底路徑，普通使用者路徑不依賴 Root。</string>
 
 
@@ -60,7 +60,6 @@
 
 
     <string name="dialog_reactivate_message">雙開空間入口被意外關閉，請再次授權裝置管理權限以重新開啟。</string>
-    <string name="dialog_cannot_destroy_message">如果要刪除整個雙開空間，請打開系統設定 -（帳戶和）帳號，點選「移除工作資料」。</string>
     <string name="dialog_critical_app_kept_available">此系統元件由 PrismSpace 保持可用，以確保安裝、檔案與設定流程正常，無法暫停。</string>
 
 
@@ -121,30 +120,23 @@
     <string name="lz_home_status_normal_title">雙開空間正常</string>
     <string name="lz_home_status_normal_body">分身已就緒，隨時可啟動。</string>
     <string name="lz_home_tag_normal">正常</string>
-    <string name="lz_home_label_add_app">克隆一個應用程式</string>
     <string name="lz_home_status_notcreated_title">雙開空間未建立</string>
     <string name="lz_home_status_notcreated_body">請前往設定建立雙開空間。</string>
     <string name="lz_home_tag_notcreated">未建立</string>
-    <string name="lz_home_label_create">建立雙開空間</string>
     <string name="lz_home_status_provisioning_title">雙開空間設定進行中</string>
     <string name="lz_home_status_provisioning_body">Android 與 PrismSpace 正在完成工作資料設定。</string>
     <string name="lz_home_tag_provisioning">設定中</string>
-    <string name="lz_home_label_provisioning">開啟設定</string>
     <string name="lz_home_status_suspended_title">雙開空間已暫停</string>
     <string name="lz_home_status_suspended_body">雙開空間已暫停，分身應用程式暫時無法使用。</string>
     <string name="lz_home_tag_suspended">已暫停</string>
-    <string name="lz_home_label_restore">恢復雙開空間</string>
     <string name="lz_home_status_locked_title">雙開空間已鎖定</string>
     <string name="lz_home_status_locked_body">雙開空間需先解鎖（輸入螢幕鎖定密碼）後才能使用分身。</string>
     <string name="lz_home_tag_locked">未解鎖</string>
-    <string name="lz_home_label_unlock">前往解鎖</string>
     <string name="lz_home_status_checking_title">正在檢查雙開空間</string>
     <string name="lz_home_status_checking_body">正在確認主空間與雙開空間的連線狀態。</string>
     <string name="lz_home_tag_checking">檢查中</string>
-    <string name="lz_home_label_checking">開啟設定</string>
     <string name="lz_home_status_needsrepair_title">雙開空間需要修復</string>
     <string name="lz_home_tag_needsrepair">需要修復</string>
-    <string name="lz_home_label_repair">修復雙開空間</string>
     <string name="lz_home_profile_not_created">未建立</string>
     <string name="lz_home_profile_suspended">已暫停</string>
     <string name="lz_home_profile_ready">雙開空間已就緒</string>
@@ -187,9 +179,6 @@
     <string name="lz_app_final_confirmation">最終確認</string>
     <string name="lz_app_delete_final_warning">確認後雙開空間立即刪除，所有分身資料無法找回。</string>
     <string name="lz_app_permanently_delete">確認永久刪除</string>
-    <string name="lz_app_repair_dual_space_title">修復雙開空間？</string>
-    <string name="lz_app_repair_dual_space_body">這個操作會重新建立工作資料的 Profile Owner 綁定，僅在雙開空間狀態異常時使用。\n\n注意：\n• 修復期間所有正在執行的分身應用程式會被關閉。\n• 系統可能將你短暫帶離 PrismSpace，請稍後回到本應用程式查看結果。\n• 大多數情況下不需要使用此功能。</string>
-    <string name="lz_app_start_repair">開始修復</string>
     <string name="lz_clone_confirm_title">新增「%1$s」分身</string>
     <string name="lz_clone_confirm_body_filesync">PrismSpace 會把完整的應用程式安裝檔案複製到雙開空間，再由 Android 詢問你是否安裝。</string>
     <string name="lz_clone_confirm_body_auto">將按目前方式自動安裝到雙開空間（%1$s）。</string>

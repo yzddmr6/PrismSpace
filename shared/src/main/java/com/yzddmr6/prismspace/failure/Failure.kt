@@ -9,6 +9,8 @@ enum class FailureAction {
     CreateSpace, ResumeSpace, UnlockSpace, ReconnectSpace, RepairSpace, OpenSpaceSettings,
     UnfreezeApp, OpenInstallEntry, AllowUnknownSources, ChangeCloneMode,
     OpenRootManagerHint, OpenShizuku, OpenSystemProfileSettings,
+    /** The deletion ladder of the dual space (plan first, then the route-specific confirmation). */
+    DeleteSpace,
 }
 
 /**
@@ -60,6 +62,8 @@ enum class FailureReason(val code: String, val attribution: Attribution, val def
     SpaceActivationDeclined("space_activation_declined", Attribution.NeedsActionInApp, FailureAction.ResumeSpace),
     SpaceEntryUnreachable("space_entry_unreachable", Attribution.NeedsActionInApp, FailureAction.None),
     DeleteNeedsSystemSettings("delete_needs_system_settings", Attribution.NeedsActionOutsideApp, FailureAction.OpenSystemProfileSettings),
+    /** The user-triggered privileged space inventory returned output this device's format cannot be read from. */
+    SpaceInventoryUnreadable("space_inventory_unreadable", Attribution.PlatformLimit, FailureAction.ExportDiagnostics),
 
     DiagnosticsUnavailable("diagnostics_unavailable", Attribution.Transient, FailureAction.Retry),
     PolicyRestricted("policy_restricted", Attribution.PlatformLimit, FailureAction.None),
