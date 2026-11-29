@@ -49,7 +49,7 @@ internal suspend fun installExistingPrivileged(context: Context, pkg: String, ta
     val profile = UserHandles.of(targetUser)
     return withContext(Dispatchers.IO) {
         verifyInstall(pkg, targetUser, attempt, installed = { FactVerifiers.verifyInstalled(context, profile, pkg) })
-    }.also { DiagnosticLog.i(TAG, "clone install verdict pkg=$pkg targetUser=$targetUser via=${shell.name} attempt=${attempt?.reason?.code ?: "-"} result=${it?.reason?.code ?: "installed"}") }
+    }.also { DiagnosticLog.i(TAG, "clone install verdict pkg=$pkg targetUser=$targetUser via=${shell.name} reasonIfAbsent=${attempt?.reason?.code ?: "-"} result=${it?.reason?.code ?: "installed"}") }
 }
 
 /**
