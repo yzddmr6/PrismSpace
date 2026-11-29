@@ -414,9 +414,23 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             capRepo.setSelectedMode(PrismMode.Shizuku)
             setFeedback(str(R.string.lz_setvm_shizuku_connected), isError = false)
             refreshCapabilities()
+        } else if (isShizukuAvailable()) {
+            // Running but not authorized: the 「Shizuku 模式」 tap names its channel, so the permission
+            // request is awaited and a grant selects the mode at once (no second tap).
+            viewModelScope.launch {
+                val resolution = PrivilegedExecutorProvider.get(getApplication())
+                    .resolve(ChannelSource.Button(PrivilegedTransport.SHIZUKU))
+                if (resolution is PrivilegedResolution.Ready) {
+                    capRepo.setSelectedMode(PrismMode.Shizuku)
+                    setFeedback(str(R.string.lz_setvm_shizuku_connected), isError = false)
+                } else {
+                    val reason = (resolution as? PrivilegedResolution.Unavailable)?.reason?.failure ?: FailureReason.ShizukuNotAuthorized
+                    reportFailure(Failure(reason, "settings.request_shizuku_permission", "resolution=$resolution"))
+                }
+                refreshCapabilities()
+            }
         } else {
-            // The mode sheet is the user-facing Shizuku setup entry. Merely re-checking
-            // permission here leaves the documented authorization flow unreachable.
+            // Not running: the mode sheet is the user-facing Shizuku setup entry (opens the manager).
             handleShizukuAction()
         }
         return authorized
