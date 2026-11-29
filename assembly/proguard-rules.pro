@@ -17,5 +17,6 @@
 -keepattributes *Annotation*
 -keep interface com.yzddmr6.prismspace.util.Hacks$* { *; }
 
-# Keep real source file names and line numbers for crash reports.
+# Keep line numbers. R8 rewrites the SourceFile attribute while optimizing, so file names and exact
+# lines are recovered by retracing with the mapping archived with each release.
 -keepattributes SourceFile,LineNumberTable
