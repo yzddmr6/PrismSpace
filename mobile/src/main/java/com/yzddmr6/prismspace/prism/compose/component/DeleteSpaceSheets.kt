@@ -33,7 +33,8 @@ import com.yzddmr6.prismspace.prism.compose.theme.PrismSpacing
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DeleteWarningSheet(
-    cloneCount: Int,
+    /** The clones that will be deleted; null = not known, so no number is stated. */
+    cloneCount: Int?,
     onContinue: () -> Unit,
     onDismiss: () -> Unit,
     /** Replaces the clone-count statement when the count is not known (a leftover space). */
@@ -63,7 +64,8 @@ internal fun DeleteWarningSheet(
             }
             Text(
                 // 两步确认第一步：陈述目标、数量与不可恢复后果。
-                text = message ?: stringResource(R.string.lz_app_delete_dual_space_warning_count, cloneCount),
+                text = message ?: cloneCount?.let { stringResource(R.string.lz_app_delete_dual_space_warning_count, it) }
+                    ?: stringResource(R.string.lz_app_delete_dual_space_warning_all),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = PrismSpacing.Xl),

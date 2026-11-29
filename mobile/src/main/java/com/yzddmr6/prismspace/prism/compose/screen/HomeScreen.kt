@@ -165,7 +165,9 @@ fun HomeScreen(nav: NavHostController) {
                             // The shared primary action, executed here (not a detour via Settings);
                             // while one runs anywhere, the button shows progress and cannot repeat it.
                             onClick   = {
-                                if (state.primaryAction != SpaceAction.Create) activity?.let(NotificationPermissionPrompt::requestOnce)
+                                // Never stacked on a system surface the action opens (setup wizard, unpause
+                                // confirmation, credential prompt): asked only for in-app recovery actions.
+                                if (state.primaryAction !in SYSTEM_SURFACE_ACTIONS) activity?.let(NotificationPermissionPrompt::requestOnce)
                                 vm.runPrimaryAction(activity ?: context)
                             },
                             enabled   = runningAction == null && state.primaryAction != SpaceAction.None,
@@ -379,3 +381,6 @@ private fun HomeCloneIcon(pkg: String) {
         )
     }
 }
+
+/** Primary actions that put an Android system surface in front of the app. */
+private val SYSTEM_SURFACE_ACTIONS = setOf(SpaceAction.Create, SpaceAction.Resume, SpaceAction.Unlock)

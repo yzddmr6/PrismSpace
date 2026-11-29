@@ -17,9 +17,14 @@ import com.yzddmr6.prismspace.bridge.BridgeTargets
 import com.yzddmr6.prismspace.controller.ClonePreparationStore
 import com.yzddmr6.prismspace.controller.PrismAppControl
 import com.yzddmr6.prismspace.prism.compose.space.countsAsUserClone
+import com.yzddmr6.prismspace.prism.compose.space.isCountedClone
 import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.prism.compose.component.PrismLevel
+import com.yzddmr6.prismspace.prism.compose.space.DeletionEvent
+import com.yzddmr6.prismspace.prism.compose.space.DeletionFlow
 import com.yzddmr6.prismspace.prism.compose.space.DeletionOutcome
+import com.yzddmr6.prismspace.prism.compose.space.DeletionPrompt
+import com.yzddmr6.prismspace.prism.compose.space.reduce
 import com.yzddmr6.prismspace.prism.compose.space.DeletionPlan
 import com.yzddmr6.prismspace.prism.compose.space.DeletionRoute
 import com.yzddmr6.prismspace.prism.compose.space.InventoryResult
@@ -59,6 +64,9 @@ import com.yzddmr6.prismspace.util.UserHandles
 import com.yzddmr6.prismspace.space.SpaceState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -95,7 +103,8 @@ data class SettingsUiModel(
     // Real aggregated dual-space usability (locked / bridge-down drive the 暂停所有分身 switch's
     // disabled reason) and the clone count used by the danger-zone delete confirmation.
     val spaceUsability: SpaceUsability = SpaceUsability.Unknown,
-    val cloneCount: Int = 0,
+    /** null = not known (the space's package list is not readable now): no number is shown. */
+    val cloneCount: Int? = null,
     // Single source of truth for which mode the user has selected
     val selectedMode: PrismMode = PrismMode.Normal,
     // Non-null when an update check found a newer release.
@@ -112,7 +121,9 @@ data class SettingsUiModel(
     val inventoryRunning: Boolean = false,
     // How the dual space would be deleted, decided before any confirmation is shown.
     val primaryDeletion: DeletionPlan = DeletionPlan.NotOffered,
+    // The deletion interaction and the inventory run: overlaid from their own flows (see uiState).
     val deletionPrompt: DeletionPrompt? = null,
+    val deleteFinalStep: Boolean = false,
     val deleting: Boolean = false,
 ) {
     val spaceSuspended: Boolean get() = spaceFreezeState == SpaceFreezeState.Frozen
@@ -222,9 +233,6 @@ data class KnownSpaceRow(
     val cleanable: Boolean,
 )
 
-/** The deletion about to be confirmed or presented: the target and the route the plan chose. */
-data class DeletionPrompt(val target: KnownSpace, val route: DeletionRoute, val recreateAfter: Boolean)
-
 /** Leftover and other rows; facts are stated as known, an unknown fact is said to be unknown. */
 internal fun spaceRows(
     catalog: List<KnownSpace>,
@@ -292,8 +300,21 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val stateRepo: SpaceStateRepository by lazy { SpaceStateRepository(getApplication()) }
     private val capRepo: CapabilityRepository by lazy { CapabilityRepositoryProvider.get(getApplication()) }
 
+    /** Rebuilt from fact snapshots; never carries user-interaction state (see [deletion], [inventoryRunning]). */
     private val _uiState = MutableStateFlow<SettingsUiModel?>(null)
-    val uiState: StateFlow<SettingsUiModel?> = _uiState
+    /** Written only by the user-action methods, so an overlapping snapshot rebuild cannot restore an old value. */
+    private val deletion = MutableStateFlow(DeletionFlow.Idle)
+    private val inventoryRunning = MutableStateFlow(false)
+    val uiState: StateFlow<SettingsUiModel?> = combine(_uiState, deletion, inventoryRunning) { model, flow, inventory ->
+        model?.copy(deletionPrompt = flow.prompt, deleteFinalStep = flow.finalStep, deleting = flow.deleting, inventoryRunning = inventory)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private fun onDeletion(event: DeletionEvent) {
+        val before = deletion.value
+        val after = before.reduce(event)
+        deletion.value = after
+        if (before != after) DiagnosticLog.i(TAG, "delete flow event=${event.javaClass.simpleName} prompt=${after.prompt?.route} final=${after.finalStep} deleting=${after.deleting}")
+    }
 
     // Selected mode is owned by CapabilityRepository and shared with Home.
     val selectedMode: StateFlow<PrismMode> get() = capRepo.selectedMode
@@ -393,9 +414,23 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             capRepo.setSelectedMode(PrismMode.Shizuku)
             setFeedback(str(R.string.lz_setvm_shizuku_connected), isError = false)
             refreshCapabilities()
+        } else if (isShizukuAvailable()) {
+            // Running but not authorized: the 「Shizuku 模式」 tap names its channel, so the permission
+            // request is awaited and a grant selects the mode at once (no second tap).
+            viewModelScope.launch {
+                val resolution = PrivilegedExecutorProvider.get(getApplication())
+                    .resolve(ChannelSource.Button(PrivilegedTransport.SHIZUKU))
+                if (resolution is PrivilegedResolution.Ready) {
+                    capRepo.setSelectedMode(PrismMode.Shizuku)
+                    setFeedback(str(R.string.lz_setvm_shizuku_connected), isError = false)
+                } else {
+                    val reason = (resolution as? PrivilegedResolution.Unavailable)?.reason?.failure ?: FailureReason.ShizukuNotAuthorized
+                    reportFailure(Failure(reason, "settings.request_shizuku_permission", "resolution=$resolution"))
+                }
+                refreshCapabilities()
+            }
         } else {
-            // The mode sheet is the user-facing Shizuku setup entry. Merely re-checking
-            // permission here leaves the documented authorization flow unreachable.
+            // Not running: the mode sheet is the user-facing Shizuku setup entry (opens the manager).
             handleShizukuAction()
         }
         return authorized
@@ -507,8 +542,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     /** 「检查全部空间」: only on this tap, in Root / Shizuku mode, through the selected mode's channel. */
     fun checkAllSpaces() {
         val current = _uiState.value ?: return
-        if (current.inventoryRunning || !current.inventoryOffered) return
-        _uiState.value = current.copy(inventoryRunning = true)
+        if (inventoryRunning.value || !current.inventoryOffered) return
+        inventoryRunning.value = true
         viewModelScope.launch {
             when (val result = SpaceInventoryReader.read(getApplication())) {
                 is InventoryResult.Read -> {
@@ -524,7 +559,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 is InventoryResult.Failed -> reportFailure(result.failure)
             }
-            _uiState.value = _uiState.value?.copy(inventoryRunning = false)
+            inventoryRunning.value = false
             refreshCapabilities()
         }
     }
@@ -536,7 +571,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
      * targets get nothing.
      */
     fun requestDeletion(userId: Int?, recreateAfter: Boolean = false) {
-        if (_uiState.value?.deleting == true) return
+        if (deletion.value.deleting) return
         viewModelScope.launch {
             if (!stateRepo.refresh("settings_delete_plan")) {
                 reportFailure(Failure(FailureReason.SpaceStateUnknown, DELETE_OPERATION, "refresh failed"))
@@ -560,20 +595,22 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private fun presentDeletion(target: KnownSpace, route: DeletionRoute, recreateAfter: Boolean, previous: Failure?) {
         previous?.let { reportFailure(it) }
         if (route == DeletionRoute.SystemSettings) {
-            _uiState.value = _uiState.value?.copy(deletionPrompt = null)
+            onDeletion(DeletionEvent.Dismiss)
             reportFailure(Failure(FailureReason.DeleteNeedsSystemSettings, DELETE_OPERATION, "route=system_settings scope=${target.scope}", target.userId))
             return
         }
-        _uiState.value = _uiState.value?.copy(deletionPrompt = DeletionPrompt(target, route, recreateAfter))
+        onDeletion(DeletionEvent.Planned(DeletionPrompt(target, route, recreateAfter)))
     }
 
-    fun dismissDeletion() {
-        _uiState.value = _uiState.value?.copy(deletionPrompt = null)
-    }
+    /** First confirmation accepted: show the final one. */
+    fun continueDeletion() = onDeletion(DeletionEvent.Continue)
+
+    /** Cancelled, dismissed, or the Settings screen left: the prompt is gone for good. */
+    fun dismissDeletion() = onDeletion(DeletionEvent.Dismiss)
 
     /** Route 3: open PrismSpace inside the target space, where the user confirms the deletion. */
     fun openDeletionInSpace() {
-        val prompt = _uiState.value?.deletionPrompt ?: return
+        val prompt = deletion.value.prompt ?: return
         dismissDeletion()
         val opened = ProfileEntryLauncher.start(getApplication(), UserHandles.of(prompt.target.userId))
         if (!opened) reportFailure(Failure(FailureReason.SpaceEntryUnreachable, DELETE_OPERATION, "route=inside entry did not start", prompt.target.userId))
@@ -585,12 +622,15 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
      * re-plans into the next applicable route's presentation.
      */
     fun deleteDualSpace(activity: Activity?) {
-        val prompt = _uiState.value?.deletionPrompt ?: return
-        if (_uiState.value?.deleting == true) return
-        _uiState.value = _uiState.value?.copy(deletionPrompt = null, deleting = true)
+        val prompt = deletion.value.prompt ?: return
+        onDeletion(DeletionEvent.Confirm)
+        if (!deletion.value.deleting) return
         viewModelScope.launch {
-            val outcome = SpaceDeletionCoordinator.delete(getApplication(), prompt.target, capRepo.selectedMode.value)
-            _uiState.value = _uiState.value?.copy(deleting = false)
+            val outcome = try {
+                SpaceDeletionCoordinator.delete(getApplication(), prompt.target, capRepo.selectedMode.value)
+            } finally {
+                onDeletion(DeletionEvent.Finished)
+            }
             when (outcome) {
                 DeletionOutcome.Deleted -> {
                     // Pending-install markers target a space that no longer exists — clear them so the
@@ -702,15 +742,11 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         )
         val dual = spaceRepo.dualSpace()
         val usability = dual?.let { spaceRepo.usabilityOf(it) } ?: SpaceUsability.NotProvisioned
-        val cloneCount = runCatching {
-            val self = context.packageName
-            // Same counting rule as Home: user apps and system apps enabled by choice.
-            spaceRepo.dualSpace()?.let { d ->
-                spaceRepo.installedApps(d).count { app ->
-                    app.shouldShowAsEnabled() && app.countsAsUserClone(self)
-                }
-            } ?: 0
-        }.getOrElse { 0 }
+        // The same 分身 rule as Home; known only while the space's package list can be read (usable),
+        // otherwise the list is empty for lack of access, not for lack of clones.
+        val cloneCount = if (dual == null || usability != SpaceUsability.Usable) null else runCatching {
+            spaceRepo.installedApps(dual).count { it.isCountedClone(context.packageName) }
+        }.getOrNull()
         return result.copy(
             feedbackMessage = current?.feedbackMessage,
             feedbackIsError = current?.feedbackIsError ?: false,
@@ -723,10 +759,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             spaceActionEnabled = spaceAction.enabled,
             otherSpaces = spaceRows(catalog, mode, Modules.MODULE_ENGINE, prismResolver(context)) { ownerAppLabel(context, it) },
             inventoryOffered = mode != PrismMode.Normal,
-            inventoryRunning = current?.inventoryRunning ?: false,
             primaryDeletion = catalog.firstOrNull { it.category == SpaceCategory.Mine }?.let { planDeletion(it, mode) } ?: DeletionPlan.NotOffered,
-            deletionPrompt = current?.deletionPrompt,
-            deleting = current?.deleting ?: false,
         )
     }
 

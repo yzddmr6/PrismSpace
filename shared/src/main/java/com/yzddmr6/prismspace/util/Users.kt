@@ -24,10 +24,7 @@ import com.yzddmr6.prismspace.space.ProfileOwnershipEvidenceCollector
 import com.yzddmr6.prismspace.space.SpaceFacts
 import com.yzddmr6.prismspace.space.SpaceStateClassifier
 import com.yzddmr6.prismspace.util.PseudoContentProvider
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 import java.util.concurrent.CopyOnWriteArraySet
-import kotlin.coroutines.resume
 
 /**
  * Utility class for user-related helpers. Only works within the process where this provider is declared to be running.
@@ -44,6 +41,7 @@ class Users : PseudoContentProvider() {
 			Intent.ACTION_MANAGED_PROFILE_REMOVED,
 			Intent.ACTION_MANAGED_PROFILE_AVAILABLE,
 			Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE,
+			Intent.ACTION_MANAGED_PROFILE_UNLOCKED,      // Sent to the parent; ACTION_USER_UNLOCKED only reaches the unlocked user itself
 			Intent.ACTION_USER_UNLOCKED,
 			Intent.ACTION_MY_PACKAGE_REPLACED,
 			DevicePolicyManager.ACTION_PROFILE_OWNER_CHANGED,
@@ -86,6 +84,10 @@ class Users : PseudoContentProvider() {
 			changeListeners += listener
 		}
 
+		@JvmStatic fun removeChangeListener(listener: (String) -> Unit) {
+			changeListeners -= listener
+		}
+
 		private fun notifyChanged(action: String) {
 			changeListeners.forEach { it(action) }
 		}
@@ -114,15 +116,29 @@ class Users : PseudoContentProvider() {
 				logOwnership(ownership)
 			} else {
 				sCurrentProfileManagedByPrism = runCatching { DevicePolicies(context).isProfileOwner }.getOrDefault(false)
+				val enabled = isCurrentProfileEnabled(profiles)
 				for (user in profiles.filterNot { it == parentProfile })
 					if (user != CURRENT) Log.w(TAG, "Skip sibling profile (may not managed by PrismSpace): ${user.toId()}")
 					else if (sCurrentProfileManagedByPrism) Log.i(TAG, "Profile managed by PrismSpace: ${user.toId()}")
 					else Log.w(TAG, "Current profile is not managed by PrismSpace: ${user.toId()}")
+				if (! enabled) Log.i(TAG, "Current profile ${CURRENT_ID} is not enabled yet (owner=$sCurrentProfileManagedByPrism)")
 
-				profile = CURRENT.takeIf { sCurrentProfileManagedByPrism }
+				// Inside the profile, "the dual space" exists only once it is both ours and enabled: a profile
+				// the system provisioning flow has not enabled yet is not a space (pre-#36 meaning, restored).
+				profile = CURRENT.takeIf { sCurrentProfileManagedByPrism && enabled }
 				sLeftoverProfiles = emptyList()
 			}
 		}
+
+		/**
+		 * Is the current (non-parent) profile enabled? [UserManager.getUserProfiles] lists enabled profiles
+		 * only, so a managed profile the system provisioning flow has not enabled yet
+		 * ([android.app.admin.DevicePolicyManager.setProfileEnabled] not called) is absent from it. Live query.
+		 */
+		@JvmStatic fun isCurrentProfileEnabled(context: Context): Boolean =
+			isCurrentProfileEnabled(context.getSystemService<UserManager>()!!.userProfiles.orEmpty())
+
+		private fun isCurrentProfileEnabled(enabledProfiles: List<UserHandle>) = CURRENT in enabledProfiles
 
 		/** Logged only when the partition changes within this process. */
 		private fun logOwnership(ownership: ProfileOwnership) =
@@ -191,42 +207,37 @@ class Users : PseudoContentProvider() {
 			catch (e: SecurityException) {    // (Mostly "Vivo" devices before Android Q) "SecurityException: You need MANAGE_USERS permission to: check if specified user a managed profile outside your profile group"
 				icon.also { if (SDK_INT >= Q) analytics().logAndReport(TAG, "Error getting user badged icon", e) }}
 
-		/** @return Whether the request is successful, false may indicate failure or timeout. */
-			@RequiresApi(P) suspend fun requestQuietModeDisabled(context: Context, profile: UserHandle,
-			                                                     timeout: Long = ACTIVATION_TIMEOUT) = coroutineScope {
-				val um = context.getSystemService<UserManager>()!!
-				if (isProfileAvailable(context, profile) && um.isUserUnlocked(profile)) {
-					Log.i(TAG, "PrismSpace ${profile.toId()} is already available")
-					return@coroutineScope true
+		/**
+		 * Asks Android to take [profile] out of quiet mode. Only the request: when the caller is not the profile
+		 * owner, Android shows its own confirmation, so whether the profile resumed is a later fact, judged by
+		 * the caller after the user is back (see the space activation wait). Blocking binder calls.
+		 * @return whether the request was delivered (true also when the profile is already available).
+		 */
+		@RequiresApi(P) suspend fun requestQuietModeDisabled(context: Context, profile: UserHandle): Boolean {
+			val um = context.getSystemService<UserManager>()!!
+			if (isProfileAvailable(context, profile) && um.isUserUnlocked(profile)) {
+				Log.i(TAG, "PrismSpace ${profile.toId()} is already available")
+				return true
+			}
+			Log.i(TAG, "Activating PrismSpace ${profile.toId()}...")
+			return runCatching {
+				if (DevicePolicies(context).isProfileOrDeviceOwnerOnCallingUser) {
+					HomeRole.runWithHomeRole(context) { um.requestQuietModeEnabled(false, profile) }
+				} else {
+					// A normal parent app cannot change DPM preferred activities. Launching
+					// its profile entry lets Android present the work-profile activation UI.
+					val launcher = context.getSystemService<LauncherApps>()!!
+					val entry = launcher.getActivityList(context.packageName, profile).firstOrNull()
+					if (entry == null) false else {
+						launcher.startMainActivity(entry.componentName, profile, null, null)
+						true
+					}
 				}
-				val intent = waitForBroadcast(context, Intent.ACTION_MANAGED_PROFILE_AVAILABLE, timeout) {
-					launch {
-						Log.i(TAG, "Activating PrismSpace ${profile.toId()}...")
-						val activating = runCatching {
-							if (DevicePolicies(context).isProfileOrDeviceOwnerOnCallingUser) {
-								HomeRole.runWithHomeRole(context) { um.requestQuietModeEnabled(false, profile) }
-							} else {
-								// A normal parent app cannot change DPM preferred activities. Launching
-								// its profile entry lets Android present the work-profile activation UI.
-								val launcher = context.getSystemService<LauncherApps>()!!
-								val entry = launcher.getActivityList(context.packageName, profile).firstOrNull()
-								if (entry == null) false else {
-									launcher.startMainActivity(entry.componentName, profile, null, null)
-									true
-								}
-							}
-						}.onFailure { e ->
-							Log.e(TAG, "Failed to request quiet mode disabled for user ${profile.toId()}", e)
-						}.getOrDefault(false)
-						if (! activating) it.resume(null)
-						Log.i(TAG, "Waiting for PrismSpace ${profile.toId()} to be ready...") }}
-			val user = intent?.getParcelableExtra<UserHandle>(Intent.EXTRA_USER)
-				val ready = user == profile && isProfileAvailable(context, profile)
-				Log.i(TAG, "PrismSpace ${profile.toId()} activation confirmed=$ready")
-				return@coroutineScope ready
+			}.onFailure { e ->
+				Log.e(TAG, "Failed to request quiet mode disabled for user ${profile.toId()}", e)
+			}.getOrDefault(false)
 		}
 
-		private const val ACTIVATION_TIMEOUT: Long = 15_000		// May need to wait for user credential
 
 		private var mDebugBuild = false
 		private var sProfileCount: Int = 0

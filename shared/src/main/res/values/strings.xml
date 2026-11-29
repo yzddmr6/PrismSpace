@@ -17,9 +17,4 @@
 
     <string name="mainland_name">main space</string>
     <string name="default_space_name">Dual space</string>
-    <string name="default_space0_name">Dual space 1</string>
-    <string name="default_space1_name">Dual space 2</string>
-    <string name="default_space2_name">Dual space 3</string>
-    <string name="default_space3_name">Dual space 4</string>
-    <string name="default_spaceN_name">Dual space %d</string>
 </resources>

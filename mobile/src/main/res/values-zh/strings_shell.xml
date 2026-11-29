@@ -14,6 +14,7 @@
     <string name="lz_shell_prepare_confirm">3 · 在系统安装器中确认安装</string>
     <string name="lz_shell_space_details">空间详情</string>
     <string name="lz_shell_space_details_summary">双开空间中有 %1$d 个分身，应用、账号和文件与主空间相互隔离。</string>
+    <string name="lz_shell_space_details_summary_uncounted">双开空间中的应用、账号和文件与主空间相互隔离。</string>
     <string name="lz_shell_pending_unavailable">暂时读不到待安装的应用。请回到主空间的 PrismSpace 重新连接双开空间后再试。</string>
     <string name="lz_space_detail_unknown">分身状态待确认</string>
     <string name="lz_space_cached_list">现在读不到双开空间，列表里的分身状态可能不是最新的。</string>

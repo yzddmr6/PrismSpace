@@ -22,6 +22,7 @@ import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.prism.compose.nav.SYSTEM_APP_PICKER_ORIGIN_SETUP
 import com.yzddmr6.prismspace.prism.compose.nav.SYSTEM_APP_PICKER_ORIGIN_SPACE
 import com.yzddmr6.prismspace.prism.compose.nav.SystemAppPickerPrompt
+import com.yzddmr6.prismspace.prism.compose.space.SpaceSnapshot
 import com.yzddmr6.prismspace.prism.compose.space.SpaceStateRepository
 import com.yzddmr6.prismspace.prism.compose.space.SpaceUsability
 import com.yzddmr6.prismspace.prism.compose.space.spaceUsabilityFromState
@@ -39,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -56,7 +58,23 @@ class SystemAppPickerViewModel(app: Application, savedState: SavedStateHandle) :
     val state: StateFlow<SystemAppPickerUiState> = _state
     val icons = SpaceIconLoader(app, viewModelScope)
 
-    init { load() }
+    init {
+        load()
+        // Re-read the space whenever its state changes (paused, resumed, locked) while the page is open.
+        viewModelScope.launch {
+            SpaceStateRepository(getApplication()).state.drop(1).collect { snapshot ->
+                val state = (snapshot as? SpaceSnapshot.Loaded)?.state ?: return@collect
+                when (val reaction = SystemAppPickerReducer.onSpaceUsability(_state.value, spaceUsabilityFromState(state, userId))) {
+                    SpaceChangeReaction.None -> Unit
+                    SpaceChangeReaction.Reload -> load()
+                    is SpaceChangeReaction.NotReady -> {
+                        DiagnosticLog.i(TAG, "picker_not_ready u=$userId usability=${reaction.reason}")
+                        _state.value = _state.value.copy(phase = SystemAppPickerPhase.NotReady(reaction.reason))
+                    }
+                }
+            }
+        }
+    }
 
     fun load() {
         _state.value = SystemAppPickerUiState()
@@ -136,15 +154,19 @@ class SystemAppPickerViewModel(app: Application, savedState: SavedStateHandle) :
         }
     }
 
-    /** 稍后: ends a pending first-run prompt without touching any non-critical system app. */
+    /**
+     * 稍后 / BACK: ends a pending first-run prompt without touching any non-critical system app, and
+     * always leaves. The profile-side deferral is recorded when the space answers; when it does not
+     * (paused, locked, disconnected) the page is left anyway: nothing was changed, the main-side
+     * prompt marker is cleared so it is not asked again, and the Space page still offers the picker.
+     */
     fun later() {
         val current = _state.value
         val context: Context = getApplication()
         if (current.phase == SystemAppPickerPhase.Submitting) return
+        if (origin == SYSTEM_APP_PICKER_ORIGIN_SETUP) SystemAppPickerPrompt.clear(context)
         if (origin != SYSTEM_APP_PICKER_ORIGIN_SETUP || current.phase != SystemAppPickerPhase.Ready) {
-            // Nothing to record (opened from the Space screen, or the space is not reachable yet).
-            if (origin == SYSTEM_APP_PICKER_ORIGIN_SETUP) SystemAppPickerPrompt.clear(context)
-            _state.value = current.copy(phase = SystemAppPickerPhase.Done)
+            _state.value = SystemAppPickerReducer.left(current, recorded = false)
             return
         }
         _state.value = SystemAppPickerReducer.submitting(current)
@@ -152,13 +174,10 @@ class SystemAppPickerViewModel(app: Application, savedState: SavedStateHandle) :
             val result = withContext(Dispatchers.IO) {
                 SystemAppSelectionClient.apply(context, userId, emptyList(), SelectionFinish.Defer)
             }
-            if (result is ShuttleOutcome.Value && result.value != null) {
-                DiagnosticLog.i(TAG, "picker_defer u=$userId")
-                SystemAppPickerPrompt.clear(context)
-                _state.value = SystemAppPickerReducer.committed(_state.value, success = true, error = null,
-                    confirmedStatus = SelectionStatus.Deferred)
-            } else _state.value = SystemAppPickerReducer.committed(_state.value, success = false, confirmedStatus = null,
-                error = pickerFailure(context, result))
+            val recorded = result is ShuttleOutcome.Value && result.value != null
+            DiagnosticLog.i(TAG, "picker_defer u=$userId recorded=$recorded" +
+                (result.failureOrNull()?.let { " reason=${it.reason.code}" } ?: ""))
+            _state.value = SystemAppPickerReducer.left(_state.value, recorded)
         }
     }
 

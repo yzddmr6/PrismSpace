@@ -2,7 +2,6 @@ package com.yzddmr6.prismspace.settings.profile
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
-import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -38,6 +37,9 @@ import com.yzddmr6.prismspace.prism.compose.component.PrismTextButton
 import com.yzddmr6.prismspace.prism.compose.component.StatusRow
 import com.yzddmr6.prismspace.prism.compose.space.DeleteSpaceResult
 import com.yzddmr6.prismspace.prism.compose.space.SpaceDeletionCoordinator
+import com.yzddmr6.prismspace.prism.compose.space.isCountedClone
+import com.yzddmr6.prismspace.bridge.MAX_PROFILE_APP_PAGE_SIZE
+import com.yzddmr6.prismspace.data.MobileAppListPort
 import com.yzddmr6.prismspace.prism.compose.space.systemProfileSettingsIntent
 import com.yzddmr6.prismspace.prism.failure.FailureCenter
 import com.yzddmr6.prismspace.prism.failure.openSystemSettingsScreen
@@ -127,7 +129,7 @@ private fun ProfileSelfDelete() {
     var showWarning by remember { mutableStateOf(false) }
     var showFinal by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
-    var cloneCount by remember { mutableIntStateOf(0) }
+    var cloneCount by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(Unit) { cloneCount = withContext(Dispatchers.IO) { localCloneCount(context) } }
     GroupCard(title = stringResource(R.string.lz_set_group_danger)) {
         ActionRow(
@@ -180,14 +182,32 @@ private fun ProfileNotOwnerRemoval() {
     }
 }
 
-/** The clones in this space, from this space's own package list: every installed non-system package but PrismSpace. */
-private fun localCloneCount(context: Context): Int = runCatching {
-    context.packageManager.getInstalledApplications(PackageManager.MATCH_UNINSTALLED_PACKAGES).count { info ->
-        info.packageName != context.packageName &&
-            (info.flags and ApplicationInfo.FLAG_INSTALLED) != 0 &&
-            (info.flags and ApplicationInfo.FLAG_SYSTEM) == 0
-    }
-}.getOrDefault(0)
+/**
+ * The 分身 in this space by the main space's rule ([isCountedClone]), over the very entries this space
+ * serves to the main space (its package list plus its system app policy), read locally; null when they
+ * cannot be read. A plain getInstalledApplications() here misses apps on HyperOS (device evidence: 0 here
+ * while the main space counted 1).
+ */
+private fun localCloneCount(context: Context): Int? = runCatching {
+    var page = 0
+    var count = 0
+    do {
+        val entries = MobileAppListPort.queryProfileApps(context, page++, MAX_PROFILE_APP_PAGE_SIZE)
+        count += entries.entries.count { entry ->
+            isCountedClone(
+                installed = (entry.flags and ApplicationInfo.FLAG_INSTALLED) != 0,
+                isSelf = entry.packageName == context.packageName,
+                isSystem = (entry.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
+                enabled = entry.enabled,
+                policyEnabled = entry.policyEnabled,
+                policyHidden = entry.policyHidden,
+            )
+        }
+    } while (entries.hasMore && page < MAX_COUNT_PAGES)
+    count
+}.onFailure { DiagnosticLog.w(TAG, "clone count unavailable", it) }.getOrNull()
+
+private const val MAX_COUNT_PAGES = 1_000
 
 private const val TAG = "Prism.ProfileLifecycle"
 private const val CONNECTION_CHECKS = 10

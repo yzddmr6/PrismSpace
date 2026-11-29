@@ -14,6 +14,7 @@
     <string name="lz_shell_prepare_confirm">3 · Confirm the install in the system installer</string>
     <string name="lz_shell_space_details">Space details</string>
     <string name="lz_shell_space_details_summary">%1$d clones in the dual space. Apps, accounts and files are kept apart from the main space.</string>
+    <string name="lz_shell_space_details_summary_uncounted">Apps, accounts and files in the dual space are kept apart from the main space.</string>
     <string name="lz_shell_pending_unavailable">Pending installs cannot be read right now. Reconnect the dual space from PrismSpace in the main space and try again.</string>
     <string name="lz_space_detail_unknown">Clone status not confirmed yet</string>
     <string name="lz_space_cached_list">The dual space cannot be read right now; the clone status in this list may be out of date.</string>

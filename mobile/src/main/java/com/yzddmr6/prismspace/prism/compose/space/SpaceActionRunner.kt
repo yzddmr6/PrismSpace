@@ -22,7 +22,6 @@ import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
 import com.yzddmr6.prismspace.space.SpaceState
 import com.yzddmr6.prismspace.util.PrismLocale
 import com.yzddmr6.prismspace.util.UserHandles
-import com.yzddmr6.prismspace.util.Users
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -98,9 +97,12 @@ object SpaceActionRunner {
             SpaceAction.SlotHeldByOther -> failed(FailureReason.WorkProfileSlotOccupied, "owner is another app")
             SpaceAction.Resume -> {
                 val profile = UserHandles.of(userId ?: return failed(FailureReason.SpaceMissing, "no user"))
-                val ok = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
-                    runCatching { Users.requestQuietModeDisabled(context, profile) }.getOrDefault(false)
-                if (ok) ActionStep.Started else failed(FailureReason.SpaceActivationDeclined, "activation refused")
+                // Judged after the user is back from the system confirmation, never by a timer running inside it.
+                when (activateProfile(context, profile)) {
+                    ActivationVerdict.Resumed -> ActionStep.Started
+                    ActivationVerdict.RequestFailed -> failed(FailureReason.SpaceActivationDeclined, "activation request not delivered")
+                    ActivationVerdict.NotResumed -> failed(FailureReason.SpaceActivationDeclined, "user back, profile still paused")
+                }
             }
             SpaceAction.Unlock -> {
                 val profile = UserHandles.of(userId ?: return failed(FailureReason.SpaceMissing, "no user"))
@@ -131,8 +133,7 @@ object SpaceActionRunner {
                 is ShuttleOutcome.Failed -> ActionStep.Failed(result.failure)
             }
         }
-        val active = Users.isProfileAvailable(context, profile) ||
-            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && runCatching { Users.requestQuietModeDisabled(context, profile) }.getOrDefault(false))
+        val active = activateProfile(context, profile) == ActivationVerdict.Resumed
         if (!active) return failed(FailureReason.SpaceActivationDeclined, "profile not available")
         return if (ProfileEntryLauncher.isEnabled(context, profile)) {
             if (ProfileEntryLauncher.start(context, profile)) ActionStep.Started else failed(FailureReason.SpaceEntryUnreachable, "entry did not start")

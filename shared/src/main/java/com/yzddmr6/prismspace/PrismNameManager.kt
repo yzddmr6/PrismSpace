@@ -12,7 +12,6 @@ import com.yzddmr6.prismspace.util.Users
 import com.yzddmr6.prismspace.util.Users.Companion.ACTION_USER_INFO_CHANGED
 import com.yzddmr6.prismspace.util.Users.Companion.EXTRA_USER_HANDLE
 import com.yzddmr6.prismspace.util.Users.Companion.isParentProfile
-import com.yzddmr6.prismspace.util.Users.Companion.toId
 import com.yzddmr6.prismspace.util.sendProtectedBroadcastInternally
 
 object PrismNameManager {
@@ -20,20 +19,9 @@ object PrismNameManager {
 	@ProfileUser fun getName(context: Context) =
 		getStore(context).getString(buildPrismNameKey(context), null) ?: getDefaultName(context)
 
-	private fun getDefaultName(context: Context, profile: UserHandle = Users.current()): String {
-		if (profile.isParentProfile()) return context.getString(R.string.mainland_name)
-		val prismCount = Users.getProfileCount() - 1    // Only reached outside the parent profile.
-		return if (prismCount > 1) getDefaultSpecificName(context, profile) else context.getString(R.string.default_space_name)
-	}
-
-	private fun getDefaultSpecificName(context: Context, profile: UserHandle = Users.current()) =
-		when (val profileId = profile.toId()) {
-			0    -> context.getString(R.string.mainland_name)
-			10   -> context.getString(R.string.default_space0_name)
-			11   -> context.getString(R.string.default_space1_name)
-			12   -> context.getString(R.string.default_space2_name)
-			13   -> context.getString(R.string.default_space3_name)
-			else -> context.getString(R.string.default_spaceN_name, profileId) }
+	/** The one dual space has one name (space-state spec): never a number or a user id. */
+	private fun getDefaultName(context: Context, profile: UserHandle = Users.current()): String =
+		context.getString(if (profile.isParentProfile()) R.string.mainland_name else R.string.default_space_name)
 
 	@ProfileUser private fun saveProfileName(context: Context, name: String)
 			= getStore(context).edit().putString(buildPrismNameKey(context), name).apply()

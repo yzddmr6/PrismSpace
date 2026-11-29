@@ -23,6 +23,7 @@
     <string name="prism_setup_cta_primary">开始创建双开空间</string>
     <string name="prism_setup_cta_help">遇到问题？</string>
     <string name="prism_setup_error_title">无法继续</string>
+    <string name="prism_setup_cancelled_title">双开空间未创建</string>
     <string name="setup_root_profile_progress">正在创建双开空间…</string>
     <string name="setup_error_managed_profile_not_supported">抱歉，这台设备不支持创建双开空间所需的系统功能。</string>
     <string name="setup_error_provisioning_incomplete">双开空间没有创建完整，上次创建可能没有成功。\n\n<b>如果系统或第三方工具限制了 PrismSpace 的“自启动”（或类似功能），请先解除限制或把 PrismSpace 加入白名单，再重新创建双开空间。</b></string>

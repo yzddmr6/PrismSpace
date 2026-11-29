@@ -233,7 +233,7 @@ private fun SetupErrorDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.prism_setup_error_title)) },
+        title = { Text(stringResource(state.titleRes)) },
         text = { Text(message) },
         confirmButton = {
             Column(horizontalAlignment = Alignment.End) {

@@ -11,6 +11,7 @@ import com.yzddmr6.prismspace.util.Users
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 /**
@@ -23,6 +24,11 @@ object SpaceInventoryStore {
     val inventory: StateFlow<SpaceInventory?> = latest
 
     internal fun publish(inventory: SpaceInventory) { latest.value = inventory }
+
+    /** A user this app confirmed deleted: its inventory facts are history, not a leftover. */
+    fun forget(userId: Int) {
+        latest.update { inventory -> inventory?.withoutUser(userId) }
+    }
 
     /** The owner fact of [userId] from the latest inventory; [OwnerFact.Unknown] without one. */
     fun ownerOf(userId: Int): OwnerFact = latest.value?.owners?.ownerOf(userId) ?: OwnerFact.Unknown
@@ -80,7 +86,7 @@ object SpaceInventoryReader {
     }
 
     private fun SpaceInventory.diagnosticLine(): String = users.joinToString(prefix = "users=[", postfix = "]") { u ->
-        "${u.userId}:type=${u.type ?: "-"},parent=${u.parentId ?: "-"},disabled=${u.disabled},partial=${u.partial}," +
+        "${u.userId}:type=${u.type ?: "-"},parent=${u.parentId ?: "-"},disabled=${u.disabled},partial=${u.partial},removing=${u.removing}," +
             "owner=${owners.ownerOf(u.userId)},prism=${prismInstalled[u.userId]}"
     }
 

@@ -6,6 +6,7 @@ import com.yzddmr6.prismspace.bridge.SystemAppChoice
 import com.yzddmr6.prismspace.bridge.SystemAppOverrideChange
 import com.yzddmr6.prismspace.bridge.SystemAppSelectionEntry
 import com.yzddmr6.prismspace.controller.chunkSelection
+import com.yzddmr6.prismspace.prism.compose.space.SpaceUsability
 import com.yzddmr6.prismspace.provisioning.SelectionStatus
 import com.yzddmr6.prismspace.provisioning.SystemAppOverride
 import com.yzddmr6.prismspace.provisioning.SystemAppTarget
@@ -97,6 +98,35 @@ class SystemAppPickerTest {
         val done = SystemAppPickerReducer.committed(submitting, success = true, error = null, confirmedStatus = SelectionStatus.Confirmed)
         assertEquals(SystemAppPickerPhase.Done, done.phase)
         assertEquals(SelectionStatus.Confirmed, done.status)
+    }
+
+    /** B6: 稍后 never traps the user, whether or not the space answered the deferral. */
+    @Test fun laterAlwaysLeavesAndRecordsDeferralOnlyWhenStored() {
+        val ready = SystemAppPickerReducer.loaded(SystemAppPickerUiState(), SelectionStatus.Pending, listOf(camera), emptyList())
+        val submitting = SystemAppPickerReducer.submitting(ready)
+        val unreachable = SystemAppPickerReducer.left(submitting, recorded = false)
+        assertEquals(SystemAppPickerPhase.Done, unreachable.phase)
+        assertEquals(SelectionStatus.Pending, unreachable.status)
+        assertEquals(null, unreachable.error)
+        val stored = SystemAppPickerReducer.left(submitting, recorded = true)
+        assertEquals(SystemAppPickerPhase.Done, stored.phase)
+        assertEquals(SelectionStatus.Deferred, stored.status)
+        // Not loaded at all (space paused when opened): leaving needs nothing from the space.
+        val notReady = SystemAppPickerUiState(phase = SystemAppPickerPhase.NotReady("Suspended"))
+        assertEquals(SystemAppPickerPhase.Done, SystemAppPickerReducer.left(notReady, recorded = false).phase)
+    }
+
+    /** B6: the page follows the space while it is open. */
+    @Test fun pageReactsToSpaceStateChanges() {
+        val notReady = SystemAppPickerUiState(phase = SystemAppPickerPhase.NotReady("Suspended"))
+        assertEquals(SpaceChangeReaction.Reload, SystemAppPickerReducer.onSpaceUsability(notReady, SpaceUsability.Usable))
+        assertEquals(SpaceChangeReaction.None, SystemAppPickerReducer.onSpaceUsability(notReady, SpaceUsability.Suspended))
+        val ready = SystemAppPickerReducer.loaded(SystemAppPickerUiState(), SelectionStatus.Pending, listOf(camera), emptyList())
+        assertEquals(SpaceChangeReaction.NotReady("Suspended"), SystemAppPickerReducer.onSpaceUsability(ready, SpaceUsability.Suspended))
+        assertEquals(SpaceChangeReaction.None, SystemAppPickerReducer.onSpaceUsability(ready, SpaceUsability.Usable))
+        // A commit in flight or a finished page is never disturbed.
+        val submitting = SystemAppPickerReducer.submitting(ready)
+        assertEquals(SpaceChangeReaction.None, SystemAppPickerReducer.onSpaceUsability(submitting, SpaceUsability.Suspended))
     }
 
     @Test fun togglesOnlyWhileReady() {

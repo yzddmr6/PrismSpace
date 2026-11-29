@@ -6,6 +6,7 @@ import java.util.Locale
 import com.yzddmr6.prismspace.bridge.SystemAppChoice
 import com.yzddmr6.prismspace.bridge.SystemAppOverrideChange
 import com.yzddmr6.prismspace.bridge.SystemAppSelectionEntry
+import com.yzddmr6.prismspace.prism.compose.space.SpaceUsability
 import com.yzddmr6.prismspace.provisioning.SelectionStatus
 import com.yzddmr6.prismspace.provisioning.SystemAppDefaults
 import com.yzddmr6.prismspace.provisioning.SystemAppOverride
@@ -159,5 +160,28 @@ object SystemAppPickerReducer {
         if (success) state.copy(phase = SystemAppPickerPhase.Done, status = confirmedStatus, error = null)
         else state.copy(phase = SystemAppPickerPhase.Ready, error = error)
 
+    /**
+     * 稍后 always leaves the page: it changes no system app (spec 「稍后再改」), so an unreachable space
+     * cannot hold the user here. [recorded] is whether the profile-side deferral was stored.
+     */
+    fun left(state: SystemAppPickerUiState, recorded: Boolean) =
+        state.copy(phase = SystemAppPickerPhase.Done, status = if (recorded) SelectionStatus.Deferred else state.status, error = null)
+
+    /** What the page does when the space's usability changes while it is open. */
+    fun onSpaceUsability(state: SystemAppPickerUiState, usability: SpaceUsability): SpaceChangeReaction = when {
+        state.phase is SystemAppPickerPhase.NotReady && usability == SpaceUsability.Usable -> SpaceChangeReaction.Reload
+        state.phase == SystemAppPickerPhase.Ready && usability != SpaceUsability.Usable && usability != SpaceUsability.Unknown ->
+            SpaceChangeReaction.NotReady(usability.name)
+        else -> SpaceChangeReaction.None
+    }
+
     private fun Set<String>.toggled(pkg: String) = if (pkg in this) this - pkg else this + pkg
+}
+
+sealed interface SpaceChangeReaction {
+    data object None : SpaceChangeReaction
+    /** The space became usable while the page could not read it: read it now. */
+    data object Reload : SpaceChangeReaction
+    /** The space stopped being usable under a loaded page: say so instead of failing on confirm. */
+    data class NotReady(val reason: String) : SpaceChangeReaction
 }

@@ -17,9 +17,4 @@
 
     <string name="mainland_name">主空間</string>
     <string name="default_space_name">雙開空間</string>
-    <string name="default_space0_name">雙開空間 1</string>
-    <string name="default_space1_name">雙開空間 2</string>
-    <string name="default_space2_name">雙開空間 3</string>
-    <string name="default_space3_name">雙開空間 4</string>
-    <string name="default_spaceN_name">雙開空間 %d</string>
 </resources>

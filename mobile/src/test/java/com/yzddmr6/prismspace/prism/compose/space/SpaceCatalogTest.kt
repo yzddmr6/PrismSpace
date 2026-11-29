@@ -6,6 +6,7 @@ import com.yzddmr6.prismspace.prism.compose.space.SpaceInventoryFixtures.DPM_OWN
 import com.yzddmr6.prismspace.prism.compose.space.SpaceInventoryFixtures.DUMPSYS_USER_ANDROID16
 import com.yzddmr6.prismspace.prism.compose.space.SpaceInventoryFixtures.DUMPSYS_USER_MANAGED_WITHOUT_PARENT
 import com.yzddmr6.prismspace.prism.compose.space.SpaceInventoryFixtures.DUMPSYS_USER_WITH_DISABLED_LEFTOVER
+import com.yzddmr6.prismspace.prism.compose.space.SpaceInventoryFixtures.DUMPSYS_USER_WITH_REMOVING
 import com.yzddmr6.prismspace.prism.compose.space.SpaceInventoryFixtures.PRISM
 import com.yzddmr6.prismspace.prism.compose.space.SpaceInventoryFixtures.packagePresence
 import com.yzddmr6.prismspace.prism.compose.vm.PrismMode
@@ -100,6 +101,36 @@ class SpaceCatalogTest {
         assertEquals(DeletionPlan.Use(DeletionRoute.Privileged), planDeletion(leftover, PrismMode.Shizuku))
         // Route 1 never applies to a leftover, and route 3 needs a launchable entry it does not have.
         assertEquals(DeletionPlan.Use(DeletionRoute.SystemSettings), planDeletion(leftover, PrismMode.Normal))
+    }
+
+    @Test fun `a user the system is removing is never a leftover and gets no clean-up`() {
+        val users = parseDumpsysUsers(DUMPSYS_USER_WITH_REMOVING)
+        listOf(20, 21).forEach { id ->
+            val removing = users.single { it.userId == id }
+            assertTrue(removing.removing && removing.partial && removing.disabled == true)
+        }
+        assertTrue(users.filter { it.userId != 20 && it.userId != 21 }.none { it.removing })
+        // Invisible to the public list (the deletion is done there) and owner-less while it goes away.
+        val invisible = catalog(SpaceFacts(emptyList()), inventory(DUMPSYS_USER_WITH_REMOVING, DPM_NO_OWNERS, 20 to true, 21 to false, 999 to false))
+        assertTrue(invisible.none { it.userId == 20 || it.userId == 21 })
+        // Should the public list still show it (a removing user is DISABLED, so it normally does not):
+        // never a leftover either.
+        val visible = catalog(SpaceFacts(listOf(profile(25), profile(21, marker = false))), inventory(DUMPSYS_USER_WITH_REMOVING, DPM_OWNERS_ANDROID16, 25 to true, 21 to true))
+        assertTrue(visible.none { it.userId == 21 })
+        assertEquals(SpaceCategory.Mine, visible.single { it.userId == 25 }.category)
+    }
+
+    @Test fun `a disabled half-created profile that is not being removed stays a cleanable leftover`() {
+        val spaces = catalog(SpaceFacts(emptyList()), inventory(DUMPSYS_USER_WITH_DISABLED_LEFTOVER, DPM_NO_OWNERS, 26 to true))
+        assertEquals(SpaceCategory.Leftover, spaces.single { it.userId == 26 }.category)
+        assertTrue(parseDumpsysUsers(DUMPSYS_USER_WITH_DISABLED_LEFTOVER).none { it.removing })
+    }
+
+    @Test fun `a user confirmed deleted leaves the inventory, so the stale read cannot list it`() {
+        val before = inventory(DUMPSYS_USER_WITH_DISABLED_LEFTOVER, DPM_NO_OWNERS, 26 to true)
+        val after = before.withoutUser(26)
+        assertTrue(catalog(SpaceFacts(emptyList()), after).none { it.userId == 26 })
+        assertNull(after.prismInstalled[26])
     }
 
     @Test fun `an invisible managed profile without owner and without PrismSpace is other, never deletable`() {

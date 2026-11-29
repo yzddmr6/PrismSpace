@@ -48,6 +48,10 @@ data class SpaceInventory(
     val prismInstalled: Map<Int, Boolean>,
 )
 
+/** The inventory without [userId] (a user confirmed deleted). */
+fun SpaceInventory.withoutUser(userId: Int): SpaceInventory =
+    copy(users = users.filter { it.userId != userId }, prismInstalled = prismInstalled - userId)
+
 /** One space as the Settings section shows it; facts merge the public view and the inventory. */
 data class KnownSpace(
     val userId: Int,
@@ -81,7 +85,9 @@ fun spaceCatalog(
     currentUserId: Int,
     prismPackage: String,
 ): List<KnownSpace> {
-    val visible = facts?.profiles.orEmpty().filter { it.userId != currentUserId }
+    // A user the system is removing is neither ours nor a leftover: it is going away by itself.
+    val removing = inventory?.users.orEmpty().filter { it.removing }.map { it.userId }.toSet()
+    val visible = facts?.profiles.orEmpty().filter { it.userId != currentUserId && it.userId !in removing }
     val visibleIds = visible.map { it.userId }.toSet()
     val listed = inventory?.users.orEmpty().associateBy { it.userId }
     val fromPublic = visible.map { profile ->
@@ -94,7 +100,7 @@ fun spaceCatalog(
         known.copy(category = category, state = primaryState.takeIf { category == SpaceCategory.Mine })
     }
     val invisible = inventory?.users.orEmpty()
-        .filter { it.userId != currentUserId && it.userId !in visibleIds }
+        .filter { it.userId != currentUserId && it.userId !in visibleIds && !it.removing }
         .map { user ->
             val kind = userKindOf(user.type)
             val owner = inventory!!.owners.ownerOf(user.userId)
