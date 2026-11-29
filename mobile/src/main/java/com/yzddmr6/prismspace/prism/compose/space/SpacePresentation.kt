@@ -52,6 +52,8 @@ fun presentSpace(state: SpaceState): SpacePresentation = when (state) {
     is SpaceState.HalfProvisioned -> SpacePresentation(SpacePresentationKind.Incomplete, state)
     is SpaceState.Inactive -> SpacePresentation(SpacePresentationKind.Inactive, state)
     is SpaceState.Locked -> SpacePresentation(SpacePresentationKind.Locked, state)
-    is SpaceState.BridgeDown -> SpacePresentation(SpacePresentationKind.BridgeUnavailable, state, bridgeCause = state.cause)
+    // No answer about the connection yet (no sample in this process): still checking, not "needs repair".
+    is SpaceState.BridgeDown -> if (state.cause == SpaceBridgeCause.NotChecked) SpacePresentation(SpacePresentationKind.Checking, state)
+        else SpacePresentation(SpacePresentationKind.BridgeUnavailable, state, bridgeCause = state.cause)
     is SpaceState.Healthy -> SpacePresentation(SpacePresentationKind.Ready, state)
 }

@@ -27,7 +27,8 @@ class ProvisioningFailureTest {
         assertEquals("max users=4", createSpaceFailure(CreateSpaceResult.CapReached(4))?.detail)
         assertEquals(FailureReason.SpaceStateUnknown, createSpaceFailure(CreateSpaceResult.StateRefreshFailed)?.reason)
         assertEquals(FailureReason.SpaceAlreadyExists, createSpaceFailure(CreateSpaceResult.BlockedByState(SpaceState.Healthy(22)))?.reason)
-        assertEquals(FailureReason.SpaceIncomplete, createSpaceFailure(CreateSpaceResult.ConvergenceTimeout(22))?.reason)
+        // Converging past the cap is progress, not a failure (verdicts: timeout is not a negative verdict).
+        assertNull(createSpaceFailure(CreateSpaceResult.ConvergencePending(22)))
     }
 
     @Test fun aFailedTransactionKeepsTheReasonItsFailurePointGave() {

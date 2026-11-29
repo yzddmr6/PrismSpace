@@ -77,6 +77,7 @@
     <string name="lz_set_checking_summary">Reading the space state…</string>
     <string name="lz_set_action_running">Working on it…</string>
     <string name="lz_space_action_healthy">The dual space is ready to use</string>
+    <string name="lz_space_action_pending">The dual space is still getting ready. This screen updates by itself when it is ready.</string>
     <string name="lz_space_created">The dual space has been created</string>
     <string name="lz_set_leftover_title">Leftover space · user %1$d</string>
     <string name="lz_set_leftover_hint">It takes the dual-space slot and is not the dual space in use.</string>

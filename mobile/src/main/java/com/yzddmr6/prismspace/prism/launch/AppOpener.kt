@@ -105,7 +105,9 @@ class AppOpener(
             // 1. Gate: decided on facts only, no side effect and no cross-space call.
             user = ports.targetUser() ?: return failed(FailureReason.SpaceMissing, "gate no dual space")
             val usability = ports.usability()
-            spaceUsabilityReason(usability)?.let { return failed(it, "gate usability=$usability") }
+            // Unknown — nothing collected yet in a cold process, or the connection still being checked —
+            // never refuses: the open itself wakes the dual space, and its result is the answer.
+            if (usability != SpaceUsability.Unknown) spaceUsabilityReason(usability)?.let { return failed(it, "gate usability=$usability") }
             val facts = ports.facts(pkg)
             if (facts.installed == false) return failed(FailureReason.AppMissing, "gate not installed")
             if (facts.launcherEntry == false) return failed(FailureReason.AppNoLauncherEntry, "gate no launcher entry")
@@ -125,7 +127,7 @@ class AppOpener(
                 exhausted = failure(FailureReason.LaunchDeniedBySystem, "no route applied"),
                 log = { line = it },
             )
-            val record = "$line pkg=$pkg user=$user"
+            val record = "$line pkg=$pkg user=$user" + if (usability == SpaceUsability.Unknown) " gate=unknown" else ""
             return when (outcome) {
                 is LadderOutcome.Value -> OpenResult.Opened(outcome.route).also { log(record) }
                 is LadderOutcome.Failed -> OpenResult.Failed(outcome.failure.copy(detail = "${outcome.failure.detail} | $record"))
@@ -134,7 +136,10 @@ class AppOpener(
 
         private suspend fun unfreeze(): OpenResult.Failed? {
             val code = when (val freed = ports.ensureFree(pkg)) {
-                is ShuttleOutcome.Failed -> return OpenResult.Failed(freed.failure)
+                // No answer is not "not done": the unfreeze may have happened. Re-read the flags once.
+                is ShuttleOutcome.Failed ->
+                    if (freed.failure.reason == FailureReason.SpaceNotResponding && ports.facts(pkg).isFree()) ""
+                    else return OpenResult.Failed(freed.failure)
                 is ShuttleOutcome.Value -> freed.value.orEmpty()
             }
             // DPM can report success while another manager's suspension stays: verify the flag either way.
@@ -208,6 +213,9 @@ class AppOpener(
         private const val STILL_SUSPENDED = "still_suspended"
     }
 }
+
+/** Read and installed, neither hidden nor suspended. An unreadable package is not known to be free. */
+internal fun CloneFacts.isFree(): Boolean = installed == true && !hidden && !suspended
 
 private val SHELL_TOKEN = Regex("[A-Za-z0-9_.]{1,255}")
 private val SHELL_COMPONENT = Regex("[A-Za-z0-9_.]{1,255}/[A-Za-z0-9_.$]{1,255}")

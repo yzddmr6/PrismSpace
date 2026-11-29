@@ -9,8 +9,13 @@ import com.yzddmr6.prismspace.analytics.DiagnosticLog
 import com.yzddmr6.prismspace.clone.CLONE_OPERATION
 import com.yzddmr6.prismspace.failure.Failure
 import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.prism.compose.space.FactWait
 import com.yzddmr6.prismspace.prism.compose.space.PrivilegedShell
 import com.yzddmr6.prismspace.prism.compose.space.PrivilegedTransport
+import com.yzddmr6.prismspace.prism.compose.space.WaitClock
+import com.yzddmr6.prismspace.prism.compose.space.awaitFact
+import com.yzddmr6.prismspace.prism.verify.FactVerifiers
+import com.yzddmr6.prismspace.util.UserHandles
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -21,11 +26,13 @@ import rikka.shizuku.Shizuku
 /**
  * The one privileged install of a clone: `install-existing` of a package already on the device into
  * the dual space ([targetUser]), through the channel the live resolution returned. su runs the `pm`
- * command in [shell]; Shizuku runs [PrivilegedRemoteWorker] as a one-shot user service (it verifies
- * the installed state for the target user). @return null when installed, else the failure.
+ * command in [shell]; Shizuku runs [PrivilegedRemoteWorker] as a one-shot user service. Either way
+ * the verdict is the package's presence for the target user, read afterwards ([verifyInstall]); what
+ * the channel printed or replied only names the reason when the package is not there.
+ * @return null when installed, else the failure.
  */
-internal suspend fun installExistingPrivileged(context: Context, pkg: String, targetUser: Int, shell: PrivilegedShell): Failure? =
-    when (shell.transport) {
+internal suspend fun installExistingPrivileged(context: Context, pkg: String, targetUser: Int, shell: PrivilegedShell): Failure? {
+    val attempt = when (shell.transport) {
         PrivilegedTransport.SU -> withContext(Dispatchers.IO) { suInstallExisting(pkg, targetUser, shell) }
         PrivilegedTransport.SHIZUKU -> {
             val reply = withOneShotService(
@@ -39,17 +46,43 @@ internal suspend fun installExistingPrivileged(context: Context, pkg: String, ta
             if (reply.resultCode == 1) null else reply.failure(pkg, targetUser)
         }
     }
+    val profile = UserHandles.of(targetUser)
+    return withContext(Dispatchers.IO) {
+        verifyInstall(pkg, targetUser, attempt, installed = { FactVerifiers.verifyInstalled(context, profile, pkg) })
+    }.also { DiagnosticLog.i(TAG, "clone install verdict pkg=$pkg targetUser=$targetUser via=${shell.name} reasonIfAbsent=${attempt?.reason?.code ?: "-"} result=${it?.reason?.code ?: "installed"}") }
+}
 
-/** `pm install-existing` through the su [shell]: installed only when pm reports it for the target user. Blocking. */
-internal fun suInstallExisting(pkg: String, targetUser: Int, shell: PrivilegedShell): Failure? {
-    val output = shell.run("pm install-existing --user $targetUser $pkg")
-    return when {
-        output?.any { it.contains("installed for user", ignoreCase = true) } == true -> null
-        // su answered but `pm install-existing` did not report the install: the system refused it.
-        !output.isNullOrEmpty() -> Failure(FailureReason.InstallRejectedBySystem, CLONE_OPERATION,
-            "pkg=$pkg route=su output=${output.joinToString("|").take(160)}", targetUser)
-        else -> Failure(FailureReason.RootDenied, CLONE_OPERATION, "pkg=$pkg route=su no output", targetUser)
+/**
+ * The verdict of one install-existing (V7 / V16): installed when the package is seen for the target
+ * user within [INSTALL_VERIFY_CAP_MS], whatever [attempt] said; otherwise [attempt]'s reason (what
+ * the channel reported), or — when it reported nothing wrong — the system not installing it. su that
+ * produced no output at all ran nothing: one read, no wait.
+ */
+internal suspend fun verifyInstall(
+    pkg: String,
+    targetUser: Int,
+    attempt: Failure?,
+    installed: suspend () -> Boolean?,
+    clock: WaitClock = WaitClock.System,
+): Failure? {
+    val seen = awaitFact(read = installed, isSeen = { it },
+        capMs = if (attempt?.reason == FailureReason.RootDenied) 0L else INSTALL_VERIFY_CAP_MS, pollMs = INSTALL_VERIFY_POLL_MS, clock = clock)
+    return when (seen) {
+        is FactWait.Seen -> null
+        is FactWait.NotYet -> attempt ?: if (seen.last == false)
+            Failure(FailureReason.InstallRejectedBySystem, CLONE_OPERATION, "pkg=$pkg not installed for the target user after the channel reported success", targetUser)
+        else Failure(FailureReason.Unexpected, CLONE_OPERATION, "pkg=$pkg install state unreadable for the target user", targetUser)
     }
+}
+
+/**
+ * `pm install-existing` through the su [shell]. Blocking. Its output is evidence for the reason only:
+ * no output = su gave nothing (denied); anything else is what pm said, used when the package is not there.
+ */
+internal fun suInstallExisting(pkg: String, targetUser: Int, shell: PrivilegedShell): Failure {
+    val output = shell.run("pm install-existing --user $targetUser $pkg")
+    return if (output.isNullOrEmpty()) Failure(FailureReason.RootDenied, CLONE_OPERATION, "pkg=$pkg route=su no output", targetUser)
+    else Failure(FailureReason.InstallRejectedBySystem, CLONE_OPERATION, "pkg=$pkg route=su output=${output.joinToString("|").take(160)}", targetUser)
 }
 
 /** How a one-shot service is bound and removed. Production: Shizuku user services; tests fake it. */
@@ -134,8 +167,8 @@ internal data class PrivilegedCloneReply(
     /** The worker never answered (disconnect, timeout, bind failure): Shizuku did not respond. */
     val noResponse: Boolean = false,
 ) {
-    /** 0 = the worker ran but the install could not be verified for the target user (the system
-     *  refused it); a silent worker is Shizuku not responding; anything else is unforeseen. */
+    /** The reason when the package is then not there: 0 = the worker dispatched the install but did
+     *  not see it yet; a silent worker is Shizuku not responding; anything else is unforeseen. */
     fun failure(pkg: String, targetUser: Int): Failure {
         val detail = "pkg=$pkg code=$resultCode exception=${exceptionClass ?: "-"} message=${message ?: "-"}"
         val reason = when {
@@ -148,5 +181,7 @@ internal data class PrivilegedCloneReply(
 }
 
 private val serviceTags = AtomicLong(System.currentTimeMillis())
+private const val INSTALL_VERIFY_CAP_MS = 10_000L
+private const val INSTALL_VERIFY_POLL_MS = 250L
 private const val SHIZUKU_CONNECT_TIMEOUT_MS = 20_000L
 private const val TAG = "Prism.CloneInstall"

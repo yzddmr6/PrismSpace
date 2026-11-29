@@ -64,9 +64,16 @@ import com.yzddmr6.prismspace.util.OwnerUser
 import com.yzddmr6.prismspace.util.ProfileUser
 import com.yzddmr6.prismspace.util.Users
 import com.yzddmr6.prismspace.util.Users.Companion.toId
-import kotlinx.coroutines.CompletableDeferred
+import com.yzddmr6.prismspace.prism.compose.space.FactWait
+import com.yzddmr6.prismspace.prism.compose.space.WaitEvent
+import com.yzddmr6.prismspace.prism.compose.space.awaitFact
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import android.app.PendingIntent
 import java.net.URISyntaxException
 
@@ -79,11 +86,13 @@ object PrismAppShortcut {
 
 	/**
 	 * Asks the launcher to pin [app] and waits up to [confirmTimeoutMs] for the launcher's
-	 * confirmation (the success callback of [ShortcutManager.requestPinShortcut]). A refusal is
-	 * presented here; [onSent] runs once the request has been handed to the launcher.
+	 * confirmation: its pin callback, or the shortcut appearing among this app's pinned shortcuts.
+	 * A refusal is presented here; [onSent] runs once the request has been handed to the launcher.
+	 * An [PinOutcome.Unconfirmed] request stays watched for [PIN_REQUEST_LIFETIME_MS] (a launcher's own
+	 * confirmation dialog can take longer than the wait, V6); a confirmation then calls [onLateConfirmed].
 	 */
 	@OwnerUser suspend fun pin(context: Context, app: ApplicationInfo, onSent: () -> Unit,
-			confirmTimeoutMs: Long = PIN_CONFIRM_TIMEOUT_MS): PinOutcome {
+			onLateConfirmed: () -> Unit = {}, confirmTimeoutMs: Long = PIN_CONFIRM_TIMEOUT_MS): PinOutcome {
 		// The shortcut belongs to the desktop where the user requested it: the parent user. Creating
 		// it through the profile's ShortcutManager only registers a profile-local dynamic shortcut;
 		// launchers such as HyperOS then cannot pin it onto the parent desktop. The shortcut intent
@@ -92,23 +101,42 @@ object PrismAppShortcut {
 		if (SDK_INT < O) return if (requestLegacyPin(context, app)) PinOutcome.Unconfirmed.also { onSent() } else PinOutcome.Refused
 		val appContext = context.applicationContext
 		val nonce = java.util.UUID.randomUUID().toString()
-		val confirmed = CompletableDeferred<Unit>()
+		val id = getShortcutId(app.packageName, app.userId)
+		val called = AtomicBoolean(false)
+		val signals = Channel<WaitEvent>(Channel.UNLIMITED)
 		val receiver = object : BroadcastReceiver() { override fun onReceive(c: Context, intent: Intent) {
-			if (intent.getStringExtra(EXTRA_PIN_NONCE) == nonce) confirmed.complete(Unit)
+			if (intent.getStringExtra(EXTRA_PIN_NONCE) == nonce) { called.set(true); signals.trySend(WaitEvent.Recheck) }
 		}}
+		// The fact: the launcher called back, or the shortcut is among this app's pinned shortcuts.
+		val pinned = suspend { called.get() || runCatching { appContext.getSystemService<ShortcutManager>()!!.pinnedShortcuts.any { it.id == id } }.getOrDefault(false) }
 		androidx.core.content.ContextCompat.registerReceiver(appContext, receiver, IntentFilter(ACTION_PIN_CONFIRMED),
 			androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+		var watchedLater = false
 		try {
 			val callback = PendingIntent.getBroadcast(appContext, nonce.hashCode(),
 				Intent(ACTION_PIN_CONFIRMED).setPackage(appContext.packageName).putExtra(EXTRA_PIN_NONCE, nonce),
 				PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT).intentSender
 			if (! requestPinAsUser(context, app, dynamic, callback)) return PinOutcome.Refused
 			onSent()
-			val outcome = if (withTimeoutOrNull(confirmTimeoutMs) { confirmed.await() } != null) PinOutcome.Confirmed else PinOutcome.Unconfirmed
+			val seen = awaitFact(read = pinned, isSeen = { it }, capMs = confirmTimeoutMs, events = signals.receiveAsFlow(), pollMs = PIN_POLL_MS)
+			val outcome = if (seen is FactWait.Seen) PinOutcome.Confirmed else PinOutcome.Unconfirmed
 			DiagnosticLog.i(TAG, "op=shortcut.request_pin pkg=${app.packageName} user=${app.userId} outcome=${outcome.name.lowercase()}")
+			if (outcome == PinOutcome.Unconfirmed) {
+				// Not confirmed yet is not refused: the receiver stays registered while the request can still be answered.
+				watchedLater = true
+				lateConfirmations.launch {
+					try {
+						val late = awaitFact(read = pinned, isSeen = { it }, capMs = PIN_REQUEST_LIFETIME_MS, events = signals.receiveAsFlow(), pollMs = PIN_LATE_POLL_MS)
+						DiagnosticLog.i(TAG, "op=shortcut.request_pin pkg=${app.packageName} user=${app.userId} late=${late is FactWait.Seen}")
+						if (late is FactWait.Seen) onLateConfirmed()
+					} finally { runCatching { appContext.unregisterReceiver(receiver) } }
+				}
+			}
 			return outcome
-		} finally { runCatching { appContext.unregisterReceiver(receiver) } }
+		} finally { if (! watchedLater) runCatching { appContext.unregisterReceiver(receiver) } }
 	}
+
+	private val lateConfirmations = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
 	/** @return true when the launcher accepted the pin request; false after the refusal was presented. */
 	@OwnerUser @ProfileUser @JvmStatic fun requestPinAsUser(context: Context, app: ApplicationInfo, dynamic: Boolean,
@@ -142,6 +170,10 @@ object PrismAppShortcut {
 	private const val EXTRA_PIN_NONCE = "nonce"
 	/** The launcher calls back right after pinning; a ROM that shows its own confirmation is given a few seconds. */
 	private const val PIN_CONFIRM_TIMEOUT_MS = 5_000L
+	private const val PIN_POLL_MS = 500L
+	/** How long an unconfirmed request is still watched for a late confirmation. */
+	private const val PIN_REQUEST_LIFETIME_MS = 120_000L
+	private const val PIN_LATE_POLL_MS = 2_000L
 
 	@OwnerUser @ProfileUser private fun remove(context: Context, pkg: String) {
 		val id = getShortcutId(pkg, Users.current().toId())

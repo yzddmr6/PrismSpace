@@ -48,34 +48,44 @@ class SpaceLifecycleTest {
     /** A scripted space: [states] are returned by successive classifications (the last one repeats). */
     private class Script(vararg states: SpaceState?, private val step: ActionStep = ActionStep.Started) {
         private val queue = ArrayDeque(states.toList())
-        var clock = 0L
+        val clock = ManualClock()
         val performed = ArrayList<SpaceAction>()
         val steps = SpaceActionSteps(
             classify = { if (queue.size > 1) queue.removeFirst() else queue.first() },
             perform = { action, _ -> performed += action; step },
-            nowMs = { clock },
-            sleep = { clock += it },
+            clock = clock,
         )
-        fun run(requested: SpaceAction?) = runBlocking { runSpaceAction(requested, steps, waitMs = 2_000, pollMs = 500) }
+        fun run(requested: SpaceAction?) = runBlocking { runSpaceAction(requested, steps, capMs = 2_000, pollMs = 500) }
     }
 
-    @Test fun `continuing creation that ends still incomplete reports space_incomplete, never repaired`() {
+    @Test fun `continuing creation past the cap is still in progress, never incomplete and never deletion`() {
         val half = SpaceState.HalfProvisioned(25, resumable = false, prismIsOwner = null)
         val script = Script(half, half)
         val outcome = script.run(SpaceAction.ContinueSetup)
         assertEquals(listOf(SpaceAction.ContinueSetup), script.performed)
-        assertTrue(outcome is SpaceActionOutcome.Failed)
-        outcome as SpaceActionOutcome.Failed
-        assertEquals(FailureReason.SpaceIncomplete, outcome.failure.reason)
-        assertEquals(half, outcome.state)
-        // The owner is not known to be PrismSpace: the next step is the deletion ladder (design D1).
-        assertEquals(FailureAction.DeleteSpace, nextStepAfter(outcome))
+        // V1: the wait ended without the healthy fact — that is "not yet", not space_incomplete.
+        assertEquals(SpaceActionOutcome.Pending(SpaceAction.ContinueSetup, half), outcome)
+        assertTrue("the wait ran its whole cap", script.clock.now >= 2_000)
     }
 
-    @Test fun `a known-owner incomplete space keeps the reason's own next step`() {
+    @Test fun `creation that converges after a while is reported healthy`() {
         val half = SpaceState.HalfProvisioned(25, resumable = true, prismIsOwner = true)
-        val outcome = Script(half).run(SpaceAction.ContinueSetup) as SpaceActionOutcome.Failed
-        assertNull(nextStepAfter(outcome))
+        val outcome = Script(half, half, half, SpaceState.Healthy(25)).run(SpaceAction.ContinueSetup)
+        assertEquals(SpaceActionOutcome.Healthy(SpaceAction.ContinueSetup, SpaceState.Healthy(25)), outcome)
+    }
+
+    @Test fun `an answered refusal of an unknown-owner continue still points to the deletion ladder`() {
+        val half = SpaceState.HalfProvisioned(25, resumable = true, prismIsOwner = null)
+        val refused = ActionStep.Failed(Failure(FailureReason.SpaceIncomplete, SPACE_ACTION_OPERATION, "repair declined"))
+        val outcome = Script(half, step = refused).run(SpaceAction.ContinueSetup) as SpaceActionOutcome.Failed
+        assertEquals(FailureAction.DeleteSpace, nextStepAfter(outcome))
+        val known = Script(half.copy(prismIsOwner = true), step = refused).run(SpaceAction.ContinueSetup) as SpaceActionOutcome.Failed
+        assertNull(nextStepAfter(known))
+    }
+
+    @Test fun `a space that disappears during the wait is a fact, reported as missing`() {
+        val outcome = Script(SpaceState.HalfProvisioned(25, false, true), SpaceState.NoProfile).run(SpaceAction.ContinueSetup)
+        assertEquals(FailureReason.SpaceMissing, (outcome as SpaceActionOutcome.Failed).failure.reason)
     }
 
     @Test fun `success is reported only when the re-classified space is healthy`() {
@@ -83,9 +93,12 @@ class SpaceLifecycleTest {
         assertEquals(SpaceActionOutcome.Healthy(SpaceAction.Resume, SpaceState.Healthy(25)), outcome)
     }
 
-    @Test fun `a resumed space whose connection stays down is reported as disconnected`() {
-        val outcome = Script(SpaceState.Inactive(25), SpaceState.BridgeDown(25, SpaceBridgeCause.TimedOut)).run(SpaceAction.Resume)
-        assertEquals(FailureReason.SpaceDisconnected, (outcome as SpaceActionOutcome.Failed).failure.reason)
+    @Test fun `a resumed space still unlocking or connecting is in progress, not locked or disconnected`() {
+        // V2: the second window after a resume no longer turns "not ready yet" into a failure.
+        val connecting = Script(SpaceState.Inactive(25), SpaceState.BridgeDown(25, SpaceBridgeCause.TimedOut)).run(SpaceAction.Resume)
+        assertEquals(SpaceActionOutcome.Pending(SpaceAction.Resume, SpaceState.BridgeDown(25, SpaceBridgeCause.TimedOut)), connecting)
+        val locked = Script(SpaceState.Inactive(25), SpaceState.Locked(25)).run(SpaceAction.Resume)
+        assertTrue(locked is SpaceActionOutcome.Pending)
     }
 
     @Test fun `a refused step is reported with its own reason and nothing is awaited`() {
@@ -93,7 +106,7 @@ class SpaceLifecycleTest {
         val script = Script(SpaceState.Inactive(25), step = refused)
         val outcome = script.run(SpaceAction.Resume)
         assertEquals(FailureReason.SpaceActivationDeclined, (outcome as SpaceActionOutcome.Failed).failure.reason)
-        assertEquals(0L, script.clock)
+        assertEquals(0L, script.clock.now)
     }
 
     @Test fun `a hand-off ends without a verdict`() {

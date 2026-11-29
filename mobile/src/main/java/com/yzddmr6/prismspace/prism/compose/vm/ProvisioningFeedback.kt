@@ -22,7 +22,8 @@ import com.yzddmr6.prismspace.space.SpaceState
 import com.yzddmr6.prismspace.util.PrismLocale
 
 /**
- * The catalogue failure of a creation result; null for success. The slot being taken by another
+ * The catalogue failure of a creation result; null for success and for a creation still converging
+ * (not a failure: [ProvisioningFeedbackBridge.showCreatePending]). The slot being taken by another
  * work profile (or a vendor app-twin feature) is said as such, never as "this device allows one
  * dual space".
  */
@@ -38,7 +39,7 @@ fun createSpaceFailure(result: CreateSpaceResult): Failure? = when (result) {
         "blocked by state=${result.state}",
         result.state.userId,
     )
-    is CreateSpaceResult.ConvergenceTimeout -> Failure(FailureReason.SpaceIncomplete, CREATE_OPERATION, "convergence timeout", result.userId)
+    is CreateSpaceResult.ConvergencePending -> null
     is CreateSpaceResult.Failed -> Failure(result.reason, CREATE_OPERATION, result.detail)
 }
 
@@ -74,6 +75,13 @@ object ProvisioningFeedbackBridge {
     /** The privileged creation converged: say so, then hand over to the app shell. */
     @JvmStatic fun showCreateSuccess(activity: Activity) {
         AppFeedbackBus.emit(ActionFeedback(PrismLocale.wrap(activity).getString(R.string.lz_space_created), isError = false))
+        activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        activity.finish()
+    }
+
+    /** The space was created and is still converging: said as progress; the app shell then shows its live state. */
+    @JvmStatic fun showCreatePending(activity: Activity) {
+        AppFeedbackBus.emit(ActionFeedback(PrismLocale.wrap(activity).getString(R.string.lz_space_action_pending), isError = false))
         activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         activity.finish()
     }

@@ -261,10 +261,6 @@ fun PrismProfileEntryScreen() {
         }
 
         TransferSheetHost(transferVm, onClosed = { reloadTransfers() })
-
-        // The session result is classified, not guessed: a refusal by the ROM's own installer and a
-        // real user cancel arrive with the same code, so only a refusal gets a way out offered here.
-        ProfileInstallOutcomeDialog()
     }
 }
 
@@ -282,40 +278,6 @@ private fun InstalledCard(label: String) {
             TextButton(onClick = { ProfileApkInstaller.consumeInstalled() }) { Text(stringResource(R.string.fail_dismiss)) }
         }
     }
-}
-
-@Composable
-private fun ProfileInstallOutcomeDialog() {
-    val context = LocalContext.current
-    val outcome by ProfileApkInstaller.lastOutcome.collectAsState()
-    val current = outcome as? ProfileInstallOutcome.Refused ?: return
-    // The installer's own refusal: the failure presenter's copy, plus the one way out this space has
-    // for a single-file package (hand the copied APK to the system installer directly).
-    val res = remember(context) { prismResolver(context) }
-    val shown = remember(current) {
-        presentFailure(
-            Failure(FailureReason.InstallRejectedBySystem, "install.session", "refused installer=${current.installerLabel ?: "-"}"),
-            res = res,
-        )
-    }
-    AlertDialog(
-        onDismissRequest = { ProfileApkInstaller.consumeOutcome() },
-        title = { Text(shown.title) },
-        text = {
-            Text(listOfNotNull(shown.body, listOfNotNull(shown.attributionLabel, shown.codeLine(res)).joinToString(" · ")).joinToString("\n\n"))
-        },
-        confirmButton = {
-            if (current.singleApk) {
-                TextButton(onClick = {
-                    ProfileApkInstaller.consumeOutcome()
-                    ProfileApkInstaller.openRefusedWithSystemInstaller(context)
-                }) { Text(stringResource(R.string.lz_pf_install_open_with_system)) }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = { ProfileApkInstaller.consumeOutcome() }) { Text(stringResource(R.string.fail_dismiss)) }
-        },
-    )
 }
 
 /** State container for PrismProfileEntryScreen. Resolved synchronously from profile-local APIs. */

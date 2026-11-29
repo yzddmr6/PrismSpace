@@ -58,27 +58,12 @@ object ProfileApkInstaller {
     /** Packages whose install session is being written or awaits its result: their install entry is busy. */
     val busy: StateFlow<Set<String>> = sessions.busy
 
-    private val outcomeState = MutableStateFlow<ProfileInstallOutcome?>(null)
-
-    /**
-     * Latest install outcome that still needs the user's attention here: the installer's own refusal.
-     * Cancels and other failures go to the failure carrier.
-     */
-    val lastOutcome: StateFlow<ProfileInstallOutcome?> = outcomeState.asStateFlow()
-
-    /** Dismiss the dialog. */
-    fun consumeOutcome() { outcomeState.value = null }
-
     private val installedState = MutableStateFlow<String?>(null)
 
     /** The label of the app whose install was just verified, shown by the entry until dismissed. */
     val lastInstalled: StateFlow<String?> = installedState.asStateFlow()
 
     fun consumeInstalled() { installedState.value = null }
-
-    /** The single-file APK set behind [lastOutcome], offered to the system installer by the dialog. */
-    @Volatile private var refusedApk: Uri? = null
-    @Volatile private var refusedPackage: String? = null
 
     /** True when the copied base/split APK files for this package still exist in this space. */
     fun hasCopiedApkSet(context: Context, pkg: String, label: String): Boolean =
@@ -297,8 +282,8 @@ object ProfileApkInstaller {
         confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { c.startActivity(confirm) }
             .onSuccess {
-                // The clock starts only once the confirmation is really on screen:
-                // an abort arriving before a human could answer is the installer's own.
+                // Marks the session as confirming (a dropped one is released on resume); the
+                // installer's identity is diagnostics only.
                 val installer = confirmInstallerLabel(c, confirm)
                 pending?.installerLabel = installer
                 pending?.pendingAt = SystemClock.elapsedRealtime()
@@ -326,8 +311,6 @@ object ProfileApkInstaller {
             message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE),
             installedVersion = installedVersion(c, packageName),
             expectedVersion = pending?.expectedVersion ?: archiveVersion(c.applicationContext, apks),
-            elapsedMs = pending?.pendingAt?.let { SystemClock.elapsedRealtime() - it },
-            apkCount = apks.size,
             installerLabel = pending?.installerLabel,
         )
         val verdict = settleInstall(finished, object : InstallSettlement {
@@ -336,18 +319,10 @@ object ProfileApkInstaller {
                 completeInParent(c, pkg)
             }
 
-            override fun refused(outcome: ProfileInstallOutcome.Refused, detail: String) {
-                // Presented by the entry screen's refusal dialog; this is its one record.
-                Failure(FailureReason.InstallRejectedBySystem, INSTALL_OPERATION, detail).record()
-                refusedApk = apks.singleOrNull()
-                refusedPackage = packageName
-                outcomeState.value = outcome
-            }
-
             override fun failed(failure: Failure) = FailureCenter.report(c, failure, subject = pending?.label)
         })
         DiagnosticLog.i(TAG, "profile apk install verdict=${verdict.javaClass.simpleName} pkg=$packageName status=$status " +
-            "installed=${finished.installedVersion} expected=${finished.expectedVersion} elapsedMs=${finished.elapsedMs}")
+            "installed=${finished.installedVersion} expected=${finished.expectedVersion}")
     }
 
     /** A verified install: the parent closes the pending clone preparation of exactly [pkg]. */
@@ -370,34 +345,5 @@ object ProfileApkInstaller {
         if (version.isNullOrBlank()) installerPkg else "$installerPkg/$version"
     }.getOrNull()
 
-    /**
-     * Hand the single copied APK to the system installer after the session was refused. Same probe
-     * as SystemAppsManager uses for the critical installer activity, so a hijacked APK default
-     * handler cannot take this over.
-     */
-    fun openRefusedWithSystemInstaller(context: Context) {
-        val uri = refusedApk
-        val installerPkg = systemInstallerPackage(context)
-        if (uri == null || installerPkg == null) {
-            FailureCenter.report(context, Failure(FailureReason.InstallerConfirmUnavailable, INSTALL_OPERATION, "open with system installer: installer=$installerPkg hasApk=${uri != null}"))
-            return
-        }
-        val view = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, "application/vnd.android.package-archive")
-            .setPackage(installerPkg)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { context.startActivity(view) }
-            .onSuccess { DiagnosticLog.i(TAG, "profile apk install open with system installer pkg=$refusedPackage installer=$installerPkg") }
-            .onFailure {
-                FailureCenter.report(context, Failure(FailureReason.InstallerConfirmUnavailable, INSTALL_OPERATION, "open with system installer installer=$installerPkg " + it.failureDetail()))
-            }
-    }
 
-    private fun systemInstallerPackage(context: Context): String? = runCatching {
-        @Suppress("DEPRECATION")
-        context.packageManager.resolveActivity(
-            Intent(Intent.ACTION_INSTALL_PACKAGE).setData(Uri.fromParts("file", "dummy.apk", null)),
-            PackageManager.MATCH_DEFAULT_ONLY,
-        )?.activityInfo?.packageName
-    }.getOrNull()
 }

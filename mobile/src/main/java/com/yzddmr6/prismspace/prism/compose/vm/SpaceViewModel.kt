@@ -498,6 +498,9 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
         viewModelScope.launch {
             val outcome = PrismAppShortcut.pin(context, app, onSent = {
                 AppFeedbackBus.emit(ActionFeedback(res(R.string.lz_app_shortcut_requested, arrayOf(label)), isError = false))
+            }, onLateConfirmed = {
+                // A confirmation after the wait still turns "not confirmed" into "added".
+                AppFeedbackBus.emit(ActionFeedback(res(R.string.lz_app_shortcut_added, arrayOf(label)), isError = false))
             })
             if (outcome == PrismAppShortcut.PinOutcome.Confirmed)
                 AppFeedbackBus.emit(ActionFeedback(res(R.string.lz_app_shortcut_added, arrayOf(label)), isError = false))

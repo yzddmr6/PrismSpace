@@ -89,8 +89,8 @@ class ProvisioningPathConsolidationTest {
             ),
         )
         assertEquals(
-            RootSetupPresentation(RootSetupUiOutcome.Error, 2),
-            RootSetupResultMapping.presentation(CreateSpaceResult.ConvergenceTimeout(22)),
+            RootSetupPresentation(RootSetupUiOutcome.Pending, null),
+            RootSetupResultMapping.presentation(CreateSpaceResult.ConvergencePending(22)),
         )
     }
 

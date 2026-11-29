@@ -15,16 +15,15 @@ class SetupCompletionDecisionTest {
     private fun action(
         resultCode: Int,
         state: SpaceState?,
-        elapsedMs: Long? = null,
         precheckRefused: Boolean = false,
-    ) = setupCompletionAction(resultCode, state, elapsedMs, precheckRefused)
+    ) = setupCompletionAction(resultCode, state, precheckRefused)
 
     @Test fun `healthy facts finish regardless of activity result`() {
         assertEquals(SetupCompletionAction.Finish, action(Activity.RESULT_OK, SpaceState.Healthy(20)))
         assertEquals(SetupCompletionAction.Finish, action(Activity.RESULT_CANCELED, SpaceState.Healthy(20)))
         assertEquals(
             SetupCompletionAction.Finish,
-            action(Activity.RESULT_CANCELED, SpaceState.Healthy(20), elapsedMs = 400L, precheckRefused = true),
+            action(Activity.RESULT_CANCELED, SpaceState.Healthy(20), precheckRefused = true),
         )
     }
 
@@ -43,30 +42,20 @@ class SetupCompletionDecisionTest {
         // No facts: a cancel code alone must not be turned into a refusal verdict either.
         assertEquals(
             SetupCompletionAction.WaitForHealth,
-            action(Activity.RESULT_CANCELED, null, elapsedMs = 1_900L, precheckRefused = true),
+            action(Activity.RESULT_CANCELED, null, precheckRefused = true),
         )
     }
 
-    @Test fun `a cancel too fast for a human with a vendor clone user is a system refusal`() {
-        // ColorOS: user 999 is a vendor "app clone" profile, ManagedProvisioning returns
-        // RESULT_CANCELED about two seconds later without ever showing a screen to the user.
-        assertEquals(
-            SetupCompletionAction.ShowRefused,
-            action(Activity.RESULT_CANCELED, SpaceState.ForeignProfile(999), elapsedMs = 1_900L),
-        )
-    }
-
-    @Test fun `a cancel the user had time to perform stays a cancellation`() {
-        assertEquals(
-            SetupCompletionAction.ShowCanceled,
-            action(Activity.RESULT_CANCELED, SpaceState.ForeignProfile(999), elapsedMs = 8_000L),
-        )
+    // V10: ColorOS returns RESULT_CANCELED ~2 s after the wizard with a vendor clone user in the slot, a
+    // user backs out after 8 s: the same code, the same facts, so the same "not created", naming no one.
+    @Test fun `a cancel is the same result whatever time it took`() {
+        assertEquals(SetupCompletionAction.ShowCanceled, action(Activity.RESULT_CANCELED, SpaceState.ForeignProfile(999)))
     }
 
     @Test fun `a pre-flight refusal makes the cancel code the platform repeating itself`() {
         assertEquals(
             SetupCompletionAction.ShowRefused,
-            action(Activity.RESULT_CANCELED, SpaceState.NoProfile, elapsedMs = 8_000L, precheckRefused = true),
+            action(Activity.RESULT_CANCELED, SpaceState.NoProfile, precheckRefused = true),
         )
     }
 

@@ -108,8 +108,7 @@ class PrimaryActionDeletionConsistencyTest {
                         performed += action
                         ActionStep.Failed(com.yzddmr6.prismspace.failure.Failure(FailureReason.WorkProfileSlotOccupied, SPACE_ACTION_OPERATION))
                     },
-                    nowMs = { 0L },
-                    sleep = {},
+                    clock = ManualClock(),
                     primary = { primary },
                 ),
             )

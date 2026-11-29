@@ -66,6 +66,11 @@ public class PrismSetup {
 			ProvisioningFeedbackBridge.showCreateSuccess(activity);
 			return;
 		}
+		if (presentation.getOutcome() == RootSetupUiOutcome.Pending) {
+			Analytics.$().event("setup_prism_root_pending").send();
+			ProvisioningFeedbackBridge.showCreatePending(activity);
+			return;
+		}
 		if (presentation.getOutcome() == RootSetupUiOutcome.ExistingProfile) {
 			Analytics.$().event("setup_prism_root_skipped").withRaw("reason", "existing_profile").send();
 		} else {

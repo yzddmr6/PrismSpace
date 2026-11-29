@@ -48,9 +48,9 @@
     <string name="fail_unknown_sources_not_allowed_title">需要允许安装未知应用</string>
     <string name="fail_unknown_sources_not_allowed_body">双开空间里的 PrismSpace 还不能安装应用。请在系统设置里允许它「安装未知应用」，然后再点「安装」。</string>
     <string name="fail_install_rejected_by_system_title">系统安装器没有完成安装</string>
-    <string name="fail_install_rejected_by_system_body">系统安装器没有完成 %1$s 的安装，这不是你取消的。可以改用系统安装器直接打开安装包，或回到主空间更换权限模式后重新添加分身。</string>
-    <string name="fail_install_cancelled_title">已取消安装</string>
-    <string name="fail_install_cancelled_body">你在系统确认页取消了安装。需要时可以再点「安装」。</string>
+    <string name="fail_install_rejected_by_system_body">系统安装器没有完成 %1$s 的安装，这不是你取消的。可以回到主空间更换权限模式后重新添加分身。</string>
+    <string name="fail_install_cancelled_title">安装没有完成</string>
+    <string name="fail_install_cancelled_body">系统安装器结束了，应用没有安装。需要时再点「安装」。</string>
     <string name="fail_root_denied_title">没有获得 Root 授权</string>
     <string name="fail_root_denied_body">PrismSpace 没有获得 Root 授权。请在 Root 管理器里允许 PrismSpace 后重试。</string>
     <string name="fail_shizuku_not_running_title">Shizuku 没有运行</string>

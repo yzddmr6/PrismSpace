@@ -20,7 +20,7 @@
     <string name="lz_setvm_no_apps_to_suspend">还没有可冻结的分身。先到主空间添加分身。</string>
     <string name="lz_setvm_no_apps_to_resume">双开空间里没有可解冻的分身</string>
     <string name="lz_setvm_partial_fail_suspend">%1$d 个分身没有冻结，它们可能是设备管理器应用（系统不允许冻结）。</string>
-    <string name="lz_setvm_partial_fail_resume">%1$d 个分身没有解冻，请稍后重试。</string>
+    <string name="lz_setvm_partial_fail_resume">%1$d 个分身没有解冻：系统或其它应用仍让它们保持冻结。可以在「空间」页逐个解冻查看原因。</string>
     <string name="lz_setvm_update_checking">正在检查更新…</string>
     <string name="lz_setvm_update_latest">已是最新版本（%1$s）</string>
 

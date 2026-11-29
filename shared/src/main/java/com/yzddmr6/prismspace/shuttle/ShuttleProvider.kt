@@ -88,31 +88,21 @@ class ShuttleProvider: ContentProvider() {
 		 * The wire protocol never returns a null Bundle (BridgeDispatcher always answers), so a null
 		 * response means the framework failed to acquire the provider — a transient state on ROMs with
 		 * aggressive background management (HyperOS 1 evidence: process alive, grants held, null in
-		 * 13ms, self-heals in ~2s). Retry nulls with a small budget; thrown failures (grant loss et al.)
-		 * are structural and propagate immediately.
+		 * 13ms, self-heals in ~2s). Nulls are retried over [BRIDGE_CALL_RETRY_DELAYS_MS], which covers
+		 * that self-heal time; thrown failures (grant loss et al.) are structural and propagate immediately.
 		 */
 		private fun <R> callWithTransientRetry(context: Context, uri: Uri, command: BridgeCommand<R>): Bundle {
 			val method = BridgeWire.methodName(command)
 			val request = BridgeWire.request(command)
-			var nulls = 0
-			while (true) {
-				val response = context.contentResolver.call(uri, method, null, request)
-				if (response != null) {
-					if (nulls > 0)
-						DiagnosticLog.i(TAG, "bridge call recovered operation=${command.id} nullRetries=$nulls")
-					return response
-				}
-				nulls++
-				if (nulls >= BRIDGE_CALL_MAX_ATTEMPTS) break
-				DiagnosticLog.i(TAG, "bridge call null response operation=${command.id} attempt=$nulls; retrying")
-				try {
-					Thread.sleep(BRIDGE_CALL_RETRY_DELAY_MS)
-				} catch (e: InterruptedException) {
-					Thread.currentThread().interrupt()
-					break
-				}
-			}
-			throw IllegalArgumentException("Missing bridge response for ${command.id} after $nulls attempts")
+			return retryNullResponses(
+				BRIDGE_CALL_RETRY_DELAYS_MS,
+				call = { context.contentResolver.call(uri, method, null, request) },
+				sleep = { ms -> Thread.sleep(ms) },
+				log = { attempt, recovered ->
+					if (recovered) DiagnosticLog.i(TAG, "bridge call recovered operation=${command.id} nullRetries=$attempt")
+					else DiagnosticLog.i(TAG, "bridge call null response operation=${command.id} attempt=$attempt; retrying")
+				},
+			) ?: throw IllegalArgumentException("Missing bridge response for ${command.id} after ${BRIDGE_CALL_RETRY_DELAYS_MS.size + 1} attempts")
 		}
 
 		private fun Context.uriPermissionCheck(uri: Uri, uid: Int = Process.myUid()) =
@@ -124,7 +114,13 @@ class ShuttleProvider: ContentProvider() {
 		fun hasForwardGrant(context: Context, profile: UserHandle) = isReady(context, profile)
 		@OwnerUser fun hasBackwardGrant(context: Context, profile: UserHandle) = isBackwardReady(context, profile)
 
-			fun health(context: Context, profile: UserHandle, timeoutMs: Long = SHUTTLE_HEALTH_TIMEOUT_MS): ShuttleHealth {
+			/** [onLateHealth]: the same measurement with the ping's answer, when that answer comes after [timeoutMs]. */
+			fun health(
+				context: Context,
+				profile: UserHandle,
+				timeoutMs: Long = SHUTTLE_HEALTH_TIMEOUT_MS,
+				onLateHealth: ((ShuttleHealth) -> Unit)? = null,
+			): ShuttleHealth {
 				val running = runCatching { Users.isProfileRunning(context, profile) }.getOrDefault(false)
 				val quietMode = runCatching { Users.isProfileQuietModeEnabled(context, profile) }.getOrDefault(false)
 				val unlocked = runCatching {
@@ -151,19 +147,7 @@ class ShuttleProvider: ContentProvider() {
 				val packageSuspended = profilePackageInfo?.let {
 					(it.flags and ApplicationInfo.FLAG_SUSPENDED) != 0
 				}
-				// Environment facts decide without a call; they are state, recorded by the health line.
-				fun notCalled(reason: FailureReason, fact: String, notReady: ShuttleNotReadyCause? = null) =
-					ShuttleOutcome.Failed(Failure(reason, Ping.id, fact, profile.toId()), notReady)
-				val ping = when {
-					quietMode -> notCalled(FailureReason.SpacePaused, "quiet_mode")
-					!running -> notCalled(FailureReason.SpacePaused, "not_running")
-					!unlocked -> notCalled(FailureReason.SpaceLocked, "locked")
-					!forwardGrant -> notCalled(FailureReason.SpaceDisconnected, "forward_grant_missing", ShuttleNotReadyCause.PermissionDenied)
-					else -> BridgeTargets.profile(profile.toId())
-						?.let { com.yzddmr6.prismspace.bridge.Bridge.inProfile(context, it).execute(Ping, timeoutMs) }
-						?: notCalled(FailureReason.SpaceMissing, "unmanaged_profile")
-				}
-				return ShuttleHealth(
+				fun measured(ping: ShuttleOutcome<Boolean>) = ShuttleHealth(
 					profile.toId(),
 					running,
 					quietMode,
@@ -176,6 +160,22 @@ class ShuttleProvider: ContentProvider() {
 					packageEnabled,
 					packageSuspended,
 				)
+				// Environment facts decide without a call; they are state, recorded by the health line.
+				fun notCalled(reason: FailureReason, fact: String, notReady: ShuttleNotReadyCause? = null) =
+					ShuttleOutcome.Failed(Failure(reason, Ping.id, fact, profile.toId()), notReady)
+				val ping = when {
+					quietMode -> notCalled(FailureReason.SpacePaused, "quiet_mode")
+					!running -> notCalled(FailureReason.SpacePaused, "not_running")
+					!unlocked -> notCalled(FailureReason.SpaceLocked, "locked")
+					!forwardGrant -> notCalled(FailureReason.SpaceDisconnected, "forward_grant_missing", ShuttleNotReadyCause.PermissionDenied)
+					else -> BridgeTargets.profile(profile.toId())
+						?.let { target ->
+							com.yzddmr6.prismspace.bridge.Bridge.inProfile(context, target).execute(Ping, timeoutMs,
+								onLateAnswer = onLateHealth?.let { late -> { answer: ShuttleOutcome<Boolean> -> late(measured(answer)) } })
+						}
+						?: notCalled(FailureReason.SpaceMissing, "unmanaged_profile")
+				}
+				return measured(ping)
 			}
 
 		fun initialize(context: Context) {
@@ -254,8 +254,6 @@ class ShuttleProvider: ContentProvider() {
 		private const val AUTHORITY = "com.yzddmr6.prismspace.shuttle"
 		const val CONTENT_URI = "$SCHEME_CONTENT://$AUTHORITY"
 		private const val SHUTTLE_HEALTH_TIMEOUT_MS = 1_500L
-		private const val BRIDGE_CALL_MAX_ATTEMPTS = 3
-		private const val BRIDGE_CALL_RETRY_DELAY_MS = 200L
 	}
 
 	override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {

@@ -75,6 +75,9 @@ internal fun shellQuote(value: String): String = "'${value.replace("'", "'\"'\"'
 internal fun detachedRootProvisioningLauncher(command: String, outputPath: String): String =
     "setsid sh -c ${shellQuote(command)} >${shellQuote(outputPath)} 2>&1 </dev/null & echo ${'$'}!"
 
+/** TERM to the transaction's process group (its leader is [pid], see [detachedRootProvisioningLauncher]), then to the leader. */
+internal fun stopTransactionGroupCommand(pid: Long): String = "kill -TERM -$pid 2>/dev/null; kill -TERM $pid 2>/dev/null"
+
 internal fun provisioningTransactionFinished(lines: List<String>): Boolean =
     lines.any { it.startsWith("PRISM_PROVISION_SUCCESS ") || it.startsWith("PRISM_PROVISION_FAILED ") }
 

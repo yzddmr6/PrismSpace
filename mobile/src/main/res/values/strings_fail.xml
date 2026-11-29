@@ -48,9 +48,9 @@
     <string name="fail_unknown_sources_not_allowed_title">Allow installing unknown apps</string>
     <string name="fail_unknown_sources_not_allowed_body">PrismSpace in the dual space cannot install apps yet. Allow it to install unknown apps in system settings, then tap Install again.</string>
     <string name="fail_install_rejected_by_system_title">The system installer did not finish</string>
-    <string name="fail_install_rejected_by_system_body">The system installer did not finish installing %1$s; you did not cancel it. You can open the package with the system installer directly, or go back to the main space, change the permission mode and add the clone again.</string>
-    <string name="fail_install_cancelled_title">Installation cancelled</string>
-    <string name="fail_install_cancelled_body">You cancelled the installation on the system confirmation page. Tap Install again when you are ready.</string>
+    <string name="fail_install_rejected_by_system_body">The system installer did not finish installing %1$s; you did not cancel it. Go back to the main space, change the permission mode and add the clone again.</string>
+    <string name="fail_install_cancelled_title">The installation did not finish</string>
+    <string name="fail_install_cancelled_body">The system installer ended without installing the app. Tap Install when you want to try again.</string>
     <string name="fail_root_denied_title">Root not granted</string>
     <string name="fail_root_denied_body">PrismSpace was not granted Root. Allow PrismSpace in your Root manager and try again.</string>
     <string name="fail_shizuku_not_running_title">Shizuku is not running</string>

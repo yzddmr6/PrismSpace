@@ -73,6 +73,9 @@ sealed interface SpaceActionOutcome {
     data class Healthy(override val action: SpaceAction, val state: SpaceState) : SpaceActionOutcome
     data class Failed(override val action: SpaceAction, val failure: Failure, val state: SpaceState?) : SpaceActionOutcome
     data class HandedOff(override val action: SpaceAction) : SpaceActionOutcome
+    /** The action ran and the space is on its way but not healthy within the cap ([last]: the latest
+     *  classification, null when unreadable). Presented as still in progress, never as a failure. */
+    data class Pending(override val action: SpaceAction, val last: SpaceState?) : SpaceActionOutcome
     /** Nothing to perform: the fresh state's action is [SpaceAction.None] or [SpaceAction.Retry]. */
     data class NothingToDo(override val action: SpaceAction, val state: SpaceState) : SpaceActionOutcome
     /** The facts changed since the button was drawn; nothing was performed, the screen re-renders. */
@@ -84,27 +87,31 @@ class SpaceActionSteps(
     /** A fresh fact collection and classification; null when it failed. */
     val classify: suspend (reason: String) -> SpaceState?,
     val perform: suspend (SpaceAction, SpaceState) -> ActionStep,
-    val nowMs: () -> Long,
-    val sleep: suspend (Long) -> Unit,
+    val clock: WaitClock = WaitClock.System,
     val log: (String) -> Unit = {},
     /** The primary space's catalogue entry after the fresh classification (decides [SpaceAction.SlotHeldByOther]). */
     val primary: () -> KnownSpace? = { null },
 )
 
 const val SPACE_ACTION_OPERATION = "space.action"
-const val SPACE_ACTION_WAIT_MS = 15_000L
+/**
+ * The one cap for "the space converges to healthy" after an action, the system setup flow or a
+ * privileged creation (it used to be 15 s, 30 s and 45 s in three places). Reaching it means "not yet".
+ */
+const val SPACE_CONVERGENCE_CAP_MS = 45_000L
 const val SPACE_ACTION_POLL_MS = 500L
 
 /**
- * The one action executor: fresh facts → the primary action of that state → perform → wait (at
- * most [waitMs]) → re-classify. Success is reported only when the re-classified space is healthy;
- * otherwise the outcome carries the new state's own reason, never "repaired". [requested] is the
- * action the user saw; if the fresh state asks for another one, nothing is performed.
+ * The one action executor: fresh facts → the primary action of that state → perform → wait for a
+ * healthy classification ([awaitFact], at most [capMs]). Success is reported only for a healthy space.
+ * Not healthy yet is [SpaceActionOutcome.Pending] while the space is still ours (it may be unlocking,
+ * connecting, converging); only a classification that says the space is gone is a failure.
+ * [requested] is the action the user saw; if the fresh state asks for another one, nothing is performed.
  */
 suspend fun runSpaceAction(
     requested: SpaceAction?,
     steps: SpaceActionSteps,
-    waitMs: Long = SPACE_ACTION_WAIT_MS,
+    capMs: Long = SPACE_CONVERGENCE_CAP_MS,
     pollMs: Long = SPACE_ACTION_POLL_MS,
 ): SpaceActionOutcome {
     val fresh = steps.classify("space_action_preflight")
@@ -133,16 +140,30 @@ suspend fun runSpaceAction(
         }
         ActionStep.Started -> Unit
     }
-    val deadline = steps.nowMs() + waitMs
-    var last: SpaceState? = fresh
-    while (steps.nowMs() < deadline) {
-        steps.sleep(pollMs)
-        last = steps.classify("space_action_wait:$action") ?: last
-        if (last is SpaceState.Healthy) break
+    val waited = awaitFact(
+        read = { steps.classify("space_action_wait:$action") },
+        isSeen = { it is SpaceState.Healthy || !stillOurs(it) },
+        capMs = capMs,
+        pollMs = pollMs,
+        clock = steps.clock,
+    )
+    val last = when (waited) {
+        is FactWait.Seen -> waited.fact
+        is FactWait.NotYet -> waited.last
     }
-    if (last !is SpaceState.Healthy) last = steps.classify("space_action_final:$action")
-    steps.log("op=$SPACE_ACTION_OPERATION action=$action from=$fresh to=$last")
+    steps.log("op=$SPACE_ACTION_OPERATION action=$action from=$fresh to=$last wait=${waited.javaClass.simpleName}")
     if (last is SpaceState.Healthy) return SpaceActionOutcome.Healthy(action, last)
+    if (last == null || stillOurs(last)) return SpaceActionOutcome.Pending(action, last)
     val reason = stateFailureReason(last) ?: FailureReason.SpaceStateUnknown
-    return SpaceActionOutcome.Failed(action, Failure(reason, SPACE_ACTION_OPERATION, "after=$action state=$last", last?.userId ?: fresh.userId), last)
+    return SpaceActionOutcome.Failed(action, Failure(reason, SPACE_ACTION_OPERATION, "after=$action state=$last", last.userId ?: fresh.userId), last)
+}
+
+/**
+ * Whether a classification after an action still shows PrismSpace's space on its way: false only when
+ * a fact says it is not (no profile, someone else's, our package gone) — the one negative an action's
+ * wait may report. Paused, locked, disconnected, half-created and creating are all "not yet".
+ */
+private fun stillOurs(state: SpaceState): Boolean = when (state) {
+    SpaceState.NoProfile, is SpaceState.ForeignProfile, is SpaceState.OrphanProfile -> false
+    else -> true
 }

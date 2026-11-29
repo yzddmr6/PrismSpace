@@ -1,5 +1,6 @@
 package com.yzddmr6.prismspace.prism.compose.space
 
+import com.yzddmr6.prismspace.space.SpaceBridgeCause
 import com.yzddmr6.prismspace.space.SpaceState
 
 /** Single source of truth for whether the dual space is usable RIGHT NOW
@@ -18,7 +19,9 @@ fun spaceUsabilityFromState(state: SpaceState?, userId: Int): SpaceUsability {
         SpaceState.NoProfile, is SpaceState.OrphanProfile, is SpaceState.ForeignProfile ->
             SpaceUsability.NotProvisioned
         is SpaceState.Provisioning -> SpaceUsability.Unknown
-        is SpaceState.HalfProvisioned, is SpaceState.BridgeDown -> SpaceUsability.BridgeNotReady
+        // A connection nobody has an answer about yet (the first probe got none) is not a broken one.
+        is SpaceState.BridgeDown -> if (state.cause == SpaceBridgeCause.NotChecked) SpaceUsability.Unknown else SpaceUsability.BridgeNotReady
+        is SpaceState.HalfProvisioned -> SpaceUsability.BridgeNotReady
         is SpaceState.Locked -> SpaceUsability.LockedNeedsUnlock
         is SpaceState.Inactive -> SpaceUsability.Suspended
         is SpaceState.Healthy -> SpaceUsability.Usable

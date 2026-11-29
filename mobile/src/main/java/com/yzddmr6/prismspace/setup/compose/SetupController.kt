@@ -7,7 +7,6 @@ import com.yzddmr6.prismspace.prism.failure.FailureDialog
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.os.SystemClock
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
@@ -188,7 +187,7 @@ class SetupController(
     private fun launchManagedProvisioning(precheckRefused: Boolean = false) {
         val intent = SetupViewModel.buildManagedProfileProvisioningIntentPublic(activity)
         try {
-            stateVm.beginProvisioning(SystemClock.elapsedRealtime(), precheckRefused)
+            stateVm.beginProvisioning(precheckRefused)
             SpaceProvisioningTracker.markStarted()
             provisionLauncher.launch(intent)
         } catch (e: ActivityNotFoundException) {
@@ -212,19 +211,15 @@ class SetupController(
          * reference to a stale Controller — it dispatches directly into the retained VM.
          */
         @JvmStatic fun handleProvisionResult(activity: ComponentActivity, vm: SetupStateViewModel, resultCode: Int) {
-            // Read the timing before any suspending work: the gap between the system surface
-            // returning and our state refresh must not be counted as user interaction time.
-            val elapsedMs = vm.provisioningElapsed(SystemClock.elapsedRealtime())
             val precheckRefused = vm.provisioningPrecheckRefused
             activity.lifecycleScope.launch {
                 val repository = SpaceStateRepository(activity.applicationContext)
                 val refreshed = repository.refresh("setup_result:$resultCode")
                 val state = repository.currentState().takeIf { refreshed }
-                val verdict = setupHandoffVerdict(resultCode, state, elapsedMs, precheckRefused)
+                val verdict = setupHandoffVerdict(resultCode, state, precheckRefused)
                 DiagnosticLog.i(
                     TAG,
-                    "Managed provisioning result=$resultCode state=$state elapsedMs=$elapsedMs " +
-                        "precheckRefused=$precheckRefused verdict=$verdict",
+                    "Managed provisioning result=$resultCode state=$state precheckRefused=$precheckRefused verdict=$verdict",
                 )
                 when (setupCompletionAction(verdict)) {
                     SetupCompletionAction.Finish -> finishSuccessfulProvisioning(activity, vm, "activity_result")
@@ -286,21 +281,18 @@ class SetupController(
 
 internal enum class SetupCompletionAction { Finish, ShowRefused, ShowCanceled, WaitForHealth }
 
-/** A human cannot read the system provisioning screen and back out faster than this. */
-internal const val SETUP_USER_INTERACTION_THRESHOLD_MS = 2_500L
-
 /**
  * Read the provisioning hand-off from evidence rather than from the result code alone.
  *
  * `RESULT_CANCELED` is what ManagedProvisioning returns both when the user backs out and when the
  * ROM itself refuses (a vendor clone user occupying the one managed-profile slot, a policy
- * restriction). Only the verified space facts, the pre-flight verdict and the elapsed time can
- * separate those, and none of them may be invented: unknown facts must stay pending.
+ * restriction). Only the verified space facts and the system's own pre-flight verdict separate
+ * those; how fast the code came back does not (V10), and unknown facts stay pending. A cancel
+ * neither can attribute is "the dual space was not created", naming no one.
  */
 internal fun setupHandoffVerdict(
     resultCode: Int,
     state: SpaceState?,
-    elapsedMs: Long?,
     precheckRefused: Boolean,
 ): HandoffVerdict = classifyHandoff(HandoffEvidence(
     codeSignalsCancel = resultCode == Activity.RESULT_CANCELED,
@@ -310,24 +302,21 @@ internal fun setupHandoffVerdict(
         SpaceStateClassifier.ownProfileAbsent(state) -> false    // verified: nothing of ours was created
         else -> null                                            // mid-provisioning states are not an answer yet
     },
-    elapsedMs = elapsedMs,
     precheckRefused = precheckRefused,
-    userInteractionThresholdMs = SETUP_USER_INTERACTION_THRESHOLD_MS,
 ))
 
 internal fun setupCompletionAction(verdict: HandoffVerdict): SetupCompletionAction = when (verdict) {
     HandoffVerdict.Succeeded -> SetupCompletionAction.Finish
     HandoffVerdict.SystemRefused -> SetupCompletionAction.ShowRefused
-    HandoffVerdict.UserCancelled -> SetupCompletionAction.ShowCanceled
+    HandoffVerdict.NotCompleted -> SetupCompletionAction.ShowCanceled
     HandoffVerdict.Pending -> SetupCompletionAction.WaitForHealth
 }
 
 internal fun setupCompletionAction(
     resultCode: Int,
     state: SpaceState?,
-    elapsedMs: Long?,
     precheckRefused: Boolean,
-): SetupCompletionAction = setupCompletionAction(setupHandoffVerdict(resultCode, state, elapsedMs, precheckRefused))
+): SetupCompletionAction = setupCompletionAction(setupHandoffVerdict(resultCode, state, precheckRefused))
 
 internal enum class SetupConvergenceAction { Finish, Wait, Recover }
 

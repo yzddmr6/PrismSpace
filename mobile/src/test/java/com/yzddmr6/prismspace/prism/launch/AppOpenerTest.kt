@@ -37,6 +37,8 @@ class AppOpenerTest {
         var relayStatus: ShuttleOutcome<String> = ShuttleOutcome.Value(RelayStatus.STARTED),
         var component: String? = "$PKG/$PKG.Main",
         val usabilityGate: CompletableDeferred<Unit>? = null,
+        /** What the flags read after the unfreeze call (whatever its answer was); null = unchanged. */
+        var factsAfterFree: CloneFacts? = null,
     ) : AppOpenPorts {
         val calls = mutableListOf<String>()
         val registered = mutableListOf<Triple<String, String, String?>>()
@@ -44,7 +46,7 @@ class AppOpenerTest {
         override fun targetUser() = user
         override suspend fun usability(): SpaceUsability { usabilityGate?.await(); return usability }
         override fun facts(pkg: String) = facts
-        override fun ensureFree(pkg: String) = freeCode.also { calls += "ensureFree" }
+        override fun ensureFree(pkg: String) = freeCode.also { calls += "ensureFree"; factsAfterFree?.let { facts = it } }
         override fun suspended(pkg: String) = suspendedAfter
         override suspend fun privileged() = resolution.also { calls += "resolve" }
         override fun privilegedUnsuspend(pkg: String, shell: PrivilegedShell) = unsuspendWorks.also { calls += "privilegedUnsuspend" }
@@ -103,7 +105,38 @@ class AppOpenerTest {
         assertEquals(listOf("ensureFree", "direct"), ports.calls)
     }
 
+    // V3/V4: a cold process whose space state is not known yet (or whose connection is still being
+    // checked) tries the open instead of refusing it with "cannot reach the dual space".
+    @Test fun anUnknownSpaceStateDoesNotRefuseTheOpen() {
+        val ports = FakePorts(usability = SpaceUsability.Unknown)
+        assertEquals(OpenResult.Opened(AppOpener.ROUTE_DIRECT), open(ports))
+        assertEquals(listOf("direct"), ports.calls)
+        assertTrue(records.single().contains("gate=unknown"))
+    }
+
     // --- Unfreeze -------------------------------------------------------------------------------
+
+    // V5: the unfreeze call got no answer but did happen: the flags are re-read and the app opens.
+    @Test fun anUnansweredUnfreezeThatTookEffectOpensTheApp() {
+        val noAnswer = Failure(FailureReason.SpaceNotResponding, "app.ensure_free_to_launch", "timeoutMs=4500", USER, recorded = true)
+        val ports = FakePorts(
+            facts = CloneFacts(true, hidden = true, suspended = false, launcherEntry = null, entryAction = null),
+            freeCode = ShuttleOutcome.Failed(noAnswer),
+            factsAfterFree = CloneFacts(true, hidden = false, suspended = false, launcherEntry = true, entryAction = null),
+        )
+        assertEquals(OpenResult.Opened(AppOpener.ROUTE_DIRECT), open(ports))
+        assertEquals(listOf("ensureFree", "direct"), ports.calls)
+    }
+
+    @Test fun anUnansweredUnfreezeThatDidNotTakeEffectSaysNoAnswerAndLaunchesNothing() {
+        val noAnswer = Failure(FailureReason.SpaceNotResponding, "app.ensure_free_to_launch", "timeoutMs=4500", USER, recorded = true)
+        val stillFrozen = FakePorts(facts = CloneFacts(true, true, false, null, null), freeCode = ShuttleOutcome.Failed(noAnswer))
+        assertEquals(OpenResult.Failed(noAnswer), open(stillFrozen))
+        val unreadable = FakePorts(facts = CloneFacts(true, true, false, null, null), freeCode = ShuttleOutcome.Failed(noAnswer),
+            factsAfterFree = CloneFacts(null, false, false, null, null))
+        assertEquals("unreadable flags are not 'free'", OpenResult.Failed(noAnswer), open(unreadable))
+        assertEquals(listOf("ensureFree"), unreadable.calls)
+    }
 
     // B2: a frozen clone's entry is unknown at the source; only a definite "no entry" blocks.
     @Test fun aFrozenCloneWithAnUnknownEntryIsUnfrozenAndOpenedButADefiniteNoBlocks() {

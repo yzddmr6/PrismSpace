@@ -3,7 +3,6 @@ package com.yzddmr6.prismspace.prism.compose.space
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.os.SystemClock
 import android.provider.Settings
 import com.yzddmr6.prismspace.analytics.DiagnosticLog
 import com.yzddmr6.prismspace.failure.Failure
@@ -26,7 +25,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -77,8 +75,6 @@ object SpaceActionRunner {
             repository.refreshAndRead(reason)
         },
         perform = { action, state -> perform(context, action, state) },
-        nowMs = SystemClock::elapsedRealtime,
-        sleep = { delay(it) },
         log = { DiagnosticLog.i(TAG, it) },
         primary = { currentSpaceCatalog(context).firstOrNull { it.category == SpaceCategory.Mine } },
     )
@@ -99,8 +95,10 @@ object SpaceActionRunner {
                 val profile = UserHandles.of(userId ?: return failed(FailureReason.SpaceMissing, "no user"))
                 // Judged after the user is back from the system confirmation, never by a timer running inside it.
                 when (activateProfile(context, profile)) {
-                    ActivationVerdict.Resumed -> ActionStep.Started
+                    // Not resumed yet is not "not resumed": the executor's wait keeps reading the facts.
+                    ActivationVerdict.Resumed, ActivationVerdict.Pending -> ActionStep.Started
                     ActivationVerdict.RequestFailed -> failed(FailureReason.SpaceActivationDeclined, "activation request not delivered")
+                    ActivationVerdict.NotShown -> failed(FailureReason.SpaceActivationDeclined, "no system confirmation took the focus, profile unchanged")
                     ActivationVerdict.NotResumed -> failed(FailureReason.SpaceActivationDeclined, "user back, profile still paused")
                 }
             }
@@ -133,8 +131,12 @@ object SpaceActionRunner {
                 is ShuttleOutcome.Failed -> ActionStep.Failed(result.failure)
             }
         }
-        val active = activateProfile(context, profile) == ActivationVerdict.Resumed
-        if (!active) return failed(FailureReason.SpaceActivationDeclined, "profile not available")
+        when (val verdict = activateProfile(context, profile)) {
+            ActivationVerdict.Resumed -> Unit
+            // Still coming up: what follows needs it running, so the executor's wait reads the facts.
+            ActivationVerdict.Pending -> return ActionStep.Started
+            else -> return failed(FailureReason.SpaceActivationDeclined, "profile not available verdict=$verdict")
+        }
         return if (ProfileEntryLauncher.isEnabled(context, profile)) {
             if (ProfileEntryLauncher.start(context, profile)) ActionStep.Started else failed(FailureReason.SpaceEntryUnreachable, "entry did not start")
         } else {
@@ -154,6 +156,10 @@ object SpaceActionRunner {
                     currentSpaceCatalog(context).firstOrNull { it.category == SpaceCategory.Mine }?.let { slotHolderLabel(context, it) } else null,
                 action = nextStepAfter(outcome),
             )
+            // Still on its way: said as progress, never as a failure card; the state flow shows the rest.
+            is SpaceActionOutcome.Pending -> AppFeedbackBus.emit(
+                ActionFeedback(PrismLocale.wrap(context).getString(R.string.lz_space_action_pending), isError = false),
+            )
             is SpaceActionOutcome.HandedOff, is SpaceActionOutcome.NothingToDo, is SpaceActionOutcome.Superseded -> Unit
         }
     }
@@ -163,7 +169,9 @@ object SpaceActionRunner {
 
 /**
  * The failure's next step, when it is not the reason's default: continuing an incomplete space
- * whose owner is not known to be PrismSpace points to the deletion ladder (design D1).
+ * whose owner is not known to be PrismSpace points to the deletion ladder (design D1). Only an
+ * answered refusal (repair declined, convergence not triggered) gets here: a space that is merely
+ * not healthy yet is [SpaceActionOutcome.Pending], whose presentation offers nothing destructive.
  */
 internal fun nextStepAfter(outcome: SpaceActionOutcome.Failed): FailureAction? {
     val state = outcome.state
