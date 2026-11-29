@@ -258,7 +258,8 @@ object PrismAppShortcut {
 			/** @return Whether to finish the launchpad activity */
 			@OwnerUser private fun prepareAndLaunch(activity: LifecycleActivity, pkg: String, intent: Intent? = null,
 													profile: UserHandle = Users.current()): Boolean {
-				val context = activity.applicationContext
+				// The tapped activity itself: it is in front, so a failure the app can help with is handed to the app.
+				val context: Context = activity
 				if (profile == Users.current()) {    // An app of this user: started here, no clone handling.
 					val app = LauncherAppsCompat(context).getApplicationInfoNoThrows(pkg, MATCH_UNINSTALLED_PACKAGES, profile)
 						?: return true.also { reportShortcutFailure(context, Failure(FailureReason.AppMissing, SHORTCUT_OPERATION, "pkg=$pkg", profile.toId()), pkg) }
