@@ -61,6 +61,7 @@ import com.yzddmr6.prismspace.engine.PrismManager;
 import com.yzddmr6.prismspace.engine.R;
 import com.yzddmr6.prismspace.notification.NotificationIds;
 import com.yzddmr6.prismspace.shuttle.ShuttleProvider;
+import com.yzddmr6.prismspace.util.CredentialStorage;
 import com.yzddmr6.prismspace.util.DevicePolicies;
 import com.yzddmr6.prismspace.util.IntentCompat;
 import com.yzddmr6.prismspace.util.IntentFilters;
@@ -127,6 +128,10 @@ public class PrismProvisioning extends IntentService {
 			return;
 		}
 		if (DevicePolicyManager.ACTION_PROVISION_MANAGED_PROFILE.equals(intent.getAction())) {		// Borrow this activity intent for re-provision.
+			// Repair reads and advances the provisioning state in credential-encrypted preferences;
+			// this service is directBootAware, so a locked user skips (and records) instead of crashing.
+			// The guard is the platform's own CE gate, not isUserUnlocked(): the unlocking window proceeds.
+			if (CredentialStorage.skipWhenLocked(context, "provisioning_repair")) return;
 			Log.d(TAG, "Re-provisioning PrismSpace.");
 			// Repair normally starts this service inside the managed profile through Shuttle. Keep the
 			// boundary defensive because vendor service routing can still fail at runtime.
@@ -146,6 +151,9 @@ public class PrismProvisioning extends IntentService {
 			return;
 		}
 
+		// Provisioning state lives in credential-encrypted preferences. The guard is the platform's own
+		// CE gate (unlocking or unlocked), so provisioning during the unlocking window is never skipped.
+		if (CredentialStorage.skipWhenLocked(context, "provisioning_profile")) return;
 		proceedProfileProvisioning(context, intent);
 	}
 

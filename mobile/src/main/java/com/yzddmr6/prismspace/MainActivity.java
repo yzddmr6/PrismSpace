@@ -25,6 +25,7 @@ import com.yzddmr6.prismspace.prism.compose.host.PrismComposeHostFragment;
 import com.yzddmr6.prismspace.prism.compose.space.SpaceStateRepository;
 import com.yzddmr6.prismspace.setup.SetupActivity;
 import com.yzddmr6.prismspace.space.SpaceState;
+import com.yzddmr6.prismspace.util.CredentialStorage;
 import com.yzddmr6.prismspace.util.DeviceAdmins;
 import com.yzddmr6.prismspace.util.DevicePolicies;
 import com.yzddmr6.prismspace.util.Loopers;
@@ -44,6 +45,12 @@ public class MainActivity extends FragmentActivity {
 
 	@Override protected void onCreate(final Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
+		// directBootAware, but every route below (space state, settings, ledgers, setup) depends on
+		// credential-encrypted storage: a locked user gets no UI rather than a crash.
+		if (CredentialStorage.skipWhenLocked(this, "main_activity")) {
+			finish();
+			return;
+		}
 		if (! Users.isParentProfile()) {
 			if (new DevicePolicies(this).isProfileOwner()) {    // Should generally not run in profile, unless the managed profile provision is interrupted or manually provision is not complete.
 				onCreateInProfile();

@@ -24,9 +24,12 @@ object PrismLocale {
     const val EN = "en"
     private const val KEY = "prism_locale"
 
-    fun getStored(context: Context): String =
-        PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
+    /** The choice lives in credential-encrypted preferences; a locked user follows the system language. */
+    fun getStored(context: Context): String {
+        if (CredentialStorage.skipWhenLocked(context, "locale")) return SYSTEM
+        return PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
             .getString(KEY, SYSTEM) ?: SYSTEM
+    }
 
     fun setStored(context: Context, tag: String) {
         PreferenceManager.getDefaultSharedPreferences(context.applicationContext)

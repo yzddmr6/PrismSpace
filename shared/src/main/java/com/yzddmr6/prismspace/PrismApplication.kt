@@ -26,8 +26,6 @@ class PrismApplication : Application() {
 		@JvmStatic fun attachedOrNull(): android.content.Context? =
 			if (this::sInstance.isInitialized) sInstance.takeIf { it.baseContext != null } else null
 
-		private const val PREFS_OWNER_HOUSEKEEPING = "prism_owner_housekeeping"
-		private const val KEY_CONVERGE_TRAMPOLINE_RETIRED = "converge_trampoline_retired"
 		private const val CONVERGE_ACTIVITY_CLASS =
 			"com.yzddmr6.prismspace.provisioning.PrismProvisioning\$ConvergeActivity"
 	}
@@ -50,21 +48,28 @@ class PrismApplication : Application() {
 	/** The convergence trampoline carries MAIN+LAUNCHER so LauncherApps can start it inside a
 	 *  broken profile; in the owner user it only pollutes the home launcher (observed in the wild:
 	 *  users tap the leftover icon). Disable it here once; the profile side manages its own
-	 *  retirement after convergence, and owner-user state never affects cross-profile launches. */
+	 *  retirement after convergence, and owner-user state never affects cross-profile launches.
+	 *  "Once" is the component state itself (no preference file): this runs before the user may be
+	 *  unlocked, when credential-encrypted storage is unavailable. */
 	private fun retireConvergeTrampolineInOwner() {
 		if (!Users.isParentProfile()) return
-		val prefs = getSharedPreferences(PREFS_OWNER_HOUSEKEEPING, MODE_PRIVATE)
-		if (prefs.getBoolean(KEY_CONVERGE_TRAMPOLINE_RETIRED, false)) return
-		try {
-			packageManager.setComponentEnabledSetting(
-				ComponentName(packageName, CONVERGE_ACTIVITY_CLASS),
-				PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-				PackageManager.DONT_KILL_APP,
-			)
-			prefs.edit().putBoolean(KEY_CONVERGE_TRAMPOLINE_RETIRED, true).apply()
-			DiagnosticLog.i("Prism.Diag", "converge trampoline retired in owner user")
-		} catch (e: RuntimeException) {
-			DiagnosticLog.w("Prism.Diag", "converge trampoline retire failed; retry next start", e)
+		val component = ComponentName(packageName, CONVERGE_ACTIVITY_CLASS)
+		val outcome = ConvergeTrampolineRetirement.run(
+			readState = { packageManager.getComponentEnabledSetting(component) },
+			disable = {
+				packageManager.setComponentEnabledSetting(
+					component,
+					PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+					PackageManager.DONT_KILL_APP,
+				)
+			},
+		)
+		when (outcome) {
+			ConvergeTrampolineRetirement.Outcome.AlreadyRetired -> Unit
+			ConvergeTrampolineRetirement.Outcome.Retired ->
+				DiagnosticLog.i("Prism.Diag", "converge trampoline retired in owner user")
+			is ConvergeTrampolineRetirement.Outcome.Failed ->
+				DiagnosticLog.w("Prism.Diag", "converge trampoline retire failed; retry next start", outcome.error)
 		}
 	}
 }
