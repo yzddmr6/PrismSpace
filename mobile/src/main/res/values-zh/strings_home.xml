@@ -22,6 +22,7 @@
     <string name="lz_home_task_send_files">发送文件</string>
     <string name="lz_home_overview_title">空间概览</string>
     <string name="lz_home_overview_clones">%1$d 个分身</string>
+    <string name="lz_home_overview_separator">、</string>
     <string name="lz_home_recent_transfer">最近传输</string>
     <string name="lz_home_no_transfer">暂无记录</string>
     <string name="lz_home_device_version">设备与版本</string>

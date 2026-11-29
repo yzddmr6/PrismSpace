@@ -51,6 +51,12 @@ import com.yzddmr6.prismspace.prism.transfer.TransferRowModel
 import com.yzddmr6.prismspace.prism.transfer.sentenceNameRes
 import com.yzddmr6.prismspace.prism.transfer.transferRowModel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.produceState
+import com.yzddmr6.prismspace.prism.transfer.ApkSuiteState
+import com.yzddmr6.prismspace.prism.transfer.TransferKind
+import com.yzddmr6.prismspace.prism.transfer.apkSuiteState
 
 /**
  * The one transfer-ledger list, shared by the main-space Files page and the dual-space entry.
@@ -76,6 +82,12 @@ internal fun TransferHistoryList(
     var missingRecord by remember { mutableStateOf<TransferLedgerRecord?>(null) }
     var noViewerRecord by remember { mutableStateOf<TransferLedgerRecord?>(null) }
     var opening by remember { mutableStateOf(false) }
+    // APK suites: whether each is still to install, read from the system off the main thread.
+    val apkStates by produceState(emptyMap<String, ApkSuiteState>(), records, currentIsParent) {
+        value = withContext(Dispatchers.IO) {
+            records.filter { it.kind == TransferKind.ApkSuite }.associate { it.id to apkSuiteState(context, it, currentIsParent) }
+        }
+    }
 
     fun open(record: TransferLedgerRecord, mode: OpenMode) {
         val host = activity ?: return
@@ -164,7 +176,8 @@ internal fun TransferHistoryList(
         } else {
             GroupCard {
                 records.forEach { record ->
-                    val model = transferRowModel(record, res, currentIsParent)
+                    val model = transferRowModel(record, res, currentIsParent,
+                        apkState = apkStates[record.id] ?: ApkSuiteState.Pending)
                     ActionRow(
                         title = model.title,
                         summary = model.summary,

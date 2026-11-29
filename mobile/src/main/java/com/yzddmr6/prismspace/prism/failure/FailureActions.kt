@@ -70,6 +70,7 @@ fun failureDispatch(activity: Activity, host: FailureHostKind): (PendingFailure,
         FailureAction.OpenSystemProfileSettings -> systemProfileSettingsIntent(activity)?.let { intent -> { openSystemSettingsScreen(activity, intent) } }
         FailureAction.OpenInstallEntry -> if (main) ({ openInstallEntry(activity) }) else null
         FailureAction.AllowUnknownSources -> ({ openUnknownSourcesSettings(activity) })
+        FailureAction.OpenAppDetails -> ({ openSystemSettingsScreen(activity, appDetailsIntent(activity)) })
     }
 }
 
@@ -110,6 +111,10 @@ fun openSystemSettingsScreen(context: Context, intent: Intent) {
         FailureCenter.report(context, Failure(FailureReason.Unexpected, "settings.open_system_profile_settings", e.failureDetail()))
     }
 }
+
+/** PrismSpace's own app-info page in the current user. */
+fun appDetailsIntent(context: Context): Intent =
+    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
 /** The system "install unknown apps" page for PrismSpace in the current user. */
 fun openUnknownSourcesSettings(context: Context) {

@@ -56,9 +56,9 @@ internal fun profileStatusLabelRes(kind: SpacePresentationKind): Int = when (kin
     SpacePresentationKind.BridgeUnavailable -> R.string.lz_home_tag_needsrepair
 }
 
-/** 概览卡标签行：与头像组同一截断口径（同取前 N 个），仅当总数超出展示数时才追加省略号。 */
-internal fun overviewLabelsLine(labels: List<String>, cloneCount: Int): String =
-    labels.joinToString("、") + if (cloneCount > labels.size) " …" else ""
+/** 概览卡标签行：与头像组同一截断口径（同取前 N 个），仅当总数超出展示数时才追加省略号。[separator] 取自当前语言。 */
+internal fun overviewLabelsLine(labels: List<String>, cloneCount: Int, separator: String): String =
+    labels.joinToString(separator) + if (cloneCount > labels.size) " …" else ""
 
 // ---------------------------------------------------------------------------
 // Pure UI model

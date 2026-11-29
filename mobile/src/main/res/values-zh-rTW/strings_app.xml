@@ -50,4 +50,5 @@
     <string name="lz_app_unfrozen_ok">已解凍 %1$s</string>
     <string name="lz_app_app_info_frozen_subtitle">將先解凍此分身</string>
     <string name="lz_app_shortcut_requested">已請主畫面新增「%1$s」的捷徑，如有提示請在主畫面上確認</string>
+    <string name="lz_app_shortcut_added">已在主畫面新增「%1$s」的捷徑</string>
 </resources>

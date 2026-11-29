@@ -174,11 +174,7 @@ fun AppActionSheet(
                         title = stringResource(R.string.lz_app_create_shortcut),
                     ) {
                         dismiss()
-                        vm.appFor(row.pkg, SpaceSegment.Dual)?.let { app ->
-                            // A refusal is presented by requestPin; a request handed to the launcher is said here.
-                            if (PrismAppShortcut.requestPin(context, app)) AppFeedbackBus.emit(ActionFeedback(
-                                prismResolver(context)(R.string.lz_app_shortcut_requested, arrayOf(row.label)), isError = false))
-                        }
+                        vm.pinShortcut(context, row.pkg, row.label)
                     }
                 }
 

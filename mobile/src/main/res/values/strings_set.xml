@@ -48,8 +48,8 @@
 
     <!-- ModeGuideSheet.kt -->
     <string name="lz_set_mode_normal_summary">Adding a clone copies the install package into the dual space and you confirm it in the system installer. No privilege is used.</string>
-    <string name="lz_set_mode_shizuku_summary">Adding a clone installs it directly via Shizuku; when a space is in trouble, Shizuku can delete it and check all spaces; when an app does not open normally, Shizuku starts it.</string>
-    <string name="lz_set_mode_root_summary">Adding a clone installs it directly via Root; when a space is in trouble, Root can delete it and check all spaces; when an app does not open normally, Root starts it.</string>
+    <string name="lz_set_mode_shizuku_summary">Adding a clone installs it directly via Shizuku (when Shizuku is unavailable, the package is copied instead and you confirm in the system installer); when a space is in trouble, Shizuku can delete it and check all spaces; when an app does not open normally, Shizuku starts it.</string>
+    <string name="lz_set_mode_root_summary">Adding a clone installs it directly via Root (when Root is unavailable, the package is copied instead and you confirm in the system installer); when a space is in trouble, Root can delete it and check all spaces; when an app does not open normally, Root starts it.</string>
     <string name="lz_set_shizuku_intro">Shizuku mode needs Shizuku (or Sui) running and allowing PrismSpace to use it.</string>
     <string name="lz_set_shizuku_step1">Step 1  Open Shizuku and start its service; on a rooted device you can install and enable Sui instead.</string>
     <string name="lz_set_shizuku_step2">Step 2  Shizuku starts through Wireless debugging or Root; follow the instructions in the Shizuku app. Sui is detected automatically once enabled.</string>

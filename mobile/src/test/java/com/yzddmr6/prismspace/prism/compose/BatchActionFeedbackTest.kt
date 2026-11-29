@@ -16,19 +16,19 @@ import org.junit.Test
 class BatchActionFeedbackTest {
 
     @Test fun freezeAllSuccess() {
-        assertEquals(ActionFeedback("已冻结 3 个分身", false),
+        assertEquals(ActionFeedback("已冻结 3 个分身", false, persistent = true),
             batchFreezeFeedback(frozen = true, BatchFreezeCounts(3, 0, 0), testZhResolver))
     }
     @Test fun freezePartial() {
-        assertEquals(ActionFeedback("已冻结 2 个分身，1 个失败", true),
+        assertEquals(ActionFeedback("已冻结 2 个分身，1 个失败", true, persistent = true),
             batchFreezeFeedback(frozen = true, BatchFreezeCounts(2, 0, 1), testZhResolver))
     }
     @Test fun freezeAllFail() {
-        assertEquals(ActionFeedback("已冻结 0 个分身，3 个失败", true),
+        assertEquals(ActionFeedback("已冻结 0 个分身，3 个失败", true, persistent = true),
             batchFreezeFeedback(frozen = true, BatchFreezeCounts(0, 0, 3), testZhResolver))
     }
     @Test fun unfreezeAllSuccess() {
-        assertEquals(ActionFeedback("已解冻 2 个分身", false),
+        assertEquals(ActionFeedback("已解冻 2 个分身", false, persistent = true),
             batchFreezeFeedback(frozen = false, BatchFreezeCounts(2, 0, 0), testZhResolver))
     }
     @Test fun policyRefusalsAreCountedApartWithTheirReason() {

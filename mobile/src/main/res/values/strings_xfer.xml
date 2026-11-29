@@ -33,6 +33,8 @@
     <string name="lz_xfer_row_received_from">Received · from %1$s</string>
     <string name="lz_xfer_row_received">Received</string>
     <string name="lz_xfer_kind_apk_suite">App package</string>
+    <string name="lz_xfer_apk_installed">Installed</string>
+    <string name="lz_xfer_apk_space_gone">The dual space no longer exists</string>
     <string name="lz_xfer_open_folder">Open folder</string>
     <string name="lz_xfer_open_file">Open file</string>
     <string name="lz_xfer_remove_record">Remove record</string>

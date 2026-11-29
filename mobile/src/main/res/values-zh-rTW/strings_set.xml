@@ -48,8 +48,8 @@
 
     <!-- ModeGuideSheet.kt -->
     <string name="lz_set_mode_normal_summary">新增分身時將安裝套件複製到雙開空間，由你在系統安裝程式中確認；不使用任何特權。</string>
-    <string name="lz_set_mode_shizuku_summary">新增分身時透過 Shizuku 直接安裝；空間異常時可透過 Shizuku 刪除與檢查全部空間；應用程式無法正常開啟時透過 Shizuku 啟動。</string>
-    <string name="lz_set_mode_root_summary">新增分身時透過 Root 直接安裝；空間異常時可透過 Root 刪除與檢查全部空間；應用程式無法正常開啟時透過 Root 啟動。</string>
+    <string name="lz_set_mode_shizuku_summary">新增分身時透過 Shizuku 直接安裝（Shizuku 無法使用時改為複製安裝套件，由你在系統安裝程式中確認）；空間異常時可透過 Shizuku 刪除與檢查全部空間；應用程式無法正常開啟時透過 Shizuku 啟動。</string>
+    <string name="lz_set_mode_root_summary">新增分身時透過 Root 直接安裝（Root 無法使用時改為複製安裝套件，由你在系統安裝程式中確認）；空間異常時可透過 Root 刪除與檢查全部空間；應用程式無法正常開啟時透過 Root 啟動。</string>
     <string name="lz_set_shizuku_intro">Shizuku 模式需要 Shizuku（或 Sui）正在執行，並允許 PrismSpace 使用。</string>
     <string name="lz_set_shizuku_step1">第 1 步  開啟 Shizuku 並啟動服務；已 Root 的裝置也可以安裝並啟用 Sui。</string>
     <string name="lz_set_shizuku_step2">第 2 步  Shizuku 可以透過「無線偵錯」或 Root 啟動，請依 Shizuku 應用程式裡的說明操作；Sui 啟用後會被自動偵測。</string>

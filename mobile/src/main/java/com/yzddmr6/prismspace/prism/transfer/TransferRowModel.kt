@@ -9,6 +9,12 @@ import java.util.Locale
 
 internal enum class RowIcon { Image, File, ApkSuite }
 
+/**
+ * What became of an APK-suite transfer, read from the system: still to install, already installed in
+ * the space it was sent to, or that space no longer exists. Only [Pending] offers an install action.
+ */
+internal enum class ApkSuiteState { Pending, Installed, SpaceGone }
+
 internal enum class RowActionKind { OpenFolder, OpenFile, ContinueInstall, Install, ShareInOtherSpace }
 
 internal data class RowAction(
@@ -43,6 +49,7 @@ internal fun transferRowModel(
     res: StringResolver,
     currentIsParent: Boolean,
     formatTime: (Long) -> String = { formatTransferTime(it) },
+    apkState: ApkSuiteState = ApkSuiteState.Pending,
 ): TransferRowModel {
     fun label(role: SpaceRole) = res(role.labelRes(), emptyArray())
     val pairedSpace = if (currentIsParent) SpaceRole.Dual else SpaceRole.Main
@@ -63,13 +70,20 @@ internal fun transferRowModel(
     }
     val summary = listOfNotNull(
         res(R.string.lz_xfer_kind_apk_suite, emptyArray()).takeIf { record.kind == TransferKind.ApkSuite },
+        when (apkState) {
+            ApkSuiteState.Pending -> null
+            ApkSuiteState.Installed -> res(R.string.lz_xfer_apk_installed, emptyArray())
+            ApkSuiteState.SpaceGone -> res(R.string.lz_xfer_apk_space_gone, emptyArray())
+        }.takeIf { record.kind == TransferKind.ApkSuite },
         directionPart,
         record.relativePath?.takeIf { it.isNotBlank() },
         formatTime(record.timeMillis).takeIf { it.isNotBlank() },
     ).joinToString(" · ")
     val primary = when (record.kind) {
         TransferKind.File -> RowAction(RowActionKind.OpenFolder, res(R.string.lz_xfer_open_folder, emptyArray()))
-        TransferKind.ApkSuite -> if (currentIsParent) {
+        TransferKind.ApkSuite -> if (apkState != ApkSuiteState.Pending) {
+            null
+        } else if (currentIsParent) {
             RowAction(RowActionKind.ContinueInstall, res(R.string.lz_app_continue_install, emptyArray()))
         } else {
             RowAction(RowActionKind.Install, res(R.string.lz_pf_install, emptyArray()))

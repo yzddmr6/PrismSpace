@@ -5,7 +5,9 @@ import com.yzddmr6.prismspace.failure.FailureAction
 import com.yzddmr6.prismspace.failure.FailureReason
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import com.yzddmr6.prismspace.prism.compose.space.SpaceUsability
 import org.junit.Test
 
 class FailureCarrierTest {
@@ -28,20 +30,70 @@ class FailureCarrierTest {
     @After fun tearDown() = FailureCenter.reset()
 
     @Test fun decisionTable() {
-        fun choose(visible: Boolean = false, attached: Boolean = false, action: FailureAction = FailureAction.ResumeSpace,
-                   main: Boolean = true, foreground: Boolean = true) = chooseFailureCarrier(visible, attached, action, main, foreground)
-        assertEquals(FailureCarrierKind.Card, choose(visible = true, attached = true))
-        assertEquals(FailureCarrierKind.Card, choose(visible = true, attached = true, action = FailureAction.None, main = false, foreground = false))
+        fun choose(visible: Boolean = false, action: FailureAction = FailureAction.ResumeSpace,
+                   main: Boolean = true, foreground: Boolean = true) = chooseFailureCarrier(visible, action, main, foreground)
+        assertEquals(FailureCarrierKind.Card, choose(visible = true))
+        assertEquals(FailureCarrierKind.Card, choose(visible = true, action = FailureAction.None, main = false, foreground = false))
         assertEquals(FailureCarrierKind.Handoff, choose())
-        assertEquals(FailureCarrierKind.Handoff, choose(attached = true))
         assertEquals(FailureCarrierKind.Toast, choose(action = FailureAction.None))
         assertEquals(FailureCarrierKind.Toast, choose(action = FailureAction.Retry))
         assertEquals(FailureCarrierKind.Toast, choose(action = FailureAction.OpenSystemProfileSettings))
         assertEquals(FailureCarrierKind.Toast, choose(main = false))
         assertEquals(FailureCarrierKind.Toast, choose(foreground = false))
-        // A host kept in the background still holds non-handoff failures for when the user returns.
-        assertEquals(FailureCarrierKind.Card, choose(attached = true, foreground = false))
-        assertEquals(FailureCarrierKind.Card, choose(attached = true, action = FailureAction.None))
+    }
+
+    /** B2 carrier: the main screen alive in the background is not a place the user can see. */
+    @Test fun aHostLeftInTheBackgroundDoesNotSwallowAShortcutFailure() {
+        val hide = FailureCenter.markHostVisible()
+        hide()    // The main screen was started once and is now stopped (still attached).
+        val carrier = FakeCarrier()
+        val noEntry = item(FailureReason.AppNoLauncherEntry)
+        assertEquals(FailureCarrierKind.Toast, FailureCenter.deliver(noEntry, carrier))
+        assertEquals(listOf(noEntry.id), carrier.toasts)
+        assertTrue(FailureCenter.pending.value.isEmpty())
+        // An actionable one from the tapped (foreground) shortcut brings the shell forward.
+        val paused = item(FailureReason.SpacePaused)
+        assertEquals(FailureCarrierKind.Handoff, FailureCenter.deliver(paused, carrier))
+        assertEquals(1, carrier.shellStartsRequested)
+        assertEquals(listOf(paused), FailureCenter.pending.value)
+    }
+
+    @Test fun spaceCardsLeaveTheQueueWhenTheirCauseIsGone() {
+        FailureCenter.markHostVisible()
+        val carrier = FakeCarrier()
+        val paused = item(FailureReason.SpacePaused)
+        val declined = item(FailureReason.SpaceActivationDeclined)
+        val generic = item(FailureReason.LaunchDeniedBySystem)
+        listOf(paused, declined, generic).forEach { FailureCenter.deliver(it, carrier) }
+        // Still paused: nothing is resolved; an unknown state resolves nothing either.
+        FailureCenter.onSpaceUsability(SpaceUsability.Suspended)
+        FailureCenter.onSpaceUsability(SpaceUsability.Unknown)
+        assertEquals(listOf(paused, declined, generic), FailureCenter.pending.value)
+        // Resumed: both space cards go for good, the unrelated failure stays.
+        FailureCenter.onSpaceUsability(SpaceUsability.Usable)
+        assertEquals(listOf(generic), FailureCenter.pending.value)
+        // A later pause does not resurrect them.
+        FailureCenter.onSpaceUsability(SpaceUsability.Suspended)
+        assertEquals(listOf(generic), FailureCenter.pending.value)
+    }
+
+    @Test fun everySpaceReasonMapsToTheStateItReports() {
+        assertEquals(SpaceUsability.NotProvisioned, spaceCauseOf(FailureReason.SpaceMissing))
+        assertEquals(SpaceUsability.LockedNeedsUnlock, spaceCauseOf(FailureReason.SpaceLocked))
+        assertEquals(SpaceUsability.BridgeNotReady, spaceCauseOf(FailureReason.SpaceDisconnected))
+        assertEquals(SpaceUsability.BridgeNotReady, spaceCauseOf(FailureReason.SpaceIncomplete))
+        val locked = PendingFailure(1, Failure(FailureReason.SpaceLocked, "x"))
+        assertFalse(isCauseResolved(locked, SpaceUsability.LockedNeedsUnlock))
+        assertTrue(isCauseResolved(locked, SpaceUsability.Usable))
+        val unknown = PendingFailure(2, Failure(FailureReason.SpaceStateUnknown, "x"))
+        assertTrue(isCauseResolved(unknown, SpaceUsability.Suspended))
+        // A failure about another user (a shortcut to a deleted space) is not answered by this space.
+        val staleShortcut = PendingFailure(4, Failure(FailureReason.SpaceMissing, "shortcut.launch", targetUser = 30))
+        assertFalse(isCauseResolved(staleShortcut, SpaceUsability.Usable, dualUserId = 20))
+        assertTrue(isCauseResolved(PendingFailure(5, Failure(FailureReason.SpacePaused, "x", targetUser = 20)),
+            SpaceUsability.Usable, dualUserId = 20))
+        // Generic reasons are never auto-dismissed.
+        assertFalse(isCauseResolved(PendingFailure(3, Failure(FailureReason.Unexpected, "x")), SpaceUsability.Usable))
     }
 
     @Test fun everyInAppActionIsAShellAction() {
@@ -56,7 +108,7 @@ class FailureCarrierTest {
     }
 
     @Test fun visibleHostGetsTheCardAndNoToastOrShellStart() {
-        FailureCenter.attachHost(); FailureCenter.markHostVisible()
+        FailureCenter.markHostVisible()
         val carrier = FakeCarrier()
         val failure = item(FailureReason.SpacePaused)
         assertEquals(FailureCarrierKind.Card, FailureCenter.deliver(failure, carrier))

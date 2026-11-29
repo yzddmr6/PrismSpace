@@ -27,6 +27,7 @@
     <string name="lz_space_batch_uninstall_confirm">卸载</string>
     <string name="lz_space_batch_clone_title">为 %1$d 个应用添加分身？</string>
     <string name="lz_space_batch_clone_body">将按当前的权限模式，依次为选中的 %1$d 个应用添加分身。普通模式会逐个复制安装包，之后需要在双开空间中确认安装。</string>
+    <string name="lz_space_batch_nothing">这里没有可以批量管理的应用：系统应用只能在各自的行上逐个管理。</string>
     <string name="lz_space_batch_clone_confirm">开始添加</string>
     <string name="lz_space_dialog_cancel">取消</string>
 

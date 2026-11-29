@@ -52,6 +52,8 @@ import com.yzddmr6.prismspace.prism.compose.space.SpaceSnapshot
 import com.yzddmr6.prismspace.prism.compose.space.SpaceStateRepository
 import com.yzddmr6.prismspace.prism.compose.space.SpaceUsability
 import com.yzddmr6.prismspace.prism.service.ProfileUninstallLauncher
+import com.yzddmr6.prismspace.shortcut.PrismAppShortcut
+import com.yzddmr6.prismspace.util.RomVariants
 import com.yzddmr6.prismspace.util.Users
 import com.yzddmr6.prismspace.util.Users.Companion.toId
 import com.yzddmr6.prismspace.data.PrismAppInfo
@@ -485,6 +487,26 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
         FailureCenter.report(getApplication(), failure, subject)
     }
 
+    /**
+     * Pins a launcher shortcut for a dual-space clone. Said in order of what is known: the request was
+     * sent; then either the launcher confirmed it, or (on a ROM that silently refuses without its own
+     * permission) the permission to allow. A refusal is presented by [PrismAppShortcut.pin].
+     */
+    fun pinShortcut(context: Context, pkg: String, label: String) {
+        val app = appFor(pkg, SpaceSegment.Dual) ?: return
+        val res = prismResolver(context)
+        viewModelScope.launch {
+            val outcome = PrismAppShortcut.pin(context, app, onSent = {
+                AppFeedbackBus.emit(ActionFeedback(res(R.string.lz_app_shortcut_requested, arrayOf(label)), isError = false))
+            })
+            if (outcome == PrismAppShortcut.PinOutcome.Confirmed)
+                AppFeedbackBus.emit(ActionFeedback(res(R.string.lz_app_shortcut_added, arrayOf(label)), isError = false))
+            PrismAppShortcut.pinFollowUp(outcome, RomVariants.isMiui())?.let { reason ->
+                FailureCenter.report(context, Failure(reason, "shortcut.request_pin", "pkg=$pkg outcome=${outcome.name}"), subject = label)
+            }
+        }
+    }
+
     fun clearMainCopyLostWarning() {
         _uiState.value = _uiState.value.copy(mainCopyLostPackage = null)
     }
@@ -636,7 +658,9 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
      *  current domain snapshot. */
     fun enterMultiSelect(domain: List<SpaceRow>) {
         if (_uiState.value.calculating || _uiState.value.batchProgress != null) return
-        val state = MultiSelect.enterEmpty(domain) ?: return
+        // Nothing batchable (only system apps are listed): the tap says why instead of doing nothing.
+        val state = MultiSelect.enterEmpty(domain) ?: return AppFeedbackBus.emit(ActionFeedback(
+            PrismLocale.wrap(getApplication()).getString(R.string.lz_space_batch_nothing), isError = false))
         _uiState.value = _uiState.value.copy(selectedPkgs = state.selected, multiSelectDomain = state.domain)
     }
 

@@ -241,15 +241,9 @@ fun PrismProfileEntryScreen() {
 
                 Spacer(Modifier.height(4.dp))
 
-                // Secondary profile guidance and build/device context.
+                // Build/device context. The way back to the main space is said once, by the space
+                // section above (and by the install-done card right after an install), not again here.
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (state.isProfileOwner) {
-                        Text(
-                            text = stringResource(R.string.lz_pf_entry_back_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                     Text(
                         text = "PrismSpace v${state.versionName} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}",
                         style = MaterialTheme.typography.bodySmall,

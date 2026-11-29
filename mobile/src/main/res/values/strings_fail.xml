@@ -87,6 +87,8 @@
     <string name="fail_shortcut_invalid_body">This shortcut no longer works. Create it again in PrismSpace.</string>
     <string name="fail_shortcut_not_supported_title">Cannot add the shortcut</string>
     <string name="fail_shortcut_not_supported_body">The current launcher does not support adding shortcuts. The clone\'s own icon is still on your launcher (with the work badge); open it from there.</string>
+    <string name="fail_shortcut_not_confirmed_title">The launcher did not confirm the shortcut</string>
+    <string name="fail_shortcut_not_confirmed_body">The launcher did not confirm adding a shortcut for %1$s. On this system that usually means PrismSpace is not allowed the system\'s "Home screen shortcuts" permission: App info → Permissions → Other permissions → Home screen shortcuts → Always allow, then add the shortcut again.</string>
 
     <string name="fail_subject_app">this clone</string>
     <string name="fail_subject_file">this file</string>
@@ -116,6 +118,7 @@
     <string name="fail_action_open_shizuku">Open Shizuku</string>
     <string name="fail_action_open_system_profile_settings">Open system settings</string>
     <string name="fail_action_delete_space">Delete dual space</string>
+    <string name="fail_action_open_app_details">Open app info</string>
     <string name="fail_dismiss">Close</string>
     <string name="fail_export_in_main_hint">Go back to the main space and export from Settings → Export diagnostics.</string>
     <string name="fail_subject_browser">a web browser</string>

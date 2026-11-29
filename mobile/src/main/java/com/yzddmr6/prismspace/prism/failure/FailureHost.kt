@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -23,12 +24,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.yzddmr6.prismspace.failure.FailureAction
+import com.yzddmr6.prismspace.prism.compose.space.SpaceRepositoryProvider
+import com.yzddmr6.prismspace.prism.compose.space.SpaceSnapshot
+import com.yzddmr6.prismspace.prism.compose.space.SpaceStateRepository
+import com.yzddmr6.prismspace.prism.compose.space.SpaceUsability
+import com.yzddmr6.prismspace.util.Users
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.prism.compose.vm.prismResolver
 
 /**
- * The failure carrier: the oldest pending failure stays on screen until the user taps its action
- * or closes it; the next one follows. [dispatch] returns null for an action this host cannot run,
+ * The failure carrier: the oldest pending failure stays on screen until the user taps its action,
+ * closes it, or (a space reason) the space state that caused it is gone; the next one follows. [dispatch] returns null for an action this host cannot run,
  * in which case no button is offered for it; [hint] may name where that step is done instead.
  */
 @Composable
@@ -37,10 +46,6 @@ fun FailureHost(
     dispatch: (PendingFailure, FailureAction) -> (() -> Unit)?,
     hint: (FailureAction) -> String? = { null },
 ) {
-    DisposableEffect(Unit) {
-        val detach = FailureCenter.attachHost()
-        onDispose { detach() }
-    }
     // Visible only while started: a host left in the background does not count as "a card in front".
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -59,11 +64,17 @@ fun FailureHost(
             hide = null
         }
     }
+    // A space card lives exactly as long as its cause: the classified space state is applied to the
+    // queue (which drops resolved cards for good) and to what is drawn right now (no stale frame).
+    val space by spaceUsabilityFlow().collectAsState(initial = SpaceUsability.Unknown to null)
+    val (usability, dualUserId) = space
+    LaunchedEffect(space) { FailureCenter.onSpaceUsability(usability, dualUserId) }
     val queue by FailureCenter.pending.collectAsState()
-    val head = queue.firstOrNull() ?: return
+    val shown = queue.filterNot { isCauseResolved(it, usability, dualUserId) }
+    val head = shown.firstOrNull() ?: return
     FailureCard(
         item = head,
-        remaining = queue.size - 1,
+        remaining = shown.size - 1,
         dispatch = dispatch,
         hint = hint,
         onDismiss = { FailureCenter.dismiss(head.id) },
@@ -110,6 +121,25 @@ fun FailureCard(
                     onDismiss()
                     run()
                 }) { Text(shown.actionLabel) }
+            }
+        }
+    }
+}
+
+/**
+ * The dual space's classified usability for the main user's hosts; the dual-space process does not
+ * classify its own space, so its hosts never auto-dismiss (Unknown resolves nothing).
+ */
+@Composable
+private fun spaceUsabilityFlow(): Flow<Pair<SpaceUsability, Int?>> {
+    val app = LocalContext.current.applicationContext
+    return remember(app) {
+        if (!runCatching { Users.isParentProfile() }.getOrDefault(false)) flowOf(SpaceUsability.Unknown to null)
+        else SpaceStateRepository(app).state.map { snapshot ->
+            if (snapshot !is SpaceSnapshot.Loaded) SpaceUsability.Unknown to null
+            else SpaceRepositoryProvider.get(app).let { repo ->
+                val dual = repo.dualSpace()
+                (dual?.let(repo::usabilityOf) ?: SpaceUsability.NotProvisioned) to dual?.userId
             }
         }
     }

@@ -87,6 +87,8 @@
     <string name="fail_shortcut_invalid_body">這個捷徑已失效。請在 PrismSpace 裡重新建立。</string>
     <string name="fail_shortcut_not_supported_title">無法新增捷徑</string>
     <string name="fail_shortcut_not_supported_body">目前的主畫面不支援新增捷徑。分身本身的圖示仍在主畫面上（帶有工作標誌），可以直接從那裡開啟。</string>
+    <string name="fail_shortcut_not_confirmed_title">主畫面沒有確認新增捷徑</string>
+    <string name="fail_shortcut_not_confirmed_body">主畫面沒有確認新增「%1$s」的捷徑。在這台裝置上，這通常是因為沒有允許 PrismSpace 的系統權限「桌面快捷方式」：應用資訊 → 權限管理 → 其他權限 → 桌面快捷方式 → 始終允許，然後重新新增。</string>
 
     <string name="fail_subject_app">這個分身</string>
     <string name="fail_subject_file">這個檔案</string>
@@ -116,6 +118,7 @@
     <string name="fail_action_open_shizuku">開啟 Shizuku</string>
     <string name="fail_action_open_system_profile_settings">開啟系統設定</string>
     <string name="fail_action_delete_space">刪除雙開空間</string>
+    <string name="fail_action_open_app_details">開啟應用程式資訊</string>
     <string name="fail_dismiss">關閉</string>
     <string name="fail_export_in_main_hint">請回到主空間，在 設定 → 匯出診斷資訊 中匯出。</string>
     <string name="fail_subject_browser">瀏覽器</string>

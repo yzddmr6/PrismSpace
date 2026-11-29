@@ -11,6 +11,8 @@ enum class FailureAction {
     OpenRootManagerHint, OpenShizuku, OpenSystemProfileSettings,
     /** The deletion ladder of the dual space (plan first, then the route-specific confirmation). */
     DeleteSpace,
+    /** This app's own system app-info page (where vendor permissions such as HyperOS 「桌面快捷方式」 live). */
+    OpenAppDetails,
 }
 
 /**
@@ -70,6 +72,9 @@ enum class FailureReason(val code: String, val attribution: Attribution, val def
     UpdateCheckFailed("update_check_failed", Attribution.Transient, FailureAction.Retry),
     ShortcutInvalid("shortcut_invalid", Attribution.NeedsActionInApp, FailureAction.None),
     ShortcutNotSupported("shortcut_not_supported", Attribution.PlatformLimit, FailureAction.None),
+    /** The launcher accepted a pin request but never confirmed it, on a ROM that silently refuses
+     *  pinning without its own permission (MIUI / HyperOS). */
+    ShortcutNotConfirmed("shortcut_not_confirmed", Attribution.NeedsActionOutsideApp, FailureAction.OpenAppDetails),
     ;
 
     companion object {

@@ -254,7 +254,7 @@ fun HomeScreen(nav: NavHostController) {
                                 Text(stringResource(R.string.lz_home_overview_clones, state.cloneCount),
                                     style = MaterialTheme.typography.titleSmall)
                                 if (state.overviewCloneLabels.isNotEmpty()) Text(
-                                    overviewLabelsLine(state.overviewCloneLabels, state.cloneCount),
+                                    overviewLabelsLine(state.overviewCloneLabels, state.cloneCount, stringResource(R.string.lz_home_overview_separator)),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)

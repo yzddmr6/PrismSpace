@@ -99,15 +99,20 @@ class DevicePolicies(context: Context, val manager: DevicePolicyManager) {
     fun addCrossProfileIntentFilter(filter: IntentFilter, flags: Int) = // Helper for IntentFilters, which may throw.
         manager.addCrossProfileIntentFilter(sAdmin, filter, flags)
 
-    /** @return Whether the hidden setting of the package was successfully updated. */
-    fun setApplicationHidden(pkg: String, hidden: Boolean): Boolean {
+    /**
+     * @param announceUnfrozen whether an unhide is announced to the unfrozen-app watcher (the "X 已解冻"
+     *        notification). A clone's freeze being lifted is; the system app policy making a system app
+     *        available in the space is not.
+     * @return Whether the hidden setting of the package was successfully updated.
+     */
+    @JvmOverloads fun setApplicationHidden(pkg: String, hidden: Boolean, announceUnfrozen: Boolean = true): Boolean {
         if (SDK_INT >= P && hidden && Permissions.has(mAppContext, AppOpsCompat.GET_APP_OPS_STATS))
             try { AppOpsHelper(mAppContext).saveAppOps(pkg) } // Without GET_APP_OPS_STATS, app-op is saved upon change.
             catch (e: Exception) {
                 Toasts.showLong(mAppContext, R.string.prompt_failed_preserving_app_ops)
                 analytics().logAndReport(TAG, "Error saving app ops settings for $pkg", e) }
 
-        return setApplicationHiddenWithoutAppOpsSaver(pkg, hidden).also { changed ->
+        return setApplicationHiddenWithoutAppOpsSaver(pkg, hidden, announceUnfrozen).also { changed ->
             if (changed && SDK_INT >= P && ! hidden)
                 try { AppOpsHelper(mAppContext).restoreAppOps(pkg) }
                 catch (e: Exception) {
@@ -116,9 +121,9 @@ class DevicePolicies(context: Context, val manager: DevicePolicyManager) {
     }
 
     /** @return Whether the hidden setting of the package was successfully updated. */
-    fun setApplicationHiddenWithoutAppOpsSaver(pkg: String?, hidden: Boolean): Boolean =
+    @JvmOverloads fun setApplicationHiddenWithoutAppOpsSaver(pkg: String?, hidden: Boolean, announceUnfrozen: Boolean = true): Boolean =
         manager.setApplicationHidden(sAdmin, pkg, hidden).also { changed ->
-            if (changed && ! hidden)
+            if (changed && ! hidden && announceUnfrozen)
                 Modules.broadcast(mAppContext, Intent(ACTION_PACKAGE_UNFROZEN, Uri.fromParts("package", pkg, null))) }
 
     fun setUserRestriction(restriction: String, enabled: Boolean) =

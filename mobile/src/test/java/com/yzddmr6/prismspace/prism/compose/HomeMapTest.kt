@@ -132,9 +132,11 @@ class HomeMapTest {
     @Test
     fun `overview label line shares the avatar truncation and only ellipsizes beyond it`() {
         // 标签行与头像组同一截断口径：cloneCount ≤ 展示数时不出现省略号（4–5 个分身的边界）。
-        assertEquals("甲、乙、丙、丁", overviewLabelsLine(listOf("甲", "乙", "丙", "丁"), 4))
-        assertEquals("甲、乙、丙、丁、戊", overviewLabelsLine(listOf("甲", "乙", "丙", "丁", "戊"), 5))
-        assertEquals("甲、乙、丙、丁、戊 …", overviewLabelsLine(listOf("甲", "乙", "丙", "丁", "戊"), 12))
+        assertEquals("甲、乙、丙、丁", overviewLabelsLine(listOf("甲", "乙", "丙", "丁"), 4, "、"))
+        assertEquals("甲、乙、丙、丁、戊", overviewLabelsLine(listOf("甲", "乙", "丙", "丁", "戊"), 5, "、"))
+        assertEquals("甲、乙、丙、丁、戊 …", overviewLabelsLine(listOf("甲", "乙", "丙", "丁", "戊"), 12, "、"))
+        // English joins with its own separator, not the Chinese one.
+        assertEquals("Gmail, Maps …", overviewLabelsLine(listOf("Gmail", "Maps"), 3, ", "))
     }
 
     @Test
