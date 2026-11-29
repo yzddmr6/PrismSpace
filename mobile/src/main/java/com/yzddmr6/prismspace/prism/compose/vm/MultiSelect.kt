@@ -35,6 +35,9 @@ internal object MultiSelect {
         return if (updated.isEmpty()) null else state.copy(selected = updated)
     }
 
+    /** 取消全选 empties the selection and keeps the domain: batch management stays open. */
+    fun clear(state: MultiSelectState): MultiSelectState = state.copy(selected = emptySet())
+
     /** 全选 covers exactly the domain — never the whole segment. */
     fun selectAll(state: MultiSelectState): MultiSelectState {
         val all = state.domain.map { it.pkg }.toSet()

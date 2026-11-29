@@ -1,8 +1,7 @@
 package com.yzddmr6.prismspace.prism.compose.component
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
+import com.yzddmr6.prismspace.prism.failure.openWebPage
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
@@ -31,23 +30,14 @@ fun UpdateAvailableDialog(
             Column(modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                 MarkdownText(
                     markdown = info.notes,
-                    onLinkClick = { url ->
-                        runCatching {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }
-                    },
+                    onLinkClick = { url -> openWebPage(context, url) },
                 )
             }
         },
         confirmButton = {
             PrismTextButton(onClick = {
-                runCatching {
-                    context.startActivity(
-                        Intent(Intent.ACTION_VIEW, Uri.parse(info.url))
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }
+                // A phone without a browser gets the failure presenter, not a silent close.
+                openWebPage(context, info.url)
                 onDismiss()
             }) { Text(stringResource(R.string.lz_set_update_download)) }
         },

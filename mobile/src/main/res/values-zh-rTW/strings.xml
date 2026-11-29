@@ -192,4 +192,12 @@
     <string name="lz_app_delete_dual_space_warning_count">將永久刪除 %1$d 個分身，以及其中的帳號、應用程式資料和空間內檔案。此操作無法復原。</string>
 
     <string name="lz_vm_mode_root_summary_unavailable">沒有取得 Root 授權。請在 Root 管理工具中允許 PrismSpace，再點這裡重試。</string>
+    <string name="lz_vm_batch_unfreeze_ok">已解凍 %1$d 個分身</string>
+    <string name="lz_vm_batch_unfreeze_partial">已解凍 %1$d 個分身，%2$d 個失敗</string>
+    <string name="lz_vm_batch_freeze_policy">%1$d 個是裝置管理員應用程式或必須保持可用的系統元件，系統不允許凍結。</string>
+    <string name="lz_app_freeze_subtitle">凍結後分身不執行、不出現在主畫面，資料保留，隨時可解凍</string>
+    <string name="lz_app_frozen_ok">已凍結 %1$s</string>
+    <string name="lz_app_unfrozen_ok">已解凍 %1$s</string>
+    <string name="lz_app_app_info_frozen_subtitle">將先解凍此分身</string>
+    <string name="lz_app_shortcut_requested">已請主畫面新增「%1$s」的捷徑，如有提示請在主畫面上確認</string>
 </resources>

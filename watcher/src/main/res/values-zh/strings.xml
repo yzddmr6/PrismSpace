@@ -19,4 +19,6 @@
     <string name="action_revoke_granted">撤销</string>
     <string name="action_keep_granted">保持授予</string>
     <string name="toast_quiet_mode_settings_unavailable">无法打开系统设置中暂停双开空间的页面。</string>
+    <string name="action_pause_in_settings">在系统设置中暂停</string>
+    <string name="toast_refreeze_failed">没能重新冻结 %1$s</string>
 </resources>

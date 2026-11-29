@@ -18,4 +18,6 @@
     <string name="action_revoke_granted">Revoke</string>
     <string name="action_keep_granted">Keep granted</string>
     <string name="toast_quiet_mode_settings_unavailable">The system settings page for pausing the dual space could not be opened.</string>
+    <string name="action_pause_in_settings">Pause in system settings</string>
+    <string name="toast_refreeze_failed">%1$s could not be frozen again</string>
 </resources>

@@ -122,7 +122,7 @@ fun SystemAppPickerScreen(onFinished: () -> Unit) {
                 SystemAppPickerPhase.Waiting -> StatusLine(stringResource(R.string.lz_sysapp_picker_waiting), progress = true)
                 is SystemAppPickerPhase.NotReady -> StatusLine(stringResource(R.string.lz_sysapp_picker_unavailable), progress = false)
                 SystemAppPickerPhase.Ready, SystemAppPickerPhase.Submitting, SystemAppPickerPhase.Done -> {
-                    if (phase == SystemAppPickerPhase.Submitting) StatusLine(stringResource(R.string.lz_sysapp_picker_confirm), progress = true)
+                    if (phase == SystemAppPickerPhase.Submitting) StatusLine(stringResource(R.string.lz_sysapp_picker_submitting), progress = true)
                     val enabled = phase == SystemAppPickerPhase.Ready
                     if (state.system.isNotEmpty()) GroupCard(title = stringResource(R.string.lz_sysapp_picker_group_system)) {
                         GroupHint(stringResource(R.string.lz_sysapp_picker_group_system_hint))

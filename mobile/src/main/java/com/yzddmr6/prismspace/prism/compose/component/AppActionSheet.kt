@@ -36,6 +36,7 @@ import com.yzddmr6.prismspace.prism.compose.vm.SpaceViewModel
 import com.yzddmr6.prismspace.prism.compose.vm.ActionFeedback
 import com.yzddmr6.prismspace.prism.compose.vm.AppFeedbackBus
 import com.yzddmr6.prismspace.prism.compose.vm.SpaceActionGate
+import com.yzddmr6.prismspace.prism.compose.vm.prismResolver
 import com.yzddmr6.prismspace.prism.compose.vm.AppLaunchability
 import com.yzddmr6.prismspace.prism.compose.vm.DualFreezeAction
 import com.yzddmr6.prismspace.prism.compose.vm.SystemMembershipAction
@@ -68,6 +69,7 @@ fun AppActionSheet(
     vm: SpaceViewModel,
     uninstallEntry: SpaceActionGate,
     installEntry: SpaceActionGate,
+    freezeEntry: SpaceActionGate,
     onDismiss: () -> Unit,
     onJumpDual: () -> Unit,
 ) {
@@ -123,13 +125,15 @@ fun AppActionSheet(
                     }
                 }
 
+                // Information rows: rendered disabled and not clickable (no click, no ripple).
                 if (row.launchability == AppLaunchability.NoLauncherEntry && !row.policyHidden) {
                     SheetAction(
                         icon = PrismIcons.Info,
                         title = stringResource(R.string.lz_vm_chip_no_ui),
                         subtitle = stringResource(R.string.lz_app_no_launcher_entry),
                         enabled = false,
-                    ) {}
+                        onClick = null,
+                    )
                 }
 
                 if (!row.policyHidden) when (dualFreezeAction(row)) {
@@ -139,11 +143,25 @@ fun AppActionSheet(
                         title = stringResource(R.string.lz_app_freeze),
                         subtitle = stringResource(R.string.dialog_critical_app_kept_available),
                         enabled = false,
-                    ) {}
+                        onClick = null,
+                    )
+                    // The result is shown by the screen (success feedback or the failure presenter).
+                    // Gated on dual-space usability like uninstall: a blocked tap shows the reason.
                     DualFreezeAction.Freeze, DualFreezeAction.Unfreeze -> SheetAction(
                         icon = if (paused) PrismIcons.Sun else PrismIcons.Snow,
                         title = if (paused) stringResource(R.string.lz_app_unfreeze) else stringResource(R.string.lz_app_freeze),
+                        // The first place freezing is offered says what it means.
+                        subtitle = when {
+                            !freezeEntry.enabled -> failureSentence(context, freezeEntry.failure)
+                            paused -> null
+                            else -> stringResource(R.string.lz_app_freeze_subtitle)
+                        },
+                        enabled = freezeEntry.enabled,
                     ) {
+                        if (!freezeEntry.enabled) {
+                            freezeEntry.failure?.let { vm.reportFailure(it) }
+                            return@SheetAction
+                        }
                         dismiss()
                         vm.setFrozen(row.pkg, !paused)
                     }
@@ -157,15 +175,19 @@ fun AppActionSheet(
                     ) {
                         dismiss()
                         vm.appFor(row.pkg, SpaceSegment.Dual)?.let { app ->
-                            PrismAppShortcut.requestPin(context, app)
+                            // A refusal is presented by requestPin; a request handed to the launcher is said here.
+                            if (PrismAppShortcut.requestPin(context, app)) AppFeedbackBus.emit(ActionFeedback(
+                                prismResolver(context)(R.string.lz_app_shortcut_requested, arrayOf(row.label)), isError = false))
                         }
                     }
                 }
 
                 // App info unhides first; for a policy-hidden package that would bypass the policy.
+                // On a frozen clone the entry says so up front; a failed unfreeze is presented.
                 if (!row.policyHidden) SheetAction(
                     icon = PrismIcons.Gear,
                     title = stringResource(R.string.lz_app_app_info),
+                    subtitle = if (paused) stringResource(R.string.lz_app_app_info_frozen_subtitle) else null,
                 ) {
                     dismiss()
                     vm.openSystemSettings(row.pkg, SpaceSegment.Dual)
@@ -234,7 +256,7 @@ fun AppActionSheet(
 
                 if (!row.cloneStateKnown) {
                     SheetAction(icon = PrismIcons.Info, title = stringResource(R.string.lz_space_detail_unknown),
-                        subtitle = stringResource(R.string.lz_space_cached_list), enabled = false) {}
+                        subtitle = stringResource(R.string.lz_space_cached_list), enabled = false, onClick = null)
                 } else if (row.cloned) {
                     SheetAction(
                         icon = PrismIcons.Grid,
@@ -282,7 +304,8 @@ private fun SheetAction(
     subtitle: String? = null,
     danger: Boolean = false,
     enabled: Boolean = true,
-    onClick: () -> Unit,
+    /** null = an information row: nothing happens on tap, so it is not clickable at all. */
+    onClick: (() -> Unit)?,
 ) {
     val contentColor = (if (danger) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.onSurface)
@@ -294,7 +317,7 @@ private fun SheetAction(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

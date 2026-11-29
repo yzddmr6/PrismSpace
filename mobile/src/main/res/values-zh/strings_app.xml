@@ -45,4 +45,9 @@
     <string name="lz_clone_fallback_note">未使用 %1$s：%2$s</string>
     <string name="lz_clone_done">完成</string>
     <string name="lz_app_delete_dual_space_warning_count">将永久删除 %1$d 个分身，以及其中的账号、应用数据和空间内文件。此操作无法撤销。</string>
+    <string name="lz_app_freeze_subtitle">冻结后分身不运行、不出现在桌面，数据保留，随时可解冻</string>
+    <string name="lz_app_frozen_ok">已冻结 %1$s</string>
+    <string name="lz_app_unfrozen_ok">已解冻 %1$s</string>
+    <string name="lz_app_app_info_frozen_subtitle">将先解冻此分身</string>
+    <string name="lz_app_shortcut_requested">已请桌面添加「%1$s」的快捷方式，如有提示请在桌面上确认</string>
 </resources>

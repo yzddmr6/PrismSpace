@@ -110,4 +110,6 @@
     <string name="lz_app_remove_system_from_space_subtitle">Hidden in the dual space, data kept; add it back any time</string>
     <string name="lz_app_no_launcher_entry">This app has no launcher entry and cannot be opened directly</string>
     <string name="lz_app_removed_system_from_space">%1$s was removed from the dual space</string>
+    <string name="lz_space_batch_unfreeze">Unfreeze</string>
+    <string name="lz_sysapp_picker_submitting">Applying the selected system apps…</string>
 </resources>

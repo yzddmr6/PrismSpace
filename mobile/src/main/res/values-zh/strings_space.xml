@@ -110,4 +110,6 @@
     <string name="lz_app_remove_system_from_space_subtitle">在双开空间里隐藏，数据保留，随时可以再添加</string>
     <string name="lz_app_no_launcher_entry">此应用没有桌面入口，无法直接打开</string>
     <string name="lz_app_removed_system_from_space">已从双开空间移除 %1$s</string>
+    <string name="lz_space_batch_unfreeze">解冻</string>
+    <string name="lz_sysapp_picker_submitting">正在应用所选的系统应用…</string>
 </resources>

@@ -58,4 +58,7 @@
     <string name="lz_vm_root_status_available_disabled">Available, not selected</string>
     <string name="lz_vm_root_status_enabled">Selected</string>
     <string name="lz_vm_mode_root_summary_unavailable">Root was not granted. Allow PrismSpace in your Root manager, then tap here to try again.</string>
+    <string name="lz_vm_batch_unfreeze_ok">Unfroze %1$d clones</string>
+    <string name="lz_vm_batch_unfreeze_partial">Unfroze %1$d clones, %2$d failed</string>
+    <string name="lz_vm_batch_freeze_policy">%1$d are device admin apps or system components that must stay available, which cannot be frozen.</string>
 </resources>

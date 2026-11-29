@@ -124,6 +124,8 @@ fun SpaceScreen() {
     val uninstallEntry = spaceActionGate(uiState.dualUsability, "app.uninstall")
     // Pending-install (待安装) continue entry: same usability gate, record stays untouched.
     val installEntry = spaceActionGate(uiState.dualUsability, "space.open_install_entry")
+    // Freezing and unfreezing clones runs through the dual space: the same usability gate as uninstall.
+    val freezeEntry = spaceActionGate(uiState.dualUsability, "app.set_frozen")
 
     // Uninstall (分身) goes through the system uninstaller (async, in another task). Refresh the list
     // whenever we come back to the foreground so a just-uninstalled clone disappears instead of lingering.
@@ -211,6 +213,7 @@ fun SpaceScreen() {
                 selectedCount = uiState.selectedCount,
                 allSelected = allSelected,
                 onSelectAll = { vm.selectAll() },
+                onClearSelection = { vm.clearSelection() },
                 onExit = { vm.exitMultiSelect() },
                 onEnterBatch = { vm.enterMultiSelect(entryDomainRows) },
                 canEnterBatch = !uiState.calculating,
@@ -222,15 +225,16 @@ fun SpaceScreen() {
                     segment = uiState.segment,
                     batchProgress = uiState.batchProgress,
                     uninstallEntry = uninstallEntry,
+                    freezeEntry = freezeEntry,
                     selectionEmpty = uiState.selectedCount == 0,
                     onAction = { action ->
                         when (action) {
                             // Confirm once before destructive uninstall / before the serial clone run.
                             BatchAction.Uninstall, BatchAction.CopyToDual -> pendingBatch = action
-                            BatchAction.Freeze -> vm.executeBatch(action)
+                            BatchAction.Freeze, BatchAction.Unfreeze -> vm.executeBatch(action)
                         }
                     },
-                    onUninstallBlocked = { uninstallEntry.failure?.let { vm.reportFailure(it) } },
+                    onBlocked = { gate -> gate.failure?.let { vm.reportFailure(it) } },
                     onCancel = { vm.exitMultiSelect() },
                 )
             }
@@ -353,6 +357,7 @@ fun SpaceScreen() {
                 vm = vm,
                 uninstallEntry = uninstallEntry,
                 installEntry = installEntry,
+                freezeEntry = freezeEntry,
                 onDismiss = { selectedRow = null },
                 onJumpDual = {
                     vm.selectSegment(SpaceSegment.Dual)
@@ -367,7 +372,8 @@ fun SpaceScreen() {
         CloneSheet(
             state = sheet,
             onConfirm = vm::confirmClone,
-            onChangeMethod = { vm.dismissClone(); AppLaunchSignals.signalOpenRunMode() },
+            // 更改 opens the mode sheet itself (Settings tab + sheet), not just the Settings tab.
+            onChangeMethod = { vm.dismissClone(); AppLaunchSignals.signalOpenModeSheet() },
             onOpenInstallEntry = { if (activity != null) vm.openInstallEntry(activity) },
             onDismiss = vm::dismissClone,
         )
@@ -437,6 +443,7 @@ private fun SpaceTopBar(
     selectedCount: Int,
     allSelected: Boolean,
     onSelectAll: () -> Unit,
+    onClearSelection: () -> Unit,
     onExit: () -> Unit,
     onEnterBatch: () -> Unit,
     canEnterBatch: Boolean,
@@ -454,8 +461,9 @@ private fun SpaceTopBar(
         },
         actions = {
             if (isMultiSelect) {
-                // 全选 toggles to 取消全选 once everything is selected; clearing all leaves multi-select.
-                PrismTextButton(onClick = if (allSelected) onExit else onSelectAll) {
+                // 全选 toggles to 取消全选 once everything is selected; 取消全选 clears the selection and
+                // stays in batch management — leaving it is the close icon and the bar's 退出.
+                PrismTextButton(onClick = if (allSelected) onClearSelection else onSelectAll) {
                     Text(if (allSelected) stringResource(R.string.lz_space_deselect_all) else stringResource(R.string.lz_space_select_all))
                 }
                 IconButton(onClick = onExit) {
@@ -576,8 +584,8 @@ private fun AppListSection(
 
 // ---------------------------------------------------------------------------
 // Bottom batch action bar.
-// Main:  复制到双开 / 取消
-// Dual:  冻结 / 卸载 / 取消
+// Main:  添加分身 / 退出
+// Dual:  冻结 / 解冻 / 卸载 / 退出 (each dual action gated on dual-space usability)
 // ---------------------------------------------------------------------------
 
 @Composable
@@ -585,9 +593,10 @@ private fun BatchBar(
     segment: SpaceSegment,
     batchProgress: String?,
     uninstallEntry: SpaceActionGate,
+    freezeEntry: SpaceActionGate,
     selectionEmpty: Boolean,
     onAction: (BatchAction) -> Unit,
-    onUninstallBlocked: () -> Unit,
+    onBlocked: (SpaceActionGate) -> Unit,
     onCancel: () -> Unit,
 ) {
     // While a batch is running the whole action row is inert (progress stays visible above);
@@ -631,28 +640,28 @@ private fun BatchBar(
                                 onClick = { if (actionsEnabled) onAction(action) },
                             )
                         }
-                        BatchAction.Freeze -> {
+                        // Gated on dual-space usability: a disabled button stays tappable and surfaces
+                        // the state-specific guidance instead of firing any request.
+                        BatchAction.Freeze, BatchAction.Unfreeze, BatchAction.Uninstall -> {
+                            val gate = if (action == BatchAction.Uninstall) uninstallEntry else freezeEntry
                             BatchBarButton(
-                                icon = PrismIcons.Snow,
-                                label = stringResource(R.string.lz_space_batch_freeze),
-                                danger = false,
-                                enabled = actionsEnabled,
-                                onClick = { if (actionsEnabled) onAction(action) },
-                            )
-                        }
-                        BatchAction.Uninstall -> {
-                            // Gated on dual-space usability: a disabled button stays tappable and
-                            // surfaces the state-specific guidance instead of firing any request.
-                            BatchBarButton(
-                                icon = PrismIcons.Trash,
-                                label = stringResource(R.string.lz_space_batch_uninstall),
-                                danger = true,
-                                enabled = actionsEnabled && uninstallEntry.enabled,
+                                icon = when (action) {
+                                    BatchAction.Freeze -> PrismIcons.Snow
+                                    BatchAction.Unfreeze -> PrismIcons.Sun
+                                    else -> PrismIcons.Trash
+                                },
+                                label = stringResource(when (action) {
+                                    BatchAction.Freeze -> R.string.lz_space_batch_freeze
+                                    BatchAction.Unfreeze -> R.string.lz_space_batch_unfreeze
+                                    else -> R.string.lz_space_batch_uninstall
+                                }),
+                                danger = action == BatchAction.Uninstall,
+                                enabled = actionsEnabled && gate.enabled,
                                 onClick = {
                                     when {
                                         !actionsEnabled -> Unit
-                                        uninstallEntry.enabled -> onAction(action)
-                                        else -> onUninstallBlocked()
+                                        gate.enabled -> onAction(action)
+                                        else -> onBlocked(gate)
                                     }
                                 },
                             )

@@ -40,6 +40,7 @@ import com.yzddmr6.prismspace.prism.compose.space.DeleteSpaceResult
 import com.yzddmr6.prismspace.prism.compose.space.SpaceDeletionCoordinator
 import com.yzddmr6.prismspace.prism.compose.space.systemProfileSettingsIntent
 import com.yzddmr6.prismspace.prism.failure.FailureCenter
+import com.yzddmr6.prismspace.prism.failure.openSystemSettingsScreen
 import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
 import com.yzddmr6.prismspace.util.Users
 import kotlinx.coroutines.Dispatchers
@@ -172,7 +173,7 @@ private fun ProfileNotOwnerRemoval() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             val intent = remember(context) { systemProfileSettingsIntent(context) }
-            if (intent != null) PrismTextButton(onClick = { runCatching { context.startActivity(intent) } }) {
+            if (intent != null) PrismTextButton(onClick = { openSystemSettingsScreen(context, intent) }) {
                 Text(stringResource(R.string.lz_pf_open_system_settings))
             }
         }

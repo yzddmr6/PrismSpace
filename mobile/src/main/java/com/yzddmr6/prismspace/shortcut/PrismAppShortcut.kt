@@ -74,26 +74,30 @@ object PrismAppShortcut {
 	private const val SCHEME_ANDROID_APP = "android-app"    // Introduced in PrismSpace 5.0 (deprecated)
 	private const val SCHEME_APP = "app"                    // Introduced in PrismSpace 5.3 (replacing "android-app" used before to avoid shortcut intent corruption after reboot)
 
-	@OwnerUser @JvmStatic fun requestPin(context: Context, app: ApplicationInfo) {
+	/** @return true when the launcher accepted the pin request; a refusal was presented here. */
+	@OwnerUser @JvmStatic fun requestPin(context: Context, app: ApplicationInfo): Boolean {
 		val dynamic = isDynamicLabelEnabled(context)
 		// The shortcut belongs to the desktop where the user requested it: the parent user. Creating
 		// it through the profile's ShortcutManager only registers a profile-local dynamic shortcut;
 		// launchers such as HyperOS then cannot pin it onto the parent desktop. The shortcut intent
 		// already carries the validated profile id and crosses the boundary only when it is tapped.
-		requestPinAsUser(context, app, dynamic)
+		return requestPinAsUser(context, app, dynamic)
 	}
 
-	/** @return true if launcher supports shortcut pinning, false for failure, or null if legacy shortcut installation broadcast is sent. */
-	@OwnerUser @ProfileUser @JvmStatic fun requestPinAsUser(context: Context, app: ApplicationInfo, dynamic: Boolean) {
+	/** @return true when the launcher accepted the pin request; false after the refusal was presented. */
+	@OwnerUser @ProfileUser @JvmStatic fun requestPinAsUser(context: Context, app: ApplicationInfo, dynamic: Boolean): Boolean {
 		if (SDK_INT < O) return requestLegacyPin(context, app)
 
-		val sm: ShortcutManager = context.getSystemService() ?: return showToastForShortcutFailure(context)
+		val sm: ShortcutManager = context.getSystemService() ?: return false.also { showToastForShortcutFailure(context, "no shortcut service") }
 		val info = buildShortcutInfo(context, app, dynamic)
 		try { sm.addDynamicShortcuts(listOf(info)) }
 		catch (e: RuntimeException) { Log.e(TAG, "Error adding dynamic shortcut", e) }
 
-			try { sm.requestPinShortcut(info, null) }
-		catch (e: RuntimeException) { showToastForShortcutFailure(context, e.failureDetail()) }
+		// false = this launcher does not support pinning; that result used to be dropped.
+		val requested = try { sm.requestPinShortcut(info, null) }
+			catch (e: RuntimeException) { return false.also { showToastForShortcutFailure(context, e.failureDetail()) } }
+		if (! requested) showToastForShortcutFailure(context, "launcher does not support pinning")
+		return requested
 	}
 
 	@OwnerUser @ProfileUser private fun remove(context: Context, pkg: String) {
@@ -186,7 +190,7 @@ object PrismAppShortcut {
 			draw(Canvas(bitmap).apply { drawColor(Color.WHITE) }) }
 	}
 
-	private fun requestLegacyPin(context: Context, app: ApplicationInfo) {
+	private fun requestLegacyPin(context: Context, app: ApplicationInfo): Boolean {
 		val label = buildLabel(context, app, dynamic = false)
 		val intent = buildShortcutIntent(context, app.packageName, app.userId)
 		val am: ActivityManager = context.getSystemService()!!; val size = am.launcherLargeIconSize
@@ -194,8 +198,9 @@ object PrismAppShortcut {
 			Bitmap.createBitmap(size, size, ARGB_8888).also { bitmap -> drawable.draw(Canvas(bitmap)) }}
 		val shortcut = ShortcutInfoCompat.Builder(context, ""/* unused */).setIntent(intent).setShortLabel(label)
 				.setIcon(IconCompat.createWithBitmap(bitmap)).build()
-		if (! ShortcutManagerCompat.requestPinShortcut(context, shortcut, null))
-			showToastForShortcutFailure(context)
+		if (ShortcutManagerCompat.requestPinShortcut(context, shortcut, null)) return true
+		showToastForShortcutFailure(context)
+		return false
 	}
 
 	private fun getAppIconDrawable(context: Context, am: ActivityManager, app: ApplicationInfo): Drawable

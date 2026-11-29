@@ -58,4 +58,7 @@
     <string name="lz_vm_root_status_available_disabled">可用，未选用</string>
     <string name="lz_vm_root_status_enabled">已选用</string>
     <string name="lz_vm_mode_root_summary_unavailable">没有获得 Root 授权。请在 Root 管理器中允许 PrismSpace，再点这里重试。</string>
+    <string name="lz_vm_batch_unfreeze_ok">已解冻 %1$d 个分身</string>
+    <string name="lz_vm_batch_unfreeze_partial">已解冻 %1$d 个分身，%2$d 个失败</string>
+    <string name="lz_vm_batch_freeze_policy">%1$d 个是设备管理器应用或必须保持可用的系统组件，系统不允许冻结。</string>
 </resources>

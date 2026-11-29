@@ -102,6 +102,7 @@ fun SettingsScreen() {
 
     // Sheet visibility state
     var showModeSheet by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { AppLaunchSignals.openModeSheet.collect { showModeSheet = true } }
     var showSpaceDetails by remember { mutableStateOf(false) }
     var showAboutSheet by remember { mutableStateOf(false) }
     var showDeleteFinal by remember { mutableStateOf(false) }
