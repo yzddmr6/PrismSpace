@@ -777,6 +777,12 @@ test_ui_hierarchy_selectors() {
   local ack='我已知晓可能存在的风险，并自愿承担可能导致的后果'
   with_ui_lib "$risk" "$evidence" ui_has "$risk" "unchecked:desc=$ack" || { fail "unchecked risk checkbox not found"; return; }
   with_ui_lib "$risk" "$evidence" ui_has "$risk" "checked:desc=$ack" && { fail "checked: matched an unchecked box"; return; }
+  # Multi-window dump (uiautomator dump --windows): a bottom sheet is its own window, which
+  # a single-window dump can miss; the window layer is carried per node.
+  local sheet="$UI_FIXTURES/clone-sheet-windows.xml"
+  assert_eq "540 2257" "$(with_ui_lib "$sheet" "$evidence" ui_find_center "$sheet" 'text=准备安装包')" "sheet button" || return
+  assert_eq "0" "$(with_ui_lib "$sheet" "$evidence" ui_nodes "$sheet" | awk -F '\t' '$1 == "准备安装包" { print $13 }')" "sheet window layer" || return
+  assert_eq "2" "$(with_ui_lib "$sheet" "$evidence" ui_nodes "$sheet" | awk -F '\t' 'NR == 1 { print $13 }')" "first window layer" || return
   local texts
   texts="$(with_ui_lib "$settings" "$evidence" ui_visible_texts "$settings")"
   [[ "$texts" == *"危险区 | 删除双开空间 | 永久删除双开空间及其中所有分身的数据"* ]] || fail "visible texts: $texts"

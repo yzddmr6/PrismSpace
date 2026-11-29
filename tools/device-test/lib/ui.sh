@@ -124,7 +124,8 @@ ui_labels_write() {
 # --- Hierarchy parsing (pure) -------------------------------------------------------------
 
 # Prints one TSV row per node: text, resource-id, content-desc, package, x1, y1, x2, y2,
-# clickable, enabled, checked, scrollable. Entities are decoded; newlines become spaces.
+# clickable, enabled, checked, scrollable, window layer (0 for a single-window dump).
+# Entities are decoded; newlines become spaces.
 ui_nodes() {
   local xml="$1"
   awk '
@@ -140,15 +141,26 @@ ui_nodes() {
     { buffer = buffer $0 " " }
     END {
       n = split(buffer, chunks, /<node /)
-      for (i = 2; i <= n; i++) {
+      layer = 0
+      for (i = 1; i <= n; i++) {
         c = chunks[i]
-        b = attr(c, "bounds")
-        if (!match(b, /^\[-?[0-9]+,-?[0-9]+\]\[-?[0-9]+,-?[0-9]+\]$/)) continue
-        gsub(/[\[\]]/, " ", b); gsub(/,/, " ", b)
-        split(b, xy, " ")
-        printf "%s\t%s\t%s\t%s\t%d\t%d\t%d\t%d\t%s\t%s\t%s\t%s\n", decode(attr(c, "text")), attr(c, "resource-id"),
-          decode(attr(c, "content-desc")), attr(c, "package"), xy[1], xy[2], xy[3], xy[4],
-          attr(c, "clickable"), attr(c, "enabled"), attr(c, "checked"), attr(c, "scrollable")
+        if (i >= 2 && !ime) {
+          b = attr(c, "bounds")
+          if (match(b, /^\[-?[0-9]+,-?[0-9]+\]\[-?[0-9]+,-?[0-9]+\]$/)) {
+            gsub(/[\[\]]/, " ", b); gsub(/,/, " ", b)
+            split(b, xy, " ")
+            printf "%s\t%s\t%s\t%s\t%d\t%d\t%d\t%d\t%s\t%s\t%s\t%s\t%d\n", decode(attr(c, "text")), attr(c, "resource-id"),
+              decode(attr(c, "content-desc")), attr(c, "package"), xy[1], xy[2], xy[3], xy[4],
+              attr(c, "clickable"), attr(c, "enabled"), attr(c, "checked"), attr(c, "scrollable"), layer
+          }
+        }
+        # A multi-window dump announces each window before its first node. Keyboard
+        # windows are skipped: their keys are never a target and could shadow a label.
+        if (match(c, /<window [^>]*>/)) {
+          w = substr(c, RSTART, RLENGTH)
+          layer = (match(w, / layer="-?[0-9]+"/) ? substr(w, RSTART + 8, RLENGTH - 9) + 0 : 0)
+          ime = index(w, "type=\"TYPE_INPUT_METHOD\"") > 0
+        }
       }
     }
   ' "$xml"
@@ -158,7 +170,9 @@ ui_spec_valid() {
   [[ "$1" =~ ^(last:|checked:|unchecked:)?(text|text~|desc|desc~|id)=.+$ ]]
 }
 
-# Prints "x1 y1 x2 y2" of the first visible (non-empty area) node matching the selector.
+# Prints "x1 y1 x2 y2" of the first visible (non-empty area) node matching the selector,
+# searching the topmost window that has a match (a sheet or dialog window above an
+# activity wins over the activity).
 # Optional prefixes: "last:" takes the last match in document order (Compose exposes no
 # ids, so a bottom navigation label is the last node with that text); "checked:" and
 # "unchecked:" only match nodes whose checked attribute is true / false.
@@ -174,12 +188,17 @@ ui_find_bounds() {
   ui_nodes "$xml" | UI_KIND="$kind" UI_VALUE="$value" UI_WHICH="$which" UI_CHECKED="$checked" awk -F '\t' '
     BEGIN { kind = ENVIRON["UI_KIND"]; value = ENVIRON["UI_VALUE"]; which = ENVIRON["UI_WHICH"]; checked = ENVIRON["UI_CHECKED"] }
     # No early exit: the producer must not die of SIGPIPE under pipefail.
-    which == "first" && match_bounds != "" { next }
     $7 <= $5 || $8 <= $6 { next }
     checked != "" && $11 != checked { next }
     (kind == "text" && $1 == value) || (kind == "text~" && index($1, value)) ||
     (kind == "desc" && $3 == value) || (kind == "desc~" && index($3, value)) ||
-    (kind == "id" && $2 == value) { match_bounds = $5 " " $6 " " $7 " " $8 }
+    (kind == "id" && $2 == value) {
+      # The topmost window with a match wins; within it, the first (or last) match.
+      if (match_bounds == "" || $13 > best || ($13 == best && which == "last")) {
+        match_bounds = $5 " " $6 " " $7 " " $8
+        best = $13
+      }
+    }
     END { if (match_bounds == "") exit 1; print match_bounds }
   '
 }
@@ -241,7 +260,7 @@ ui_next_evidence() {
 # into the given host path.
 ui_dump_to() {
   local output="$1"
-  device_adb shell "uiautomator dump $UI_REMOTE_XML >/dev/null 2>&1; cat $UI_REMOTE_XML; rm -f $UI_REMOTE_XML" \
+  device_adb shell "uiautomator dump --windows $UI_REMOTE_XML >/dev/null 2>&1; cat $UI_REMOTE_XML; rm -f $UI_REMOTE_XML" \
     | tr -d '\r' > "$output" 2>/dev/null || return 1
   grep -F '<hierarchy' "$output" >/dev/null 2>&1
 }
