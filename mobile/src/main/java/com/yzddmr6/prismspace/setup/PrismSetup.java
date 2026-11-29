@@ -8,6 +8,7 @@ import android.app.ProgressDialog;
 import android.content.Intent;
 import android.provider.Settings;
 
+import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.yzddmr6.prismspace.prism.compose.nav.SystemAppPickerPrompt;
@@ -43,6 +44,11 @@ public class PrismSetup {
 				(context, result) -> showRootSetupResult(context, progress, result));
 	}
 
+	/** The space-state precheck refused creation before any channel was resolved. */
+	public static void showPrivilegedSetupRefused(final Activity activity, final CreateSpaceResult result) {
+		showRootSetupResult(activity, null, result);
+	}
+
 	/** The button's channel could not be obtained: say which, and never fall back to the other one. */
 	public static void showPrivilegedChannelUnavailable(final Activity activity, final PrivilegedResolution.Unavailable.Reason reason) {
 		if (reason == PrivilegedResolution.Unavailable.Reason.ShizukuNotAuthorized) {
@@ -63,7 +69,7 @@ public class PrismSetup {
 			Analytics.$().event("setup_prism_root_skipped").withRaw("reason", "existing_profile").send();
 	}
 
-	private static void showRootSetupResult(final Activity activity, final ProgressDialog progress,
+	private static void showRootSetupResult(final Activity activity, final @Nullable ProgressDialog progress,
 	                                        final CreateSpaceResult result) {
 		final RootSetupPresentation presentation = RootSetupResultMapping.presentation(result);
 		if (presentation.getOutcome() == RootSetupUiOutcome.Success) {
@@ -85,7 +91,7 @@ public class PrismSetup {
 		}
 	}
 
-	private static void dismissProgressAndShowError(final Activity activity, final ProgressDialog progress,
+	private static void dismissProgressAndShowError(final Activity activity, final @Nullable ProgressDialog progress,
 	                                                final int stage, final CreateSpaceResult result) {
 		dismissProgress(progress);
 		final String specificFailure = ProvisioningFeedbackBridge.specificRootSetupFailure(activity, result);
@@ -94,8 +100,8 @@ public class PrismSetup {
 		Dialogs.buildAlert(activity, null, message).withOkButton(null).show();
 	}
 
-	private static void dismissProgress(final ProgressDialog progress) {
-		if (progress.isShowing()) progress.dismiss();
+	private static void dismissProgress(final @Nullable ProgressDialog progress) {
+		if (progress != null && progress.isShowing()) progress.dismiss();
 	}
 
 	private static void showPromptForProfileManualRemoval(final Activity activity, final @StringRes int message) {

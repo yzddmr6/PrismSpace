@@ -18,6 +18,7 @@ import com.yzddmr6.prismspace.setup.PrismSetup
 import com.yzddmr6.prismspace.setup.SetupViewModel
 import com.yzddmr6.prismspace.util.Activities
 import com.yzddmr6.prismspace.prism.compose.space.ChannelSource
+import com.yzddmr6.prismspace.prism.compose.space.CreateSpaceResult
 import com.yzddmr6.prismspace.prism.compose.space.PrivilegedExecutorProvider
 import com.yzddmr6.prismspace.prism.compose.space.PrivilegedResolution
 import com.yzddmr6.prismspace.prism.compose.space.PrivilegedTransport
@@ -125,11 +126,19 @@ class SetupController(
      */
     private fun createWithPrivilege(transport: PrivilegedTransport) {
         val host = Activities.findActivityFrom(activity) ?: return
+        val context = activity.applicationContext
         activity.lifecycleScope.launch {
-            when (val resolution = PrivilegedExecutorProvider.get(activity).resolve(ChannelSource.Button(transport))) {
-                is PrivilegedResolution.Ready -> PrismSetup.startPrivilegedSetup(host, resolution.shell)
-                is PrivilegedResolution.Unavailable -> PrismSetup.showPrivilegedChannelUnavailable(host, resolution.reason)
-                PrivilegedResolution.NotApplicable -> Unit   // unreachable: a button always names its channel
+            val start = startPrivilegedCreate(
+                preflight = { SpaceStateRepository(context).preflightCreate() },
+                resolve = { PrivilegedExecutorProvider.get(context).resolve(ChannelSource.Button(transport)) },
+            )
+            when (start) {
+                is PrivilegedCreateStart.Refused -> PrismSetup.showPrivilegedSetupRefused(host, start.result)
+                is PrivilegedCreateStart.Resolved -> when (val resolution = start.resolution) {
+                    is PrivilegedResolution.Ready -> PrismSetup.startPrivilegedSetup(host, resolution.shell)
+                    is PrivilegedResolution.Unavailable -> PrismSetup.showPrivilegedChannelUnavailable(host, resolution.reason)
+                    PrivilegedResolution.NotApplicable -> Unit   // unreachable: a button always names its channel
+                }
             }
         }
     }
@@ -320,6 +329,29 @@ internal fun setupConvergenceAction(snapshot: com.yzddmr6.prismspace.prism.compo
         SetupConvergenceAction.Finish
     remainingMs <= 0L -> SetupConvergenceAction.Recover
     else -> SetupConvergenceAction.Wait
+}
+
+/** Outcome of the step before the privileged create transaction. */
+internal sealed interface PrivilegedCreateStart {
+    /** The space-state precheck already refuses creation; no channel was resolved. */
+    data class Refused(val result: CreateSpaceResult) : PrivilegedCreateStart
+    data class Resolved(val resolution: PrivilegedResolution) : PrivilegedCreateStart
+}
+
+/**
+ * Cheap precondition first, prompt second: the button's channel is resolved (su / Shizuku prompt)
+ * only when the fresh space state still allows creating. The engine repeats its own checks inside
+ * the transaction; this only keeps a certain refusal from being preceded by an authorization prompt.
+ */
+internal suspend fun startPrivilegedCreate(
+    preflight: suspend () -> SpaceState?,
+    resolve: suspend () -> PrivilegedResolution,
+): PrivilegedCreateStart {
+    val state = preflight() ?: return PrivilegedCreateStart.Refused(CreateSpaceResult.StateRefreshFailed)
+    if (!SpaceStateClassifier.ownProfileAbsent(state)) {
+        return PrivilegedCreateStart.Refused(CreateSpaceResult.BlockedByState(state))
+    }
+    return PrivilegedCreateStart.Resolved(resolve())
 }
 
 /** Compose-friendly UI state derived from [SetupViewModel]. */
