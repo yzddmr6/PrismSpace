@@ -1,0 +1,3 @@
+# Destructive user-layer smoke: drives the real UI through create (system wizard), clone,
+# open, freeze, pause/resume and delete. Ends with no dual space.
+user-layer-smoke
