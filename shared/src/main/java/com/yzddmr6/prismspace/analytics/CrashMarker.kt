@@ -17,6 +17,7 @@ import java.util.TimeZone
  * before the write drains — so the crash snapshot (full stack included) is written to disk
  * directly, before chaining to the original handler. The next launch surfaces the marker as a
  * send-diagnostics prompt, and any diagnostics export attaches it while pending.
+ * The marker lives in device-protected storage (see [diagnosticsDir]).
  */
 object CrashMarker {
     private const val DIR = "diagnostics"
@@ -50,7 +51,15 @@ object CrashMarker {
         clearIn(diagnosticsDir(context))
     }
 
-    internal fun diagnosticsDir(context: Context): File = File(context.filesDir, DIR)
+    /**
+     * The single location for record / flush / pending / clear: device-protected storage, writable
+     * before the user is unlocked, so a crash during a locked boot still leaves its scene. The old
+     * credential-encrypted location is intentionally neither read nor migrated (transient file).
+     */
+    internal fun diagnosticsDir(context: Context): File = File(deviceProtected(context).filesDir, DIR)
+
+    internal fun deviceProtected(context: Context): Context =
+        if (context.isDeviceProtectedStorage) context else context.createDeviceProtectedStorageContext()
 
     internal fun stash(snapshot: String) {
         stashed = snapshot

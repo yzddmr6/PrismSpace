@@ -14,6 +14,9 @@ import android.util.Log
 import com.yzddmr6.prismspace.bridge.BridgeCommand
 import com.yzddmr6.prismspace.bridge.Bridge
 import com.yzddmr6.prismspace.bridge.BridgeDispatcher
+import com.yzddmr6.prismspace.bridge.BridgeErrorCategory
+import com.yzddmr6.prismspace.bridge.BridgeExecutionException
+import com.yzddmr6.prismspace.bridge.BridgeLockPolicy
 import com.yzddmr6.prismspace.bridge.BridgeTargets
 import com.yzddmr6.prismspace.bridge.BridgePorts
 import com.yzddmr6.prismspace.bridge.BridgeWire
@@ -21,6 +24,7 @@ import com.yzddmr6.prismspace.bridge.Ping
 import com.yzddmr6.prismspace.bridge.EstablishBackwardGrant
 import com.yzddmr6.prismspace.util.UserHandles
 import com.yzddmr6.prismspace.analytics.DiagnosticLog
+import com.yzddmr6.prismspace.util.CredentialStorage
 import com.yzddmr6.prismspace.util.DevicePolicies
 import com.yzddmr6.prismspace.util.OwnerUser
 import com.yzddmr6.prismspace.util.ProfileUser
@@ -52,6 +56,15 @@ class ShuttleProvider: ContentProvider() {
 				val response = callWithTransientRetry(context, uri, command)
 				ShuttleOutcome.Value(BridgeWire.decode(command, response))
 			} catch (error: RuntimeException) {
+				if (error is BridgeExecutionException && error.bridgeError.category == BridgeErrorCategory.UserLocked) {
+					// The serving side found its user credential-locked: the same availability
+					// boundary the pre-call gate classifies, observed from the other side.
+					DiagnosticLog.i(
+						TAG,
+						"Bridge call skipped operation=${command.id} targetUser=$targetUser cause=$PROFILE_UNAVAILABLE servingUserLocked=true",
+					)
+					return ShuttleOutcome.Skipped(PROFILE_UNAVAILABLE)
+				}
 				val permissionGranted = isReady(context, target)
 				val cause = classifyShuttleNotReadyCause(error, permissionGranted)
 				if (cause != null) {
@@ -266,6 +279,10 @@ class ShuttleProvider: ContentProvider() {
 			return BridgeWire.invalidRequest(method, "missing typed bridge command")
 		}
 		if (method != command.id) return BridgeWire.invalidRequest(command.id, "method=$method")
+		// Callers gate on the target being unlocked, but this provider is directBootAware and must not
+		// rely on that: a locked serving user answers with a classified refusal, never a CE access.
+		if (!BridgeLockPolicy.servableWhileLocked(command) && CredentialStorage.skipWhenLocked(context, "bridge_call:${command.id}"))
+			return BridgeWire.userLocked(command.id)
 		val token = Binder.clearCallingIdentity()
 		return try {
 			BridgeDispatcher.dispatch(context, command)

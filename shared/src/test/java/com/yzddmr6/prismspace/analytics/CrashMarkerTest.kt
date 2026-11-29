@@ -1,11 +1,16 @@
 package com.yzddmr6.prismspace.analytics
 
+import android.content.Context
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.Mockito.`when`
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
+import org.mockito.Mockito.verify
 import java.io.File
 import java.nio.file.Files
 
@@ -78,5 +83,50 @@ class CrashMarkerTest {
         val dir = tempDir()
         CrashMarker.writeTo(dir, "   ")
         assertNull(CrashMarker.pendingIn(dir))
+    }
+
+    /** A credential-encrypted context whose files dir must never be touched, backed by a DE context. */
+    private fun ceContextBackedBy(deFiles: File): Pair<Context, Context> {
+        val de = mock(Context::class.java)
+        `when`(de.isDeviceProtectedStorage).thenReturn(true)
+        `when`(de.filesDir).thenReturn(deFiles)
+        val ce = mock(Context::class.java)
+        `when`(ce.isDeviceProtectedStorage).thenReturn(false)
+        `when`(ce.createDeviceProtectedStorageContext()).thenReturn(de)
+        return ce to de
+    }
+
+    @Test fun diagnosticsDirResolvesThroughDeviceProtectedContext() {
+        val deFiles = tempDir()
+        val (ce, de) = ceContextBackedBy(deFiles)
+
+        assertEquals(File(deFiles, "diagnostics"), CrashMarker.diagnosticsDir(ce))
+        verify(ce, never()).filesDir
+
+        // Already device-protected: used as-is, no second conversion.
+        assertEquals(File(deFiles, "diagnostics"), CrashMarker.diagnosticsDir(de))
+        verify(de, never()).createDeviceProtectedStorageContext()
+    }
+
+    @Test fun recordPendingClearAndFlushShareTheDeviceProtectedLocation() {
+        val deFiles = tempDir()
+        val (ce, _) = ceContextBackedBy(deFiles)
+        val marker = File(File(deFiles, "diagnostics"), "pending-crash.txt")
+        CrashMarker.clear(ce)
+
+        CrashMarker.record(ce, "locked-boot", IllegalStateException("locked boom"))
+        assertTrue(marker.isFile)
+        assertTrue(CrashMarker.pending(ce)!!.contains("locked-boot"))
+
+        CrashMarker.clear(ce)
+        assertFalse(marker.exists())
+        assertNull(CrashMarker.pending(ce))
+
+        CrashMarker.record(null, "pre-context", RuntimeException("early"))
+        CrashMarker.flushStashed(ce)
+        assertTrue(CrashMarker.pending(ce)!!.contains("pre-context"))
+        CrashMarker.clear(ce)
+
+        verify(ce, never()).filesDir
     }
 }

@@ -6,13 +6,23 @@ import com.yzddmr6.prismspace.analytics.DiagnosticLog
 import com.yzddmr6.prismspace.provisioning.SystemAppPolicyRuntime
 import com.yzddmr6.prismspace.util.Users
 
-enum class BridgeErrorCategory { HandlerUnavailable, InvalidRequest, ExecutionFailed }
+enum class BridgeErrorCategory { HandlerUnavailable, InvalidRequest, ExecutionFailed, UserLocked }
 
 data class BridgeError(val category: BridgeErrorCategory, val operation: String, val message: String)
 
 class BridgeExecutionException(val bridgeError: BridgeError) : RuntimeException(
     "${bridgeError.category}: ${bridgeError.operation}: ${bridgeError.message}",
 )
+
+/**
+ * Which commands the serving side may execute while its user is still credential-locked. Handlers
+ * behind every other command read or write credential-encrypted storage (preferences, ledgers,
+ * MediaStore, diagnostics files) somewhere on their path, so they are refused with
+ * [BridgeErrorCategory.UserLocked] instead of failing deep inside the handler.
+ */
+internal object BridgeLockPolicy {
+    fun servableWhileLocked(command: BridgeCommand<*>): Boolean = command == Ping
+}
 
 internal object BridgeDispatcher {
     fun dispatch(context: Context, command: BridgeCommand<*>): Bundle = try {
@@ -226,6 +236,12 @@ internal object BridgeWire {
             ),
         )
         return command.decodeResult(response)
+    }
+
+    fun userLocked(operation: String): Bundle = Bundle().apply {
+        putString(ERROR_CATEGORY, BridgeErrorCategory.UserLocked.name)
+        putString(ERROR_OPERATION, operation)
+        putString(ERROR_MESSAGE, "serving user is not unlocked")
     }
 
     fun invalidRequest(operation: String, message: String): Bundle = Bundle().apply {
