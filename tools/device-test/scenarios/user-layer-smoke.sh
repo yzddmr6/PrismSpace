@@ -362,6 +362,14 @@ step_reset() {
   step_begin a-reset "bring the device to no dual space through the app"
   local -a ids=()
   local id
+  # A system wizard left over from an earlier, interrupted creation resurfaces above
+  # PrismSpace on HyperOS. It belongs to no flow of this run: close it (recorded).
+  local activities
+  activities="$(device_adb shell dumpsys activity activities | prism_trim_cr)"
+  if [[ "$activities" == *"com.android.managedprovisioning/"* ]]; then
+    device_adb shell am force-stop com.android.managedprovisioning >/dev/null
+    fact stale_provisioning_wizard "force-stopped com.android.managedprovisioning before the run"
+  fi
   while IFS= read -r id; do ids+=("$id"); done < <(managed_profiles_of_parent)
   record_user_facts
   fact managed_profiles_before "${ids[*]:-none}"
