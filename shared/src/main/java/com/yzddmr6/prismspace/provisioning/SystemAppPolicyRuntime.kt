@@ -356,7 +356,7 @@ internal class SystemAppPolicyEngine(
             clock = SystemClock::elapsedRealtime,
         )
         DiagnosticLog.i(TAG, "policy_parent_critical_only reason=${reason.name.lowercase()}")
-        return engine.converge(reason, provisionState = FIRST_COMPLETED_POST_PROVISION_STATE)
+        return engine.converge(reason, provisionState = ProvisionProgress.FIRST_COMPLETED)
     }
 
     private fun engine(context: Context, policies: DevicePolicies) = SystemAppPolicyEngine(
@@ -370,9 +370,8 @@ internal class SystemAppPolicyEngine(
 
     /** Same default-preference key the engine module's provisioning state machine owns. */
     private fun provisionState(context: Context): Int =
-        @Suppress("DEPRECATION") PreferenceManager.getDefaultSharedPreferences(context).getInt(PREF_KEY_PROVISION_STATE, 0)
+        @Suppress("DEPRECATION") PreferenceManager.getDefaultSharedPreferences(context).getInt(ProvisionProgress.KEY, ProvisionProgress.NONE)
 
-    private const val PREF_KEY_PROVISION_STATE = "provision.state"
     private const val TAG = "Prism.SysAppPolicy"
 }
 

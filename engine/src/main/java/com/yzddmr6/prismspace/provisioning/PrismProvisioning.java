@@ -82,20 +82,12 @@ import java.util.function.Supplier;
  */
 public class PrismProvisioning extends IntentService {
 
-	/**
-	 * Provision state:
-	 *   1 - Managed profile provision (stock) is completed
-	 *   2 - PrismSpace provision is started, POST_PROVISION_REV - PrismSpace provision is completed.
-	 *   [3,POST_PROVISION_REV> - PrismSpace provision is completed in previous version, but needs re-performing in this version.
-	 *   POST_PROVISION_REV - PrismSpace provision is up-to-date, nothing to do.
-	 */
-	private static final String PREF_KEY_PROVISION_STATE = "provision.state";
+	/** Provision state: the value ranges are defined once, in {@link ProvisionProgress} (shared with the bridge). */
+	private static final String PREF_KEY_PROVISION_STATE = ProvisionProgress.KEY;
 	/** Provision type: 0 (default) - Managed provisioning, 1 - Manual provisioning */
 	private static final String PREF_KEY_PROFILE_PROVISION_TYPE = "profile.provision.type";
 	/** The revision for post-provisioning. Increase this const value if post-provisioning needs to be re-performed after upgrade. */
 	private static final int POST_PROVISION_REV = 15;
-	/** States below this value describe a fresh or still-running initial provisioning transaction. */
-	private static final int FIRST_COMPLETED_POST_PROVISION_REV = 3;
 	private static final String AFFILIATION_ID = "com.yzddmr6.prismspace";
 	private static final String SCHEME_PACKAGE = "package";
 
@@ -176,9 +168,14 @@ public class PrismProvisioning extends IntentService {
 		} else Analytics.$().event("profile_post_provision_start").send();
 
 		Log.d(TAG, "Start post-provisioning.");
+		// A failed step keeps the progress at STARTED, so "continue setup" (or the redelivered completion)
+		// runs it again; it never blocks enabling the profile, which is what makes the space reachable to repair.
+		String failedStep = null;
 		try {
 			startProfileOwnerPostProvisioning(context, policies);
 		} catch (final Exception e) {
+			failedStep = "post_provisioning";
+			DiagnosticLog.INSTANCE.e(TAG, "post_provision step failed stage=post_provisioning", e);
 			Analytics.$().event("profile_post_provision_error").with(Analytics.Param.ITEM_NAME, e.toString()).send();
 			Analytics.$().report(e);
 		}
@@ -188,6 +185,7 @@ public class PrismProvisioning extends IntentService {
 		try {
 			SystemAppPolicyRuntime.converge(context, policies, ConvergeReason.Provision, provisionState);
 		} catch (final RuntimeException e) {
+			if (failedStep == null) failedStep = "system_app_policy";
 			DiagnosticLog.INSTANCE.e(TAG, "System app policy convergence failed during provisioning", e);
 			Analytics.$().report(e);
 		}
@@ -199,9 +197,25 @@ public class PrismProvisioning extends IntentService {
 			Log.d(TAG, "Enable profile now.");
 			policies.execute(DevicePolicyManager::setProfileEnabled);
 		}
+		// This process's view of "the dual space" (Users.profile) depends on the enabled state just changed.
+		boolean enabled;
+		try {
+			Users.refreshUsers(context);
+			enabled = Users.isCurrentProfileEnabled(context);
+		} catch (final RuntimeException e) {	// Unreadable: completion is not recorded on a guess.
+			DiagnosticLog.INSTANCE.w(TAG, "profile enabled fact unreadable after provisioning", e);
+			enabled = false;
+		}
+		if (! mayRecordCompletion(failedStep, enabled)) {
+			DiagnosticLog.INSTANCE.w(TAG, "post_provision incomplete manual=" + is_manual_setup + " failed="
+					+ (failedStep != null ? failedStep : "-") + " enabled=" + enabled + " state=" + ProvisionProgress.STARTED, null);
+			if (is_manual_setup) finishByLaunchingOwnerUser(context);
+			return;
+		}
 		Analytics.$().event("profile_post_provision_done").send();
 
-		prefs.edit().putInt(PREF_KEY_PROVISION_STATE, POST_PROVISION_REV).apply();
+		final boolean committed = prefs.edit().putInt(PREF_KEY_PROVISION_STATE, POST_PROVISION_REV).commit();
+		DiagnosticLog.INSTANCE.i(TAG, "post_provision complete manual=" + is_manual_setup + " revision=" + POST_PROVISION_REV + " committed=" + committed);
 
 		// ManagedProvisioning owns the normal task hand-off. Starting the parent UI from this profile
 		// activity races with the system restoring the original task, so only historical manual setup
@@ -215,6 +229,11 @@ public class PrismProvisioning extends IntentService {
 			DiagnosticLog.INSTANCE.e(TAG, "Failed to launch main activity in owner user.", null);
 			Toasts.show(context, R.string.toast_setup_complete, Toast.LENGTH_LONG);
 		}
+	}
+
+	/** Completion is recorded only when every step succeeded and the profile is observed enabled. */
+	static boolean mayRecordCompletion(final @Nullable String failedStep, final boolean profileEnabled) {
+		return failedStep == null && profileEnabled;
 	}
 
 	static boolean shouldRunProfilePostProvisioning(final @Nullable String action, final int state, final int revision) {
@@ -234,7 +253,7 @@ public class PrismProvisioning extends IntentService {
 				startProfileOwnerPostProvisioning(context, policies);
 				final boolean committed = prefs.edit().putInt(PREF_KEY_PROVISION_STATE, POST_PROVISION_REV).commit();
 				DiagnosticLog.INSTANCE.i(TAG, "post_provision_migration done from=" + state + " to=" + POST_PROVISION_REV + " committed=" + committed);
-			} else if (state < FIRST_COMPLETED_POST_PROVISION_REV) {
+			} else if (! ProvisionProgress.isCompleted(state)) {
 				Log.i(TAG, "Initial profile provisioning owns state " + state + "; skipping incremental migration.");
 			} else Log.i(TAG, "Post-provision migration already current at " + state);
 			// System app availability is a runtime invariant, not a migration: the policy keeps critical
@@ -249,17 +268,17 @@ public class PrismProvisioning extends IntentService {
 	}
 
 	static boolean shouldConvergeIncrementally(final int state) {
-		return state >= FIRST_COMPLETED_POST_PROVISION_REV;
+		return ProvisionProgress.isCompleted(state);
 	}
 
 	static boolean shouldRunOneTimePostProvisionMigration(final int state, final int revision) {
-		return state >= FIRST_COMPLETED_POST_PROVISION_REV && state < revision;
+		return ProvisionProgress.needsMigration(state, revision);
 	}
 
 	/** Manual-equivalent steps belong to convergence for any profile whose initial provisioning never
 	 *  completed, not only for profiles explicitly marked as manually provisioned. */
 	static boolean shouldRunManualProvisioningExtras(final int provisionType, final int provisionState) {
-		return provisionType == 1 || provisionState < FIRST_COMPLETED_POST_PROVISION_REV;
+		return provisionType == 1 || ! ProvisionProgress.isCompleted(provisionState);
 	}
 
 	static boolean shouldAdvanceRevisionAfterExplicitRepair(final boolean runningInParent,
@@ -335,9 +354,15 @@ public class PrismProvisioning extends IntentService {
 				setupLauncherActivityInPrism(context);
 				retireConvergeTrampoline(context);
 				final int state = prefs.getInt(PREF_KEY_PROVISION_STATE, 0);
-				if (shouldAdvanceRevisionAfterExplicitRepair(owner, state, POST_PROVISION_REV)
-						&& ! prefs.edit().putInt(PREF_KEY_PROVISION_STATE, POST_PROVISION_REV).commit())
-					throw new IllegalStateException("Failed to persist completed profile repair revision");
+				if (shouldAdvanceRevisionAfterExplicitRepair(owner, state, POST_PROVISION_REV)) {
+					// Every step above threw on failure; the last condition of completion is an enabled profile.
+					Users.refreshUsers(context);
+					if (! Users.isCurrentProfileEnabled(context))
+						throw new IllegalStateException("Repair finished but the profile is not enabled; completion not recorded");
+					if (! prefs.edit().putInt(PREF_KEY_PROVISION_STATE, POST_PROVISION_REV).commit())
+						throw new IllegalStateException("Failed to persist completed profile repair revision");
+					DiagnosticLog.INSTANCE.i(TAG, "post_provision complete route=repair from=" + state + " revision=" + POST_PROVISION_REV);
+				}
 			}
 	}
 

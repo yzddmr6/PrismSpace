@@ -1,8 +1,5 @@
 package com.yzddmr6.prismspace.provisioning
 
-/** Provision state at or above which the initial profile provisioning has completed once. */
-const val FIRST_COMPLETED_POST_PROVISION_STATE = 3
-
 enum class SystemAppStep { Enable, Unhide, Unsuspend, Hide, Suspend }
 
 data class PackagePlan(
@@ -57,7 +54,7 @@ fun planSystemAppTransitions(
 
 /** Existing completed spaces get a zero-diff seeding instead of the creation-time defaults. */
 fun needsPolicySeeding(provisionState: Int, storedStatus: SelectionStatus?): Boolean =
-    provisionState >= FIRST_COMPLETED_POST_PROVISION_STATE && storedStatus == null
+    ProvisionProgress.isCompleted(provisionState) && storedStatus == null
 
 /** True when [state] already satisfies [target]. */
 fun PackageState?.satisfies(target: TargetState): Boolean = when {
