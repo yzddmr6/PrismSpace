@@ -6,8 +6,11 @@ import com.yzddmr6.prismspace.failure.FailureReason
 import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.util.PrismLocale
 
-/** Unified feedback-channel currency. */
-data class ActionFeedback(val message: String, val isError: Boolean)
+/**
+ * Unified feedback-channel currency. [persistent] feedback (a batch's result summary) stays on screen
+ * until the user closes it: a batch may finish in under a second, and its counts are its result.
+ */
+data class ActionFeedback(val message: String, val isError: Boolean, val persistent: Boolean = false)
 
 /**
  * Resolver from a string-resource id (+ optional format args) to a localized string.
@@ -58,7 +61,7 @@ fun batchFreezeFeedback(frozen: Boolean, counts: BatchFreezeCounts, res: StringR
         else -> res(if (frozen) R.string.lz_vm_batch_freeze_partial else R.string.lz_vm_batch_unfreeze_partial, arrayOf(counts.done, counts.failed))
     }
     val policy = if (counts.policyRefused > 0) res(R.string.lz_vm_batch_freeze_policy, arrayOf(counts.policyRefused)) else null
-    return ActionFeedback(listOfNotNull(headline, policy).joinToString("\n"), isError = counts.failed > 0 || counts.policyRefused > 0)
+    return ActionFeedback(listOfNotNull(headline, policy).joinToString("\n"), isError = counts.failed > 0 || counts.policyRefused > 0, persistent = true)
 }
 
 /** Pure, truthful summary for the system-uninstaller queue. */
@@ -72,6 +75,7 @@ internal fun uninstallQueueFeedback(
         arrayOf(summary.succeeded, summary.cancelled, summary.timedOut + skipped),
     ),
     isError = summary.cancelled > 0 || summary.timedOut > 0 || skipped > 0,
+    persistent = true,
 )
 
 /** Pure: the queue stopped on a mid-run usability gate trip; unlaunched heads are counted as
@@ -88,6 +92,7 @@ internal fun uninstallAbortFeedback(
         queue.total - queue.outcomes.size + skipped,
     )),
     isError = true,
+    persistent = true,
 )
 
 /** Pure: batch-clone summary from real per-package results. Staged packages are "prepared" and the
@@ -108,5 +113,5 @@ internal fun batchCloneFeedback(counts: BatchCloneCounts, res: StringResolver): 
         else ->
             res(R.string.lz_vm_batch_clone_mixed, arrayOf(counts.installed, counts.prepared, counts.failed))
     }
-    return ActionFeedback(message, isError = counts.failed > 0)
+    return ActionFeedback(message, isError = counts.failed > 0, persistent = true)
 }

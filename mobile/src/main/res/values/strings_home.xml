@@ -22,6 +22,7 @@
     <string name="lz_home_task_send_files">Send files</string>
     <string name="lz_home_overview_title">Space overview</string>
     <string name="lz_home_overview_clones">%1$d clones</string>
+    <string name="lz_home_overview_separator">,\u0020</string>
     <string name="lz_home_recent_transfer">Latest transfer</string>
     <string name="lz_home_no_transfer">No transfers yet</string>
     <string name="lz_home_device_version">Device &amp; version</string>

@@ -11,6 +11,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.ui.res.stringResource
+import com.yzddmr6.prismspace.mobile.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -104,10 +107,16 @@ fun PrismNavHost(navController: NavHostController) {
 
     val snackbarHostState = remember { SnackbarHostState() }
     val feedback by AppFeedbackBus.feedback.collectAsState()
+    val dismissLabel = stringResource(R.string.fail_dismiss)
     LaunchedEffect(feedback) {
         val f = feedback
         if (f != null) {
-            if (f.message.isNotBlank()) snackbarHostState.showSnackbar(f.message)
+            // A batch summary stays until closed; other feedback is a short confirmation.
+            if (f.message.isNotBlank()) {
+                if (f.persistent) snackbarHostState.showSnackbar(f.message, actionLabel = dismissLabel,
+                    duration = SnackbarDuration.Indefinite)
+                else snackbarHostState.showSnackbar(f.message)
+            }
             AppFeedbackBus.consume()
         }
     }

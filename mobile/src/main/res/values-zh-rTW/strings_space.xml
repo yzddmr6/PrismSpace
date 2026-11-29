@@ -27,6 +27,7 @@
     <string name="lz_space_batch_uninstall_confirm">解除安裝</string>
     <string name="lz_space_batch_clone_title">為 %1$d 個應用程式新增分身？</string>
     <string name="lz_space_batch_clone_body">將依目前的權限模式，依序為選取的 %1$d 個應用程式新增分身。一般模式會逐一複製安裝套件，之後需要在雙開空間中確認安裝。</string>
+    <string name="lz_space_batch_nothing">這裡沒有可以批次管理的應用程式：系統應用程式只能在各自的列上逐一管理。</string>
     <string name="lz_space_batch_clone_confirm">開始新增</string>
     <string name="lz_space_dialog_cancel">取消</string>
 

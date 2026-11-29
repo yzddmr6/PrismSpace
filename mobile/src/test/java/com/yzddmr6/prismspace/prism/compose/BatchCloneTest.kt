@@ -148,6 +148,12 @@ class BatchCloneTest {
         assertTrue(fb.isError)
     }
 
+    // clone-add: the result must be visible; a run that ends in under a second must not take it away.
+    @Test fun theBatchSummaryStaysUntilClosed() {
+        assertTrue(batchCloneFeedback(BatchCloneCounts(prepared = 0, installed = 2, failed = 0)).persistent)
+        assertTrue(batchCloneFeedback(BatchCloneCounts(prepared = 3, installed = 0, failed = 1)).persistent)
+    }
+
     @Test fun installedCopies() {
         assertEquals("已为 2 个应用添加分身", batchCloneFeedback(BatchCloneCounts(0, 2, 0)).message)
         assertEquals("已为 2 个应用添加分身，1 个失败", batchCloneFeedback(BatchCloneCounts(0, 2, 1)).message)

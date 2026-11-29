@@ -658,7 +658,9 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
      *  current domain snapshot. */
     fun enterMultiSelect(domain: List<SpaceRow>) {
         if (_uiState.value.calculating || _uiState.value.batchProgress != null) return
-        val state = MultiSelect.enterEmpty(domain) ?: return
+        // Nothing batchable (only system apps are listed): the tap says why instead of doing nothing.
+        val state = MultiSelect.enterEmpty(domain) ?: return AppFeedbackBus.emit(ActionFeedback(
+            PrismLocale.wrap(getApplication()).getString(R.string.lz_space_batch_nothing), isError = false))
         _uiState.value = _uiState.value.copy(selectedPkgs = state.selected, multiSelectDomain = state.domain)
     }
 

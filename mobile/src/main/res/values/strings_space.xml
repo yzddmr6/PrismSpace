@@ -27,6 +27,7 @@
     <string name="lz_space_batch_uninstall_confirm">Uninstall</string>
     <string name="lz_space_batch_clone_title">Add clones of %1$d apps?</string>
     <string name="lz_space_batch_clone_body">Clones of the %1$d selected apps are added one by one in the current permission mode. In Normal mode the install packages are copied one by one and you confirm each install in the dual space.</string>
+    <string name="lz_space_batch_nothing">Nothing here can be managed in a batch: system apps are managed one at a time from their own row.</string>
     <string name="lz_space_batch_clone_confirm">Add</string>
     <string name="lz_space_dialog_cancel">Cancel</string>
 

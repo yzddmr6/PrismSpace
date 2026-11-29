@@ -66,6 +66,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -376,6 +377,11 @@ fun SpaceScreen() {
 
     // Add-clone sheet: confirm → running step → installed / prepared; a failure goes to the carrier.
     val cloneSheet by vm.cloneSheet.collectAsState()
+    // A sheet takes the user's attention away from the search box: leave it unfocused, so closing the
+    // sheet does not hand focus back and reopen the keyboard over the list and the failure card.
+    val focusManager = LocalFocusManager.current
+    val sheetShown = selectedRow != null || cloneSheet != null
+    LaunchedEffect(sheetShown) { if (sheetShown) focusManager.clearFocus(force = true) }
     cloneSheet?.let { sheet ->
         CloneSheet(
             state = sheet,
