@@ -2,7 +2,7 @@
 <resources>
     <!-- PrismProfileEntryScreen (profile-side entry) -->
     <string name="lz_pf_entry_hero_title_warn">PrismSpace not ready</string>
-    <string name="lz_pf_entry_hero_body_warn">This work profile has not granted PrismSpace management permission. Please reconfigure it in the main space.</string>
+    <string name="lz_pf_entry_hero_body_warn">PrismSpace does not manage this space, so nothing here can be used. Go back to PrismSpace in the main space to check the dual space.</string>
     <string name="lz_pf_entry_hero_tag_warn">Error</string>
     <string name="lz_pf_entry_footer">Management and settings should be done in the main space PrismSpace app.</string>
     <string name="lz_pf_entry_topbar">Dual space</string>
@@ -24,7 +24,7 @@
     <!-- Foreground install in Normal mode -->
     <string name="lz_pf_install">Install</string>
     <string name="lz_pf_entry_pending_installs">Pending install</string>
-    <string name="lz_pf_entry_pending_ready">Package ready · Android asks you to confirm</string>
+    <string name="lz_pf_entry_pending_ready">Package ready · tap Install, then confirm in the system installer</string>
     <string name="lz_pf_install_success">Installed into the dual space.</string>
     <string name="lz_pf_install_source_need_perm">Allow this file app to install unknown apps, then return to PrismSpace and open the APK again.</string>
     <string name="lz_pf_install_use_prismspace">This system file app cannot be authorized for APK install. Tap Install here to continue with PrismSpace.</string>
@@ -35,11 +35,11 @@
     <string name="lz_pf_delete_title">Delete this dual space</string>
     <string name="lz_pf_delete_summary">Deletes this dual space with all its clones and data right here; no connection to the main space is needed.</string>
     <string name="lz_pf_delete_not_owner_title">It cannot be deleted here</string>
-    <string name="lz_pf_delete_not_owner_body">PrismSpace does not manage this work profile, so it cannot delete it. In system settings, choose \"Remove work profile\" under Accounts or Work profile; the names of these entries differ between systems.</string>
+    <string name="lz_pf_delete_not_owner_body">PrismSpace does not manage this space, so it cannot delete it. In system settings, choose "Remove work profile" under Accounts or Work profile; the names of these entries differ between systems.</string>
     <string name="lz_pf_open_system_settings">Open system settings</string>
     <string name="lz_pf_conn_checking">Checking the connection to the main space…</string>
     <string name="lz_pf_conn_ok">Connected to the main space</string>
-    <string name="lz_pf_conn_ok_summary">The main space can manage the clones here again.</string>
+    <string name="lz_pf_conn_ok_summary">The main space can manage the clones here.</string>
     <string name="lz_pf_conn_down">Not connected to the main space yet</string>
     <string name="lz_pf_conn_down_summary">Go back to the main space and tap \"Reconnect dual space\" to try again.</string>
 </resources>

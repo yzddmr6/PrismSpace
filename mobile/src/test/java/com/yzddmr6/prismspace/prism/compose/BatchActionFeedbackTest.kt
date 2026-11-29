@@ -10,27 +10,27 @@ import org.junit.Test
 class BatchActionFeedbackTest {
 
     @Test fun freezeAllSuccess() {
-        assertEquals(ActionFeedback("已冻结 3 个应用", false),
+        assertEquals(ActionFeedback("已冻结 3 个分身", false),
             batchActionFeedback(BatchAction.Freeze, 3, 0))
     }
     @Test fun freezePartial() {
-        assertEquals(ActionFeedback("冻结完成: 成功 2, 失败 1", true),
+        assertEquals(ActionFeedback("已冻结 2 个分身，1 个失败", true),
             batchActionFeedback(BatchAction.Freeze, 2, 1))
     }
     @Test fun freezeAllFail() {
-        assertEquals(ActionFeedback("冻结完成: 成功 0, 失败 3", true),
+        assertEquals(ActionFeedback("已冻结 0 个分身，3 个失败", true),
             batchActionFeedback(BatchAction.Freeze, 0, 3))
     }
     @Test fun uninstallAllSuccess() {
-        assertEquals(ActionFeedback("正在卸载 4 个应用", false),
+        assertEquals(ActionFeedback("正在卸载 4 个分身", false),
             batchActionFeedback(BatchAction.Uninstall, 4, 0))
     }
     @Test fun uninstallPartial() {
-        assertEquals(ActionFeedback("卸载发起: 成功 3, 失败 2", true),
+        assertEquals(ActionFeedback("已发起卸载 3 个分身，2 个失败", true),
             batchActionFeedback(BatchAction.Uninstall, 3, 2))
     }
     @Test fun uninstallAllFail() {
-        assertEquals(ActionFeedback("卸载发起: 成功 0, 失败 1", true),
+        assertEquals(ActionFeedback("已发起卸载 0 个分身，1 个失败", true),
             batchActionFeedback(BatchAction.Uninstall, 0, 1))
     }
     @Test fun copyToDualIsNotCountableHere() {

@@ -2,39 +2,39 @@
 <resources>
     <!-- SettingsScreen.kt -->
     <string name="lz_set_title">Settings</string>
-    <string name="lz_set_run_mode">Run mode</string>
+    <string name="lz_set_run_mode">How clones are added</string>
     <string name="lz_set_check_update_title">Check for updates</string>
     <string name="lz_set_update_title">New version %1$s available</string>
     <string name="lz_set_update_download">Download</string>
     <string name="lz_set_update_later">Later</string>
-    <string name="lz_set_suspend_title">Pause all clones</string>
-    <string name="lz_set_suspend_summary">Clones cannot open while paused; apps and data are preserved</string>
-    <string name="lz_set_suspend_state_frozen">All eligible clones are paused. Turn this off to resume them.</string>
-    <string name="lz_set_suspend_state_mixed">Some clones are paused. Turn this on to pause all eligible clones.</string>
-    <string name="lz_set_suspend_state_unknown">Pause state is unavailable. Try refreshing.</string>
+    <string name="lz_set_suspend_title">Freeze all clones</string>
+    <string name="lz_set_suspend_summary">Frozen clones do not run and leave the home screen; their data is kept and you can unfreeze them any time</string>
+    <string name="lz_set_suspend_state_frozen">All clones are frozen. Turn this off to unfreeze them all.</string>
+    <string name="lz_set_suspend_state_mixed">Some clones are frozen. Turn this on to freeze the rest.</string>
+    <string name="lz_set_suspend_state_unknown">Whether the clones are frozen cannot be confirmed yet. Try again in a moment.</string>
     <string name="lz_set_repair_title">Repair dual space</string>
-    <string name="lz_set_repair_summary">Rebuilds the work profile connection; clones will close during the process</string>
+    <string name="lz_set_repair_summary">Restores the connection to the dual space</string>
     <string name="lz_set_create_title">Create dual space</string>
-    <string name="lz_set_create_summary">Create a new Android work profile for cloned apps</string>
-    <string name="lz_set_state_unavailable_title">Space status unavailable</string>
-    <string name="lz_set_provisioning_title">Setup in progress</string>
-    <string name="lz_set_provisioning_summary">Finish the visible Android work-profile setup before continuing.</string>
+    <string name="lz_set_create_summary">Creates a dual space on this phone to run your clones</string>
+    <string name="lz_set_state_unavailable_title">Cannot confirm the dual space state</string>
+    <string name="lz_set_provisioning_title">Creating the dual space</string>
+    <string name="lz_set_provisioning_summary">Finish the creation steps the system is showing first.</string>
     <string name="lz_set_resume_title">Resume dual space</string>
-    <string name="lz_set_resume_summary">Ask Android to turn off quiet mode for this work profile.</string>
+    <string name="lz_set_resume_summary">Asks the system to resume the dual space; it may ask you to confirm or unlock.</string>
     <string name="lz_set_unlock_title">Unlock dual space</string>
-    <string name="lz_set_unlock_summary">Open the dual-space entry so Android can show the work-profile credential challenge.</string>
+    <string name="lz_set_unlock_summary">Opens the dual space so the system can ask for the unlock password.</string>
     <string name="lz_set_reconnect_title">Reconnect dual space</string>
-    <string name="lz_set_reconnect_permission_denied">The cross-profile permission was denied. Open the dual-space entry to restore the connection.</string>
-    <string name="lz_set_reconnect_profile_unavailable">The profile is not currently reachable. Resume or unlock it, then reconnect.</string>
-    <string name="lz_set_reconnect_provider_unavailable">The profile bridge provider is unavailable. Open the dual-space entry to re-establish it.</string>
-    <string name="lz_set_reconnect_timed_out">The profile bridge timed out. Open the dual-space entry and retry.</string>
-    <string name="lz_set_reconnect_failed">The profile bridge failed. Open the dual-space entry to diagnose and reconnect it.</string>
-    <string name="lz_set_reconnect_not_checked">The profile bridge has not completed a successful check. Open the dual-space entry and retry.</string>
+    <string name="lz_set_reconnect_permission_denied">The dual space refused the connection. Tap to open PrismSpace in the dual space and restore it.</string>
+    <string name="lz_set_reconnect_profile_unavailable">The dual space is not available right now. Resume or unlock it first, then reconnect.</string>
+    <string name="lz_set_reconnect_provider_unavailable">PrismSpace in the dual space did not answer the connection request. Tap to open it and reconnect.</string>
+    <string name="lz_set_reconnect_timed_out">Connecting to the dual space timed out. Tap to open PrismSpace in the dual space and retry.</string>
+    <string name="lz_set_reconnect_failed">Connecting to the dual space failed. Tap to open PrismSpace in the dual space and reconnect.</string>
+    <string name="lz_set_reconnect_not_checked">The dual space has not been reached yet. Tap to open PrismSpace in the dual space and retry.</string>
     <string name="lz_set_reconnect_miui_hint">On Xiaomi/Redmi devices: if the connection keeps dropping, allow PrismSpace to auto-start and run in the background in system settings.</string>
     <string name="lz_set_ready_title">Dual space ready</string>
-    <string name="lz_set_ready_summary">Tap to view clone count and space details.</string>
+    <string name="lz_set_ready_summary">Tap to see the clone count and space details.</string>
     <string name="lz_set_delete_space_title">Delete dual space</string>
-    <string name="lz_set_delete_space_summary">Permanently removes the dual space and all clone data inside it</string>
+    <string name="lz_set_delete_space_summary">Permanently removes the dual space and the data of every clone in it</string>
     <string name="lz_set_export_logs_title">Export diagnostics</string>
     <string name="lz_set_export_logs_summary">Includes logs and device status, without file contents</string>
     <string name="lz_set_feedback_title">Feedback and discussion</string>
@@ -43,22 +43,22 @@
     <string name="lz_set_feedback_copy">Copy</string>
     <string name="lz_set_feedback_copied">WeChat account name copied</string>
     <string name="lz_set_about_title">About PrismSpace</string>
-    <string name="lz_set_about_summary">Project, version and open-source information</string>
+    <string name="lz_set_about_summary">Version and project introduction</string>
     <string name="lz_set_cancel">Cancel</string>
 
     <!-- ModeGuideSheet.kt -->
     <string name="lz_set_mode_normal_title">Normal mode</string>
-    <string name="lz_set_mode_normal_summary">No extra authorization needed; core cloning, launch, freeze and file transfer all work</string>
-    <string name="lz_set_mode_shizuku_summary">Enhances cloning and cross-user operations; requires a Shizuku service connection</string>
-    <string name="lz_set_mode_root_summary">Advanced repair and diagnostics; requires Root permission</string>
-    <string name="lz_set_shizuku_intro">Shizuku or Sui lets PrismSpace use privileged system APIs to enhance cloning and cross-user operations.</string>
-    <string name="lz_set_shizuku_step1">Step 1  Start Shizuku, or install and enable Sui in a supported Root environment.</string>
-    <string name="lz_set_shizuku_step2">Step 2  For Shizuku, pair through Wireless debugging or start it with ADB/Root. Sui is detected automatically after it is enabled.</string>
-    <string name="lz_set_shizuku_step3">Step 3  Return here and tap below to check the transport and grant authorization when requested.</string>
-    <string name="lz_set_shizuku_check_button">Check Shizuku / Sui</string>
+    <string name="lz_set_mode_normal_summary">Adding a clone copies the install package into the dual space and you confirm it in the system installer. No privilege is used.</string>
+    <string name="lz_set_mode_shizuku_summary">Adding a clone installs it directly via Shizuku; when a space is in trouble, Shizuku can delete it and check all spaces; when an app does not open normally, Shizuku starts it.</string>
+    <string name="lz_set_mode_root_summary">Adding a clone installs it directly via Root; when a space is in trouble, Root can delete it and check all spaces; when an app does not open normally, Root starts it.</string>
+    <string name="lz_set_shizuku_intro">Shizuku mode needs Shizuku (or Sui) running and allowing PrismSpace to use it.</string>
+    <string name="lz_set_shizuku_step1">Step 1  Open Shizuku and start its service; on a rooted device you can install and enable Sui instead.</string>
+    <string name="lz_set_shizuku_step2">Step 2  Shizuku starts through Wireless debugging or Root; follow the instructions in the Shizuku app. Sui is detected automatically once enabled.</string>
+    <string name="lz_set_shizuku_step3">Step 3  Come back here, tap the button below and allow PrismSpace when the authorization request appears.</string>
+    <string name="lz_set_shizuku_check_button">Check whether Shizuku is ready</string>
 
     <!-- AboutSheet.kt -->
-    <string name="lz_set_about_intro">A dual-space manager for Android. Built on top of the system work profile, it provides isolated runtime environments so the same app can run with multiple accounts in parallel, with data fully separated.</string>
+    <string name="lz_set_about_intro">A dual-space manager for Android. It uses the isolation built into the system to give apps a separate place to run, so the same app can be used with different accounts at the same time, with data kept apart.</string>
     <!-- Settings groups -->
     <string name="lz_set_group_space">Dual space</string>
     <string name="lz_set_group_clone_method">How clones are added</string>
@@ -66,8 +66,8 @@
     <string name="lz_set_group_support">Support</string>
     <string name="lz_set_group_danger">Danger zone</string>
     <string name="lz_set_system_apps_summary">View or add system apps in the dual space</string>
-    <string name="lz_set_suspend_disabled_locked">Unlock the dual space before changing this</string>
-    <string name="lz_set_suspend_disabled_bridge">Reconnect the dual space before changing this</string>
+    <string name="lz_set_suspend_disabled_locked">Unlock the dual space to manage this</string>
+    <string name="lz_set_suspend_disabled_bridge">Reconnect the dual space to manage this</string>
     <string name="lz_set_continue_title">Continue creating</string>
     <string name="lz_set_continue_summary">The dual space was not fully created. Finish the remaining steps; the dual space may open while this runs.</string>
     <string name="lz_set_recreate_title">Delete and create again</string>
@@ -80,14 +80,14 @@
     <string name="lz_space_action_healthy">The dual space is ready to use</string>
     <string name="lz_space_created">The dual space has been created</string>
     <string name="lz_set_leftover_title">Leftover space · user %1$d</string>
-    <string name="lz_set_leftover_hint">It takes the work profile slot and is not the dual space in use.</string>
+    <string name="lz_set_leftover_hint">It takes the dual-space slot and is not the dual space in use.</string>
     <string name="lz_set_cleanup">Clean up</string>
     <string name="lz_set_other_title">Other space · user %1$d</string>
-    <string name="lz_set_other_owned_hint">It takes the work profile slot; remove it in that app or in system settings.</string>
+    <string name="lz_set_other_owned_hint">It takes the dual-space slot; remove it in the app that manages it or in system settings.</string>
     <string name="lz_set_other_readonly_hint">PrismSpace never changes or deletes it.</string>
     <string name="lz_space_fact_disabled">not enabled</string>
     <string name="lz_space_fact_partial">creation unfinished</string>
-    <string name="lz_space_fact_invisible">not listed by the system profile list</string>
+    <string name="lz_space_fact_invisible">not shown in system settings</string>
     <string name="lz_space_fact_owner_prism">managed by PrismSpace</string>
     <string name="lz_space_fact_owner_none">no managing app</string>
     <string name="lz_space_fact_owner_unknown">managing app unknown</string>
@@ -96,13 +96,13 @@
     <string name="lz_space_kind_managed">work profile</string>
     <string name="lz_space_kind_clone">vendor app-twin space</string>
     <string name="lz_space_kind_private">private space</string>
-    <string name="lz_space_kind_other_profile">another kind of profile</string>
+    <string name="lz_space_kind_other_profile">another kind of space</string>
     <string name="lz_space_kind_full">another user</string>
     <string name="lz_space_kind_unknown">kind unknown</string>
     <string name="lz_set_inventory_title">Check all spaces</string>
     <string name="lz_set_inventory_summary">Use %1$s to read the kind, state and managing app of every space, including leftovers system settings does not show.</string>
     <string name="lz_set_inventory_running">Checking all spaces…</string>
-    <string name="lz_set_inventory_normal_hint">Turn on Shizuku or Root to check for leftover spaces the system does not list.</string>
+    <string name="lz_set_inventory_normal_hint">Switch to Shizuku mode or Root mode to check for leftover spaces system settings does not show.</string>
     <string name="lz_set_inventory_done">Checked all spaces: %1$d leftover, %2$d other</string>
     <string name="lz_slot_holder_leftover">A leftover PrismSpace space (user %1$d)</string>
     <string name="lz_slot_holder_owned">A work profile managed by %1$s (user %2$d)</string>
@@ -117,6 +117,6 @@
     <string name="lz_delete_leftover_warning">Permanently deletes leftover space user %1$d with everything in it. This cannot be undone.</string>
     <string name="lz_set_slot_held_title">Slot held by another app</string>
     <string name="lz_set_slot_held_action">How to remove it</string>
-    <string name="lz_set_slot_held_summary">This space is managed by %1$s and takes the work profile slot; remove it in that app or in system settings.</string>
-    <string name="lz_set_slot_held_summary_unknown">This space is not managed by PrismSpace and takes the work profile slot; remove it in the app that manages it or in system settings.</string>
+    <string name="lz_set_slot_held_summary">This space is managed by %1$s and takes the dual-space slot; remove it in that app or in system settings.</string>
+    <string name="lz_set_slot_held_summary_unknown">This space is not managed by PrismSpace and takes the dual-space slot; remove it in the app that manages it or in system settings.</string>
 </resources>

@@ -1,29 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="lz_space_detail_added">雙開空間中已有分身</string>
-    <string name="lz_space_detail_pending">安裝檔已傳到雙開空間</string>
-    <string name="lz_space_detail_not_added">尚未新增分身</string>
-    <string name="lz_shell_enhanced_method">授權就緒時自動安裝，否則使用系統確認安裝</string>
+    <string name="lz_space_detail_added">已新增分身</string>
+    <string name="lz_space_detail_pending">安裝套件已複製到雙開空間</string>
+    <string name="lz_space_detail_not_added">還沒有分身</string>
+    <string name="lz_shell_enhanced_method">授權可用時直接安裝到雙開空間；無法使用時改為複製安裝套件，由你在系統安裝程式中確認</string>
     <string name="lz_shell_current_version">目前版本 %1$s</string>
     <string name="lz_shell_profile_identity">你正在雙開空間中</string>
-    <string name="lz_shell_profile_isolation">這裡的應用和資料與主空間相互隔離。</string>
+    <string name="lz_shell_profile_isolation">這裡的應用程式和資料與主空間互相隔離。</string>
     <string name="lz_shell_profile_pick_files">選擇雙開空間中的檔案</string>
-    <string name="lz_set_suspend_title">暫停所有分身</string>
-    <string name="lz_set_suspend_summary">分身將無法開啟，應用程式和資料仍會保留</string>
-    <string name="lz_set_suspend_state_frozen">所有分身均已暫停，關閉開關即可恢復。</string>
-    <string name="lz_set_suspend_state_mixed">部分分身已暫停，開啟開關可暫停其餘分身。</string>
-    <string name="lz_set_suspend_state_unknown">暫時無法確認分身狀態，請重新整理後再試。</string>
+    <string name="lz_set_suspend_title">凍結全部分身</string>
+    <string name="lz_set_suspend_summary">凍結後分身不執行、不出現在主畫面，資料保留，隨時可解凍</string>
+    <string name="lz_set_suspend_state_frozen">全部分身已凍結，關閉開關即可全部解凍。</string>
+    <string name="lz_set_suspend_state_mixed">部分分身已凍結，開啟開關可凍結其餘分身。</string>
+    <string name="lz_set_suspend_state_unknown">暫時無法確認分身是否凍結，請稍後再試。</string>
     <string name="lz_set_export_logs_title">匯出診斷資訊</string>
     <string name="lz_set_export_logs_summary">包含執行記錄和裝置狀態，不包含檔案內容</string>
-    <string name="lz_set_about_summary">專案介紹、版本與開源資訊</string>
+    <string name="lz_set_about_summary">版本與專案介紹</string>
     <string name="lz_pf_files_step1">在雙開空間開啟 PrismSpace，點「傳到主空間」。</string>
-    <string name="lz_shell_prepare_read">1 · 已讀取完整安裝檔（含全部分包）</string>
+    <string name="lz_shell_prepare_read">1 · 已讀取完整的安裝檔案（含全部分割檔）</string>
     <string name="lz_shell_prepare_copy">2 · 正在複製到雙開空間</string>
     <string name="lz_shell_prepare_copied">2 · 已複製到雙開空間</string>
-    <string name="lz_shell_prepare_confirm">3 · 在 Android 系統安裝程式中確認安裝</string>
+    <string name="lz_shell_prepare_confirm">3 · 在系統安裝程式中確認安裝</string>
     <string name="lz_shell_space_details">空間詳細資訊</string>
-    <string name="lz_shell_space_details_summary">雙開空間中有 %1$d 個分身，應用程式、帳號和檔案與主空間隔離。</string>
-    <string name="lz_shell_pending_unavailable">暫時無法讀取待安裝工作，請在主空間 PrismSpace 重新連線後再試。</string>
+    <string name="lz_shell_space_details_summary">雙開空間中有 %1$d 個分身，應用程式、帳號和檔案與主空間互相隔離。</string>
+    <string name="lz_shell_pending_unavailable">暫時讀不到待安裝的應用程式。請回到主空間的 PrismSpace 重新連線雙開空間後再試。</string>
     <string name="lz_space_detail_unknown">分身狀態待確認</string>
-    <string name="lz_space_cached_list">雙開空間暫時無法使用，清單中的分身狀態可能不是最新。</string>
+    <string name="lz_space_cached_list">目前讀不到雙開空間，清單裡的分身狀態可能不是最新的。</string>
 </resources>

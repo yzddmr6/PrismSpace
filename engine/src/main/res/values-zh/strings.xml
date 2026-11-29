@@ -2,9 +2,9 @@
 <resources>
     <string name="notification_provisioning_space_title">正在准备双开空间…</string>
     <string name="notification_provisioning_mainland_title">正在管理主空间…</string>
-    <string name="notification_provisioning_text">可能需要数分钟之久</string>
+    <string name="notification_provisioning_text">可能需要几分钟</string>
 
-    <string name="toast_setup_complete">双开空间已完成创建。</string>
+    <string name="toast_setup_complete">双开空间已创建完成。</string>
     <string name="toast_reprovision_done">修复已完成</string>
     <string name="toast_reprovision_failed">修复未能完成，双开空间未被改动。</string>
 </resources>

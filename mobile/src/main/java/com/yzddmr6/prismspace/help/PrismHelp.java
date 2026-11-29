@@ -16,14 +16,6 @@ public final class PrismHelp {
 		show(context, R.string.prism_help_setup_title, R.string.prism_help_setup_body);
 	}
 
-	public static void showCloneHelp(final Context context) {
-		show(context, R.string.prism_help_clone_title, R.string.prism_help_clone_body);
-	}
-
-	public static void showMainSpaceHelp(final Context context) {
-		show(context, R.string.prism_help_main_space_title, R.string.prism_help_main_space_body);
-	}
-
 	private static void show(final Context context, final @StringRes int title, final @StringRes int message) {
 		final Activity activity = Activities.findActivityFrom(context);
 		if (activity != null) Dialogs.buildAlert(activity, title, message).withOkButton(null).show();

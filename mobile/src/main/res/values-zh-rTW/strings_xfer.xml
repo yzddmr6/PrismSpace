@@ -48,7 +48,7 @@
     <string name="lz_xfer_share_missing">要分享的檔案已不存在</string>
     <string name="lz_xfer_share_no_target">沒有可接收這些檔案的應用程式</string>
     <string name="lz_xfer_share_failed">無法在%1$s中開啟分享面板</string>
-    <string name="lz_xfer_clone_notice">本機有系統級雙開應用程式；若分享面板中選擇主空間應用程式後卡住，請改用 PrismSpace 的『傳到另一空間』再『在另一空間繼續分享』。</string>
+    <string name="lz_xfer_clone_notice">這台手機開啟了系統內建的應用程式雙開。如果在分享面板裡選擇主空間應用程式後卡住，請改用 PrismSpace 的「傳送到另一空間」，再點「在另一空間繼續分享」。</string>
     <string name="lz_xfer_open_unrecorded">該記錄已在%1$s中移除，無法在那裡開啟</string>
     <string name="lz_xfer_subject_file_picker">系統檔案選擇器</string>
 </resources>

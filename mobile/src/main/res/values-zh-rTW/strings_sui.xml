@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="lz_setvm_mode_body_shizuku">Shizuku/Sui 模式可用，增強能力已啟用。</string>
-    <string name="lz_set_shizuku_intro">Shizuku 或 Sui 讓 PrismSpace 使用特權系統 API 增強克隆與跨使用者操作。</string>
-    <string name="lz_set_shizuku_step1">第 1 步  啟動 Shizuku；或在支援的 Root 環境安裝並啟用 Sui。</string>
-    <string name="lz_set_shizuku_step2">第 2 步  Shizuku 可用「無線偵錯」、ADB 或 Root 啟動；Sui 啟用後會被自動識別。</string>
-    <string name="lz_set_shizuku_step3">第 3 步  返回本頁，點下方按鈕檢查通道，並在系統提示時授權。</string>
-    <string name="lz_set_shizuku_check_button">檢查 Shizuku / Sui</string>
+    <string name="lz_setvm_mode_body_shizuku">Shizuku 模式可用。</string>
+    <string name="lz_set_shizuku_intro">Shizuku 模式需要 Shizuku（或 Sui）正在執行，並允許 PrismSpace 使用。</string>
+    <string name="lz_set_shizuku_step1">第 1 步  開啟 Shizuku 並啟動服務；已 Root 的裝置也可以安裝並啟用 Sui。</string>
+    <string name="lz_set_shizuku_step2">第 2 步  Shizuku 可以透過「無線偵錯」或 Root 啟動，請依 Shizuku 應用程式裡的說明操作；Sui 啟用後會被自動偵測。</string>
+    <string name="lz_set_shizuku_step3">第 3 步  回到本頁，點下方按鈕檢查，並在跳出的授權要求中允許 PrismSpace。</string>
+    <string name="lz_set_shizuku_check_button">檢查 Shizuku 是否可用</string>
 </resources>

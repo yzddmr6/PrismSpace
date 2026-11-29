@@ -77,7 +77,7 @@ class BatchCloneTest {
         assertEquals(BatchCloneCounts(prepared = 2, installed = 0, failed = 0), summary.counts)
         val fallback = CloneFallback(PrivilegedTransport.SHIZUKU, FailureReason.ShizukuNotRunning)
         assertEquals(fallback, summary.fallback)
-        assertEquals("未使用 Shizuku/ADB：Shizuku 没有运行", cloneFallbackNote(fallback, testZhResolver))
+        assertEquals("未使用 Shizuku 模式：Shizuku 没有运行", cloneFallbackNote(fallback, testZhResolver))
     }
 
     // Space becomes unusable mid-batch ---------------------------------------------------------
@@ -130,7 +130,7 @@ class BatchCloneTest {
 
         assertEquals(BatchCloneCounts(prepared = 1, installed = 1, failed = 1), summary.counts)
         val fb = batchCloneFeedback(summary.counts)
-        assertEquals("已克隆 1 个，已准备 1 个（需在双开空间确认安装），失败 1 个", fb.message)
+        assertEquals("已添加 1 个分身，已准备 1 个（需在双开空间确认安装），1 个失败", fb.message)
         assertTrue(fb.isError)
     }
 
@@ -149,13 +149,13 @@ class BatchCloneTest {
     }
 
     @Test fun installedCopies() {
-        assertEquals("已克隆 2 个应用到双开空间", batchCloneFeedback(BatchCloneCounts(0, 2, 0)).message)
-        assertEquals("已克隆 2 个应用，1 个失败", batchCloneFeedback(BatchCloneCounts(0, 2, 1)).message)
+        assertEquals("已为 2 个应用添加分身", batchCloneFeedback(BatchCloneCounts(0, 2, 0)).message)
+        assertEquals("已为 2 个应用添加分身，1 个失败", batchCloneFeedback(BatchCloneCounts(0, 2, 1)).message)
     }
 
     @Test fun allFailedCopyClaimsNoSuccess() {
         val fb = batchCloneFeedback(BatchCloneCounts(prepared = 0, installed = 0, failed = 2))
-        assertEquals("未能克隆 2 个应用", fb.message)
+        assertEquals("2 个应用没能添加分身", fb.message)
         assertTrue(fb.isError)
     }
 

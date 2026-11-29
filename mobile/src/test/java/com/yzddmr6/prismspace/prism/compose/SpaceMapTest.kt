@@ -58,10 +58,10 @@ class SpaceMapTest {
     // --- Dual segment ---
 
     @Test
-    fun `dual frozen app gets chipText 已暂停 and Resume action`() {
+    fun `dual frozen app gets chipText 已冻结 and Resume action`() {
         val rows = mapRows(listOf(dualInput(frozen = true)))
         assertEquals(1, rows.size)
-        assertEquals("已暂停", rows[0].chipText)
+        assertEquals("已冻结", rows[0].chipText)
         assertFalse(rows[0].chipOk)
         assertEquals(SpaceRowAction.Resume, rows[0].primaryAction)
     }
@@ -69,7 +69,7 @@ class SpaceMapTest {
     @Test
     fun `dual suspended app reads paused and offers Resume`() {
         val row = mapRows(listOf(dualInput(suspended = true))).single()
-        assertEquals("已暂停", row.chipText)
+        assertEquals("已冻结", row.chipText)
         assertEquals(SpaceRowAction.Resume, row.primaryAction)
     }
 
@@ -108,7 +108,7 @@ class SpaceMapTest {
     @Test
     fun `dual paused system app reads paused and offers Resume`() {
         val row = mapRows(listOf(dualInput(system = true, frozen = true, launchability = AppLaunchability.Paused))).single()
-        assertEquals("已暂停", row.chipText)
+        assertEquals("已冻结", row.chipText)
         assertEquals(SpaceRowAction.Resume, row.primaryAction)
     }
 
@@ -137,7 +137,7 @@ class SpaceMapTest {
     @Test
     fun `paused outranks no-ui and system tags`() {
         val row = mapRows(listOf(dualInput(system = true, suspended = true, launchability = AppLaunchability.NoLauncherEntry))).single()
-        assertEquals("已暂停", row.chipText)
+        assertEquals("已冻结", row.chipText)
         assertEquals(null, row.primaryAction)
     }
 
@@ -178,7 +178,7 @@ class SpaceMapTest {
     @Test
     fun `dual frozen takes priority regardless of launchable`() {
         val rows = mapRows(listOf(dualInput(frozen = true, launchable = false)))
-        assertEquals("已暂停", rows[0].chipText)
+        assertEquals("已冻结", rows[0].chipText)
         assertEquals(SpaceRowAction.Resume, rows[0].primaryAction)
     }
 
@@ -256,7 +256,7 @@ class SpaceMapTest {
         )
         val rows = mapRows(inputs)
         assertEquals(3, rows.size)
-        assertEquals("已暂停", rows[0].chipText)
+        assertEquals("已冻结", rows[0].chipText)
         assertEquals(null, rows[1].chipText)   // healthy dual row carries no tag
         assertEquals(null, rows[2].chipText)   // cloned main row carries no tag
         assertEquals(SpaceRowAction.Resume, rows[0].primaryAction)

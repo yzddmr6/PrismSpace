@@ -2,7 +2,7 @@
 <resources>
     <!-- SpaceViewModel: status chip text -->
     <!-- 行标签：健康行不贴标签；仅异常状态呈现。 -->
-    <string name="lz_vm_chip_paused">已暂停</string>
+    <string name="lz_vm_chip_paused">已冻结</string>
     <string name="lz_vm_chip_system">系统应用</string>
     <string name="lz_vm_chip_pending_install">待安装</string>
 
@@ -14,20 +14,20 @@
     <!-- ActionFeedback: files import -->
 
     <!-- ActionFeedback: batch actions -->
-    <string name="lz_vm_batch_freeze_ok">已冻结 %1$d 个应用</string>
-    <string name="lz_vm_batch_freeze_partial">冻结完成: 成功 %1$d, 失败 %2$d</string>
-    <string name="lz_vm_batch_uninstall_ok">正在卸载 %1$d 个应用</string>
-    <string name="lz_vm_batch_uninstall_partial">卸载发起: 成功 %1$d, 失败 %2$d</string>
+    <string name="lz_vm_batch_freeze_ok">已冻结 %1$d 个分身</string>
+    <string name="lz_vm_batch_freeze_partial">已冻结 %1$d 个分身，%2$d 个失败</string>
+    <string name="lz_vm_batch_uninstall_ok">正在卸载 %1$d 个分身</string>
+    <string name="lz_vm_batch_uninstall_partial">已发起卸载 %1$d 个分身，%2$d 个失败</string>
     <string name="lz_vm_uninstall_queue_summary">卸载完成：已卸载 %1$d 个，未卸载 %2$d 个，未能确认 %3$d 个。</string>
     <string name="lz_vm_uninstall_queue_aborted">卸载已停止：已卸载 %1$d 个，未卸载 %2$d 个，未能确认 %3$d 个，%4$d 个未执行。</string>
 
     <!-- 批量克隆结果：暂存只计「已准备」（不得称已克隆）；已克隆 = 增强通路验证后的真实安装。 -->
     <string name="lz_vm_batch_clone_prepared">已为 %1$d 个应用准备安装包，还需在双开空间确认安装</string>
     <string name="lz_vm_batch_clone_prepared_partial">已为 %1$d 个应用准备安装包，%2$d 个失败；还需在双开空间确认安装</string>
-    <string name="lz_vm_batch_clone_installed">已克隆 %1$d 个应用到双开空间</string>
-    <string name="lz_vm_batch_clone_installed_partial">已克隆 %1$d 个应用，%2$d 个失败</string>
-    <string name="lz_vm_batch_clone_mixed">已克隆 %1$d 个，已准备 %2$d 个（需在双开空间确认安装），失败 %3$d 个</string>
-    <string name="lz_vm_batch_clone_failed">未能克隆 %1$d 个应用</string>
+    <string name="lz_vm_batch_clone_installed">已为 %1$d 个应用添加分身</string>
+    <string name="lz_vm_batch_clone_installed_partial">已为 %1$d 个应用添加分身，%2$d 个失败</string>
+    <string name="lz_vm_batch_clone_mixed">已添加 %1$d 个分身，已准备 %2$d 个（需在双开空间确认安装），%3$d 个失败</string>
+    <string name="lz_vm_batch_clone_failed">%1$d 个应用没能添加分身</string>
     <string name="lz_vm_batch_clone_progress">正在添加 %1$d/%2$d：%3$s…</string>
 
     <!-- ProvisioningFeedback: create -->
@@ -40,14 +40,14 @@
     <!-- PrismSettingsModeState: mode cards -->
     <string name="lz_vm_mode_normal_title">普通模式</string>
     <string name="lz_vm_mode_normal_status">可用</string>
-    <string name="lz_vm_mode_normal_summary">双开空间、应用打开、冻结、暂停和基础文件导入导出不需要 Root。</string>
+    <string name="lz_vm_mode_normal_summary">随时可用，不需要授权。</string>
     <string name="lz_vm_mode_shizuku_title">Shizuku 模式</string>
-    <string name="lz_vm_mode_shizuku_summary_ready">可用于增强复制、后台限制和更多系统查询。</string>
-    <string name="lz_vm_mode_shizuku_summary_waiting">Shizuku 已连接，仍需要授权 PrismSpace。</string>
-    <string name="lz_vm_mode_shizuku_summary_not_running">启动 Shizuku 或无线调试后可启用增强能力。</string>
-    <string name="lz_vm_mode_shizuku_summary_not_installed">未检测到 Shizuku；普通双开功能仍可使用。</string>
+    <string name="lz_vm_mode_shizuku_summary_ready">Shizuku 已授权，可以使用。</string>
+    <string name="lz_vm_mode_shizuku_summary_waiting">Shizuku 正在运行，但还没有允许 PrismSpace 使用。点这里在 Shizuku 中授权。</string>
+    <string name="lz_vm_mode_shizuku_summary_not_running">Shizuku 没有运行。点这里打开 Shizuku 启动服务，启动后再点一次。</string>
+    <string name="lz_vm_mode_shizuku_summary_not_installed">没有检测到 Shizuku。安装并启动 Shizuku 后才能使用这个模式。</string>
     <string name="lz_vm_mode_root_title">Root 模式</string>
-    <string name="lz_vm_mode_root_summary">Root 仅用于高级诊断和兜底维护。Root 开通会临时调整系统用户上限，并在结束后还原。</string>
+    <string name="lz_vm_mode_root_summary">点这里向 Root 管理器申请授权。</string>
 
     <!-- PrismShizukuAdbStatus labels -->
     <string name="lz_vm_shizuku_status_not_installed">未安装</string>
@@ -56,8 +56,8 @@
     <string name="lz_vm_shizuku_status_ready">可用</string>
 
     <!-- PrismRootStatus labels -->
-    <string name="lz_vm_root_status_not_detected">未检测</string>
+    <string name="lz_vm_root_status_not_detected">未检查</string>
     <string name="lz_vm_root_status_unavailable">当前不可用</string>
-    <string name="lz_vm_root_status_available_disabled">可用但关闭</string>
-    <string name="lz_vm_root_status_enabled">已启用</string>
+    <string name="lz_vm_root_status_available_disabled">可用，未选用</string>
+    <string name="lz_vm_root_status_enabled">已选用</string>
 </resources>

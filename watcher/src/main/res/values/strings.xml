@@ -1,21 +1,21 @@
 <resources>
-    <string name="notification_space_watcher_title">%s is active</string>
-    <string name="notification_space_watcher_text_for_deactivate">"Deactivate" to cease all the background activities inside.</string>
-    <string name="notification_space_watcher_text_for_restart">"Restart" to reclaim all the resources used inside.</string>
+    <string name="notification_space_watcher_title">%s is running</string>
+    <string name="notification_space_watcher_text_for_deactivate">Pausing stops every app in the dual space.</string>
+    <string name="notification_space_watcher_text_for_restart">After locking, unlock again to use your clones.</string>
     <string name="notification_app_watcher_title">%s is unfrozen</string>
-    <string name="notification_app_watcher_text">Click to re-freeze</string>
-    <string name="action_deactivate_space">Deactivate</string>
-    <string name="action_restart_space">Restart</string>
-    <string name="action_settings">Settings</string>
+    <string name="notification_app_watcher_text">Tap to freeze it again</string>
+    <string name="action_deactivate_space">Pause</string>
+    <string name="action_restart_space">Lock</string>
+    <string name="action_settings">Notification settings</string>
     <string name="action_dismiss">Dismiss</string>
 
-    <string name="toast_manual_quiet_mode">Please deactivate in \"Work profile settings\" manually.</string>
-    <string name="notification_deactivating_clone_space">Deactivating clone space...</string>
-    <string name="prompt_space_deactivated">PrismSpace is deactivated.</string>
-    <string name="prompt_failed_deactivating_space">Failed to deactivate PrismSpace.</string>
+    <string name="toast_manual_quiet_mode">In the system settings that opened, find "Work apps" or "Work profile" and pause it.</string>
+    <string name="notification_deactivating_clone_space">Pausing the dual space…</string>
+    <string name="prompt_space_deactivated">The dual space is paused</string>
+    <string name="prompt_failed_deactivating_space">The dual space was not paused</string>
     <string name="notification_permission_was_granted_title">Permission \"%s\" was granted</string>
     <string name="notification_permission_was_granted_text">Would you like to revoke this permission?</string>
     <string name="action_revoke_granted">Revoke</string>
     <string name="action_keep_granted">Keep granted</string>
-    <string name="toast_quiet_mode_settings_unavailable">This system has no settings page for pausing the dual space. Pause it from PrismSpace instead.</string>
+    <string name="toast_quiet_mode_settings_unavailable">The system settings page for pausing the dual space could not be opened.</string>
 </resources>

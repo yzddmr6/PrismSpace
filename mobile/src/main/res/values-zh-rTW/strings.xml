@@ -13,35 +13,35 @@
     <string name="prism_setup_hero_title">歡迎使用 PrismSpace</string>
     <string name="prism_setup_hero_body">在手機上建立一個與主空間系統級隔離的雙開空間：獨立的應用程式、獨立的帳號、獨立的資料。</string>
     <string name="prism_setup_feature_clone_title">應用程式分身</string>
-    <string name="prism_setup_feature_clone_body">將已安裝的應用克隆到獨立的雙開空間，資料互不干擾。</string>
+    <string name="prism_setup_feature_clone_body">為主空間裡已安裝的應用程式新增分身，分身在雙開空間執行，資料互不干擾。</string>
     <string name="prism_setup_feature_isolation_title">系統級隔離</string>
-    <string name="prism_setup_feature_isolation_body">雙開空間使用獨立的帳號與儲存空間，與主空間應用互相隔離。</string>
+    <string name="prism_setup_feature_isolation_body">雙開空間使用獨立的帳號與儲存空間，與主空間的應用程式互相隔離。</string>
     <string name="prism_setup_feature_files_title">跨空間傳檔案</string>
-    <string name="prism_setup_feature_files_body">在主空間與雙開空間之間，依需求安全傳輸檔案。</string>
+    <string name="prism_setup_feature_files_body">在主空間與雙開空間之間依需求傳送檔案，每次都由你確認。</string>
     <string name="prism_setup_privacy_title">運作方式 · 隱私</string>
-    <string name="prism_setup_privacy_body">PrismSpace 透過 Android 工作資料建立雙開空間。應用雙開、安裝和檔案傳輸等核心流程在裝置本機完成；打開應用程式時會自動檢查更新；PrismProbe 網路測試和診斷分享只會在你主動使用時發起。</string>
+    <string name="prism_setup_privacy_body">PrismSpace 使用 Android 系統內建的隔離功能建立雙開空間。新增分身、安裝和檔案傳輸都在本機完成；開啟應用程式時會自動檢查更新；PrismProbe 網路測試和診斷分享只會在你主動使用時發起。</string>
     <string name="prism_setup_cta_primary">開始建立雙開空間</string>
     <string name="prism_setup_cta_help">遇到問題？</string>
     <string name="prism_setup_howto_title">建立方式</string>
     <string name="prism_setup_howto_system_title">由 Android 系統引導完成</string>
-    <string name="prism_setup_howto_system_body">建立過程會短暫離開 PrismSpace，進入系統設定畫面，通常需要 30–90 秒。</string>
+    <string name="prism_setup_howto_system_body">建立過程會短暫離開 PrismSpace，進入系統的建立畫面，通常需要 30–90 秒。</string>
     <string name="prism_setup_howto_delete_title">隨時可刪除</string>
-    <string name="prism_setup_howto_delete_body">雙開空間只是手機上的一個工作資料，不需要時可以完整刪除。</string>
+    <string name="prism_setup_howto_delete_body">不需要時可以把雙開空間完整刪除，主空間不受影響。</string>
     <string name="prism_setup_error_title">無法繼續</string>
     <string name="setup_root_profile_progress">正在建立雙開空間…</string>
-    <string name="setup_error_managed_profile_not_supported">抱歉，此裝置不支援必需的「Android 工作資料」特性。</string>
-    <string name="setup_error_provisioning_incomplete">雙開空間的建立不完整，在此之前的建立嘗試可能並未成功。\n\n<b>如果您的裝置或其它三方工具施加了「自啟動」（或類似的）限制，請務必首先將 PrismSpace 解除限制或加入白名單，然後再次建立雙開空間。</b></string>
-    <string name="setup_error_managed_device">Android 目前不允許裝置擁有者（Device Owner）與工作設定檔共存，而且互斥是雙向的；Root 或其他特權模式也無法繞過這項平台規則。\n\n目前接管裝置的應用程式：%1$s。\n\n如要建立雙開空間，請先停用該裝置管理應用程式（例如 Dhizuku），然後重試。雙開空間存在期間，也無法再啟用 Device Owner 類工具。</string>
-    <string name="setup_unknown_device_owner">未知裝置管理應用程式</string>
-    <string name="setup_error_missing_managed_provisioning">抱歉，由於此裝置並未完整支援必需的「Android 工作資料」特性。</string>
-    <string name="setup_error_provisioning_blocked_by_profile">偵測到裝置上已存在系統「應用雙開」或其他工作資料，建立工作資料的入口可能被佔用。請先在系統設定中關閉「應用雙開」或「手機分身」（或移除其他工作資料）後重試；也可以透過 Shizuku / ROOT 直接建立。</string>
-    <string name="setup_error_provisioning_entry_stripped">此裝置的系統建立工作資料入口不可用（相關元件可能被移除或精簡），常規建立流程無法啟動。但裝置本身支援工作資料——你可以改用 Shizuku / ROOT 直接建立。</string>
-    <string name="setup_error_provisioning_disallowed_slot_occupied">系統回報目前無法建立工作資料夾：裝置上已存在另一個設定檔（系統「應用分身」/「應用雙開」使用者，或其他工作資料夾），而 Android 每位使用者只允許一個工作資料夾。請先在系統設定中關閉「應用分身」（移除全部分身應用）或移除其他工作資料夾，再重試。本次沒有建立任何內容。</string>
-    <string name="setup_error_provisioning_disallowed_by_policy">系統回報此裝置的系統政策禁止建立工作資料夾（限制項 no_add_managed_profile）。PrismSpace 無法解除該限制。本次沒有建立任何內容。</string>
-    <string name="setup_error_provisioning_disallowed_unknown">系統回報目前無法建立工作資料夾，且未向應用程式揭露原因。本次沒有建立任何內容。你可以仍然嘗試系統建立、改用 Shizuku / ROOT，或匯出診斷讓我們查看確切的系統狀態。</string>
-    <string name="setup_error_existing_space_state">裝置上已有尚未就緒的雙開資料。請返回設定修復，或刪除後再重新建立。</string>
-    <string name="setup_error_orphan_profile">Android 中已有一個沒有建立完整的 PrismSpace 工作資料夾，它佔用了名額。請返回 PrismSpace，在設定的「雙開空間」分組中刪除它後再建立。</string>
-    <string name="setup_solution_for_cancelled_provision">建立雙開空間遇到了困難？\n\n如果建立過程被中斷，請重新進入系統建立流程，並確保 PrismSpace 允許背景啟動。部分深度客製系統還需要先關閉電池最佳化或安全限制，然後再重試。\n\nRoot 建立只作為進階兜底路徑，普通使用者路徑不依賴 Root。</string>
+    <string name="setup_error_managed_profile_not_supported">抱歉，這台裝置不支援建立雙開空間所需的系統功能。</string>
+    <string name="setup_error_provisioning_incomplete">雙開空間沒有建立完整，上次建立可能沒有成功。\n\n<b>如果系統或第三方工具限制了 PrismSpace 的「自動啟動」（或類似功能），請先解除限制或將 PrismSpace 加入白名單，再重新建立雙開空間。</b></string>
+    <string name="setup_error_managed_device">Android 不允許裝置擁有者（Device Owner）與雙開空間同時存在，這條規則對雙方都適用，Root 或其他特權方式也無法繞過。\n\n目前接管裝置的應用程式：%1$s。\n\n如要建立雙開空間，請先在該應用程式中取消它的裝置擁有者身分（例如 Dhizuku），然後重試。雙開空間存在期間，也無法再啟用裝置擁有者類工具。</string>
+    <string name="setup_unknown_device_owner">未知的裝置管理應用程式</string>
+    <string name="setup_error_missing_managed_provisioning">抱歉，這台裝置沒有完整支援建立雙開空間所需的系統功能。</string>
+    <string name="setup_error_provisioning_blocked_by_profile">裝置上已有系統的「應用程式雙開」或其它「工作設定檔」，系統建立雙開空間的入口可能被占用。請先在系統設定中關閉「應用程式雙開」或「手機分身」（或移除其它「工作設定檔」）後重試；也可以用 Shizuku 或 Root 直接建立。</string>
+    <string name="setup_error_provisioning_entry_stripped">這台裝置上系統建立雙開空間的入口無法使用（相關元件可能被系統精簡），無法走一般建立流程。裝置本身支援這項功能，可以改用 Shizuku 或 Root 直接建立。</string>
+    <string name="setup_error_provisioning_disallowed_slot_occupied">系統回報目前無法建立雙開空間：裝置上已有另一個同類空間（系統的「應用程式分身」「應用程式雙開」，或其它「工作設定檔」），而 Android 只允許存在一個。請先在系統設定中關閉「應用程式分身」（移除全部分身應用程式）或移除其它「工作設定檔」，再重試。本次沒有建立任何內容。</string>
+    <string name="setup_error_provisioning_disallowed_by_policy">系統回報這台裝置的系統政策禁止建立雙開空間。PrismSpace 無法解除這項限制。本次沒有建立任何內容。</string>
+    <string name="setup_error_provisioning_disallowed_unknown">系統回報目前無法建立雙開空間，但沒有說明原因。本次沒有建立任何內容。你仍可以嘗試系統建立、改用 Shizuku 或 Root 建立，或匯出診斷資訊讓我們查看確切的系統狀態。</string>
+    <string name="setup_error_existing_space_state">裝置上已有一個還不能使用的雙開空間。請回到設定處理它，或刪除後再重新建立。</string>
+    <string name="setup_error_orphan_profile">Android 中已有一個沒有建立完整的 PrismSpace 雙開空間，它占用了名額。請回到 PrismSpace，在設定的「雙開空間」分組中刪除它後再建立。</string>
+    <string name="setup_solution_for_cancelled_provision">建立雙開空間遇到困難？\n\n如果建立過程被中斷，請重新進入系統建立流程，並確保 PrismSpace 允許在背景啟動。部分深度客製化的系統還需要先關閉電池最佳化或安全限制，然後再重試。\n\n用 Root 建立只是一般建立被系統攔截時的備用方式，平時不需要 Root。</string>
 
 
     <string name="button_setup_help">建立說明</string>
@@ -50,38 +50,32 @@
     <string name="button_setup_space_root">用 Root 建立</string>
     <string name="button_setup_try_provision_anyway">仍要嘗試系統建立</string>
     <string name="prism_help_setup_title">建立說明</string>
-    <string name="prism_help_setup_body">PrismSpace 透過 Android 工作資料建立獨立的雙開空間。\n\n如果建立失敗，先檢查這些項目：\n· 允許 PrismSpace 背景執行和自啟動。\n· 系統建立頁面工作時不要手動關閉。\n· 關閉安全中心或電池策略對 PrismSpace 的限制後重試。\n· Root 建立僅作為普通建立被系統攔截後的進階兜底。</string>
-    <string name="prism_help_clone_title">克隆應用程式說明</string>
-    <string name="prism_help_clone_body">克隆應用程式需要 Android 的已安裝應用克隆能力、可用的系統應用商店、Shizuku/ADB 授權，或 PrismSpace 安裝器模組。\n\n如果目前路徑被系統攔截，請先在主空間安裝目標應用程式後再次克隆，或在設定裡啟用 Shizuku/ADB 模式。</string>
-    <string name="prism_help_main_space_title">管理主空間</string>
-    <string name="prism_help_main_space_body">管理主空間會讓 PrismSpace 獲得整機範圍的管理能力，不只是雙開空間能力。只有當你需要凍結主空間應用程式，或把 ADB 安全限制套用到整台裝置時才需要啟用。\n\n這是可選能力。克隆和啟動雙開應用程式不需要管理主空間。</string>
+    <string name="prism_help_setup_body">PrismSpace 使用 Android 系統內建的功能建立獨立的雙開空間。\n\n如果建立失敗，請先檢查這些項目：\n· 允許 PrismSpace 在背景執行和自動啟動。\n· 系統建立畫面運作時不要手動關閉。\n· 解除安全中心或電池政策對 PrismSpace 的限制後重試。\n· 用 Root 建立只是一般建立被系統攔截時的備用方式。</string>
 
 
 
 
-    <string name="dialog_reactivate_message">雙開空間入口被意外關閉，請再次授權裝置管理權限以重新開啟。</string>
-    <string name="dialog_critical_app_kept_available">此系統元件由 PrismSpace 保持可用，以確保安裝、檔案與設定流程正常，無法暫停。</string>
+    <string name="dialog_reactivate_message">PrismSpace 的裝置管理權限被關閉了，請再次授予以繼續使用雙開空間。</string>
+    <string name="dialog_critical_app_kept_available">這個系統元件由 PrismSpace 保持可用，以確保安裝、檔案和設定功能正常，不能凍結。</string>
 
 
-    <string name="toast_enable_disabled_system_app">請重新啟用此分身</string>
+    <string name="toast_enable_disabled_system_app">請在開啟的應用程式資訊頁中點「啟用」，這個分身才能使用。</string>
 
-    <string name="toast_successfully_cloned">%1$s 已完成分身</string>
-    <string name="lz_home_status_needsrepair_body">雙開空間連線需要修復。點擊「修復」並完成可見的空間內步驟；即使拒絕通知權限，此入口仍可使用。</string>
+    <string name="toast_successfully_cloned">已將 %1$s 新增到雙開空間</string>
+    <string name="lz_home_status_needsrepair_body">雙開空間目前無法正常使用。點下方按鈕，依提示完成處理。</string>
     <string name="lz_space_main_copy_lost_title">主空間應用程式已不存在</string>
-    <string name="lz_space_main_copy_lost_body">完成 %1$s 的系統解除安裝流程後，偵測到它在主空間中的副本已不存在。這是 Android 目前回傳的真實狀態；如有需要，請從備份還原應用程式及其資料。</string>
-    <string name="lz_space_suspend_recovery_title">分身仍被暫停</string>
-    <string name="lz_space_suspend_recovery_body">該分身被 %1$s 暫停，Android 只允許暫停者本人解除，應用程式內的恢復對它無效。可以透過 Shizuku/Root 重裝分身強制恢復（分身內的資料會被清除），也可以手動解除安裝後重新克隆。</string>
+    <string name="lz_space_main_copy_lost_body">完成 %1$s 的系統解除安裝流程後，它在主空間中的應用程式也不存在了。這是 Android 目前回報的真實狀態；如有需要，請從備份還原應用程式及其資料。</string>
+    <string name="lz_space_suspend_recovery_title">分身仍被凍結</string>
+    <string name="lz_space_suspend_recovery_body">這個分身被 %1$s 凍結了。Android 只允許凍結它的一方解除，PrismSpace 在這裡解凍對它無效。可以用 Shizuku 模式或 Root 模式重新安裝分身來解除（分身裡的資料會被清除），也可以解除安裝後重新新增分身。</string>
     <string name="lz_space_suspend_recovery_reinstall">重裝分身（清除資料）</string>
     <string name="lz_space_suspend_recovery_cancel">取消</string>
     <string name="lz_space_suspend_unknown_suspender">系統元件</string>
-    <string name="lz_space_suspend_reinstall_ok">%1$s 已恢復，暫停狀態已清除</string>
+    <string name="lz_space_suspend_reinstall_ok">%1$s 已解凍</string>
     <string name="lz_vm_uninstall_queue_summary">解除安裝完成：已移除 %1$d 個、未移除 %2$d 個、無法確認 %3$d 個。</string>
     <string name="lz_vm_uninstall_queue_aborted">解除安裝已停止：已移除 %1$d 個、未移除 %2$d 個、無法確認 %3$d 個、%4$d 個未執行。</string>
-    <string name="lz_app_create_shortcut">新增桌面快速啟動方式</string>
-    <string name="prompt_activating_space">正在啟用雙開空間…</string>
+    <string name="lz_app_create_shortcut">新增主畫面捷徑</string>
 
     <!-- General words -->
-    <string name="open_settings">打開系統設定</string>
 
     <!-- Settings -->
 
@@ -101,8 +95,8 @@
 
     <!-- Chrome / navigation -->
     <string name="lz_mode_normal">一般模式</string>
-    <string name="lz_mode_shizuku">Shizuku/ADB</string>
-    <string name="lz_mode_root">Root</string>
+    <string name="lz_mode_shizuku">Shizuku 模式</string>
+    <string name="lz_mode_root">Root 模式</string>
     <string name="lz_nav_home">首頁</string>
     <string name="lz_nav_space">空間</string>
     <string name="lz_nav_files">檔案</string>
@@ -114,39 +108,39 @@
     <string name="lz_home_repair_fallback">修復雙開空間</string>
     <string name="lz_home_main_space">主空間</string>
     <string name="lz_home_dual_space">雙開空間</string>
-    <string name="lz_home_run_mode">執行模式</string>
+    <string name="lz_home_run_mode">新增分身方式</string>
     <string name="lz_home_android_version">Android 版本</string>
     <string name="lz_home_device">裝置</string>
     <string name="lz_home_status_normal_title">雙開空間正常</string>
-    <string name="lz_home_status_normal_body">分身已就緒，隨時可啟動。</string>
+    <string name="lz_home_status_normal_body">分身已就緒，隨時可以開啟。</string>
     <string name="lz_home_tag_normal">正常</string>
     <string name="lz_home_status_notcreated_title">雙開空間未建立</string>
-    <string name="lz_home_status_notcreated_body">請前往設定建立雙開空間。</string>
+    <string name="lz_home_status_notcreated_body">建立雙開空間後才能新增和使用分身。</string>
     <string name="lz_home_tag_notcreated">未建立</string>
-    <string name="lz_home_status_provisioning_title">雙開空間設定進行中</string>
-    <string name="lz_home_status_provisioning_body">Android 與 PrismSpace 正在完成工作資料設定。</string>
-    <string name="lz_home_tag_provisioning">設定中</string>
+    <string name="lz_home_status_provisioning_title">正在建立雙開空間</string>
+    <string name="lz_home_status_provisioning_body">系統和 PrismSpace 正在完成雙開空間的建立。</string>
+    <string name="lz_home_tag_provisioning">建立中</string>
     <string name="lz_home_status_suspended_title">雙開空間已暫停</string>
-    <string name="lz_home_status_suspended_body">雙開空間已暫停，分身應用程式暫時無法使用。</string>
+    <string name="lz_home_status_suspended_body">雙開空間已暫停，恢復後才能使用分身。</string>
     <string name="lz_home_tag_suspended">已暫停</string>
     <string name="lz_home_status_locked_title">雙開空間已鎖定</string>
-    <string name="lz_home_status_locked_body">雙開空間需先解鎖（輸入螢幕鎖定密碼）後才能使用分身。</string>
-    <string name="lz_home_tag_locked">未解鎖</string>
+    <string name="lz_home_status_locked_body">雙開空間需要先解鎖（輸入螢幕鎖定密碼）才能使用分身。</string>
+    <string name="lz_home_tag_locked">已鎖定</string>
     <string name="lz_home_status_checking_title">正在檢查雙開空間</string>
-    <string name="lz_home_status_checking_body">正在確認主空間與雙開空間的連線狀態。</string>
+    <string name="lz_home_status_checking_body">正在確認主空間與雙開空間之間的連線。</string>
     <string name="lz_home_tag_checking">檢查中</string>
-    <string name="lz_home_status_needsrepair_title">雙開空間需要修復</string>
-    <string name="lz_home_tag_needsrepair">需要修復</string>
+    <string name="lz_home_status_needsrepair_title">雙開空間需要處理</string>
+    <string name="lz_home_tag_needsrepair">需要處理</string>
     <string name="lz_home_profile_not_created">未建立</string>
     <string name="lz_home_profile_suspended">已暫停</string>
     <string name="lz_home_profile_ready">雙開空間已就緒</string>
     <string name="lz_home_crash_title">偵測到異常結束</string>
-    <string name="lz_home_crash_message">PrismSpace 上次執行時異常結束。是否傳送診斷記錄協助找出原因？記錄僅包含執行狀態，不含個人資料。</string>
+    <string name="lz_home_crash_message">PrismSpace 上次執行時異常結束。是否傳送診斷記錄協助找出原因？記錄只包含執行狀態，不包含個人資料。</string>
     <string name="lz_home_crash_send">傳送診斷記錄</string>
     <string name="lz_home_crash_dismiss">暫不傳送</string>
     <string name="lz_home_pending_title_one">%1$s 等待安裝確認</string>
     <string name="lz_home_pending_title_more">%1$s 等 %2$d 個應用程式等待安裝確認</string>
-    <string name="lz_home_pending_body">安裝包已傳到雙開空間，下一步在 Android 系統安裝器中確認。</string>
+    <string name="lz_home_pending_body">安裝套件已複製到雙開空間，下一步在系統安裝程式中確認。</string>
     <string name="lz_home_pending_action">前往安裝</string>
     <string name="lz_home_task_add_clone">新增分身</string>
     <string name="lz_home_task_send_files">傳送檔案</string>
@@ -158,37 +152,37 @@
 
     <!-- App actions -->
     <string name="lz_app_launch">開啟應用程式</string>
-    <string name="lz_app_launch_frozen_subtitle">已凍結，將先解凍再啟動</string>
-    <string name="lz_app_freeze">暫停分身</string>
-    <string name="lz_app_unfreeze">恢復分身</string>
+    <string name="lz_app_launch_frozen_subtitle">已凍結，將先解凍再開啟</string>
+    <string name="lz_app_freeze">凍結</string>
+    <string name="lz_app_unfreeze">解凍</string>
     <string name="lz_app_app_info">應用程式資訊</string>
     <string name="lz_app_uninstall_clone">解除安裝分身</string>
-    <string name="lz_app_go_to_dual_space">跳到雙開空間</string>
-    <string name="lz_app_clone_to_dual_space">克隆到雙開空間</string>
-    <string name="lz_app_method_filesync_title">系統確認安裝</string>
-    <string name="lz_app_method_filesync_summary">建議 · 每次安裝都需要你在 Android 畫面中確認</string>
-    <string name="lz_app_method_shizuku_title">Shizuku 自動安裝</string>
-    <string name="lz_app_method_shizuku_summary_ready">透過 Shizuku 靜默安裝到雙開空間</string>
-    <string name="lz_app_method_root_title">Root 自動安裝</string>
-    <string name="lz_app_method_root_summary_ready">透過 Root 靜默安裝到雙開空間</string>
+    <string name="lz_app_go_to_dual_space">在雙開空間中查看</string>
+    <string name="lz_app_clone_to_dual_space">新增分身</string>
+    <string name="lz_app_method_filesync_title">一般模式</string>
+    <string name="lz_app_method_filesync_summary">將安裝套件複製到雙開空間，由你在系統安裝程式中確認</string>
+    <string name="lz_app_method_shizuku_title">Shizuku 模式</string>
+    <string name="lz_app_method_shizuku_summary_ready">透過 Shizuku 直接安裝到雙開空間</string>
+    <string name="lz_app_method_root_title">Root 模式</string>
+    <string name="lz_app_method_root_summary_ready">透過 Root 直接安裝到雙開空間</string>
     <string name="lz_app_filesync_install_later">稍後安裝</string>
     <string name="lz_app_continue_install">繼續安裝</string>
     <string name="lz_app_delete_dual_space">刪除雙開空間</string>
     <string name="lz_app_continue_delete">繼續刪除</string>
     <string name="lz_app_cancel">取消</string>
     <string name="lz_app_final_confirmation">最終確認</string>
-    <string name="lz_app_delete_final_warning">確認後雙開空間立即刪除，所有分身資料無法找回。</string>
+    <string name="lz_app_delete_final_warning">確認後雙開空間會立即刪除，其中所有分身的資料都無法找回。</string>
     <string name="lz_app_permanently_delete">確認永久刪除</string>
     <string name="lz_clone_confirm_title">新增「%1$s」分身</string>
-    <string name="lz_clone_confirm_body_filesync">PrismSpace 會把完整的應用程式安裝檔案複製到雙開空間，再由 Android 詢問你是否安裝。</string>
-    <string name="lz_clone_confirm_body_auto">將按目前方式自動安裝到雙開空間（%1$s）。</string>
+    <string name="lz_clone_confirm_body_filesync">PrismSpace 會把完整的安裝套件複製到雙開空間，再由系統安裝程式詢問你是否安裝。</string>
+    <string name="lz_clone_confirm_body_auto">將用 %1$s 直接安裝到雙開空間。</string>
     <string name="lz_clone_change_method">更改</string>
     <string name="lz_clone_prepare_packages">準備安裝包</string>
-    <string name="lz_clone_confirm_body_system">系統應用程式只需在雙開空間內啟用，無需複製安裝包。</string>
+    <string name="lz_clone_confirm_body_system">系統應用程式只需在雙開空間裡啟用，不用複製安裝套件。</string>
     <string name="lz_clone_enable_system">啟用</string>
-    <string name="lz_clone_auto_install">自動安裝</string>
+    <string name="lz_clone_auto_install">直接安裝</string>
     <string name="lz_clone_step_checking">正在檢查新增方式…</string>
-    <string name="lz_clone_step_installing">正在透過 %1$s 安裝到雙開空間…</string>
+    <string name="lz_clone_step_installing">正在用 %1$s 安裝到雙開空間…</string>
     <string name="lz_clone_step_enabling">正在雙開空間中啟用…</string>
     <string name="lz_clone_fallback_note">未使用 %1$s：%2$s</string>
     <string name="lz_clone_done">完成</string>

@@ -2,7 +2,7 @@
 <resources>
     <!-- PrismProfileEntryScreen (profile-side entry) -->
     <string name="lz_pf_entry_hero_title_warn">PrismSpace 未就绪</string>
-    <string name="lz_pf_entry_hero_body_warn">本工作资料未授予 PrismSpace 管理权限，请在主空间重新配置。</string>
+    <string name="lz_pf_entry_hero_body_warn">PrismSpace 不是这个空间的管理者，这里的功能都不能使用。请回到主空间的 PrismSpace 查看双开空间的状态。</string>
     <string name="lz_pf_entry_hero_tag_warn">异常</string>
     <string name="lz_pf_entry_footer">管理与设置请在主空间 PrismSpace 应用中进行。</string>
     <string name="lz_pf_entry_topbar">双开空间</string>
@@ -24,7 +24,7 @@
     <!-- 普通模式前台安装 -->
     <string name="lz_pf_install">安装</string>
     <string name="lz_pf_entry_pending_installs">待安装</string>
-    <string name="lz_pf_entry_pending_ready">安装包已就绪 · 由 Android 询问你</string>
+    <string name="lz_pf_entry_pending_ready">安装包已就绪 · 点「安装」后由系统安装器确认</string>
     <string name="lz_pf_install_success">已安装到双开空间。</string>
     <string name="lz_pf_install_source_need_perm">请允许这个文件应用安装未知应用，然后回到 PrismSpace 再打开 APK。</string>
     <string name="lz_pf_install_use_prismspace">系统文件应用无法授权安装 APK，请在这里点「安装」继续。</string>
@@ -35,11 +35,11 @@
     <string name="lz_pf_delete_title">删除此双开空间</string>
     <string name="lz_pf_delete_summary">在这里直接删除这个双开空间及其中的全部分身和数据，不需要连接主空间。</string>
     <string name="lz_pf_delete_not_owner_title">无法在这里删除</string>
-    <string name="lz_pf_delete_not_owner_body">PrismSpace 不是这个工作资料的管理者，不能删除它。请在系统设置的「账号」或「工作资料」中选择「移除工作资料」；不同系统的入口名称可能不同。</string>
+    <string name="lz_pf_delete_not_owner_body">PrismSpace 不是这个空间的管理者，不能删除它。请在系统设置的「账号」或「工作资料」中选择「移除工作资料」；不同系统的入口名称可能不同。</string>
     <string name="lz_pf_open_system_settings">打开系统设置</string>
     <string name="lz_pf_conn_checking">正在确认与主空间的连接…</string>
     <string name="lz_pf_conn_ok">已与主空间连接</string>
-    <string name="lz_pf_conn_ok_summary">主空间已可以管理这里的分身。</string>
+    <string name="lz_pf_conn_ok_summary">主空间可以管理这里的分身了。</string>
     <string name="lz_pf_conn_down">暂未连上主空间</string>
     <string name="lz_pf_conn_down_summary">回到主空间后点「重新连接双开空间」再试一次。</string>
 </resources>

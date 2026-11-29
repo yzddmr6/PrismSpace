@@ -7,7 +7,7 @@
     <string name="lz_pf_files_return_title">如何從雙開空間傳回檔案</string>
     <string name="lz_pf_choose_files">選擇檔案</string>
     <string name="lz_pf_entry_pending_installs">待安裝</string>
-    <string name="lz_pf_entry_pending_ready">安裝包已就緒 · 由 Android 詢問你</string>
+    <string name="lz_pf_entry_pending_ready">安裝套件已就緒 · 點「安裝」後由系統安裝程式確認</string>
     <!-- 安裝結果分類（系統拒絕 / 使用者取消） -->
     <string name="lz_pf_install_open_with_system">用系統安裝器開啟</string>
 </resources>

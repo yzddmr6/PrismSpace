@@ -76,7 +76,7 @@
     <string name="fail_delete_needs_system_settings_title">需要在系统设置中删除</string>
     <string name="fail_delete_needs_system_settings_body">PrismSpace 无法从这里删除这个空间。请打开系统设置，在「账号」或「工作资料」里选择「移除工作资料」；不同系统的入口名称可能不同。</string>
     <string name="fail_space_inventory_unreadable_title">无法读取空间列表</string>
-    <string name="fail_space_inventory_unreadable_body">PrismSpace 已用所选的增强方式读取系统的用户列表，但无法识别这台设备的输出格式，因此不会据此清理任何空间。</string>
+    <string name="fail_space_inventory_unreadable_body">PrismSpace 已用所选的模式读取系统的用户列表，但无法识别这台设备的输出格式，因此不会据此清理任何空间。</string>
     <string name="fail_diagnostics_unavailable_title">无法生成诊断信息</string>
     <string name="fail_diagnostics_unavailable_body">这次没能生成诊断信息。稍后再试一次。</string>
     <string name="fail_policy_restricted_title">系统不允许这样做</string>

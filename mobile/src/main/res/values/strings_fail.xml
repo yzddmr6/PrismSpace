@@ -74,9 +74,9 @@
     <string name="fail_space_entry_unreachable_title">Cannot open the dual space automatically</string>
     <string name="fail_space_entry_unreachable_body">PrismSpace cannot open the dual space automatically. Find the PrismSpace icon with the work badge on your launcher and open it once.</string>
     <string name="fail_delete_needs_system_settings_title">Delete it in system settings</string>
-    <string name="fail_delete_needs_system_settings_body">PrismSpace cannot delete this space from here. Open system settings and choose \"Remove work profile\" under Accounts or Work profile; the names of these entries differ between systems.</string>
+    <string name="fail_delete_needs_system_settings_body">PrismSpace cannot delete this space from here. Open system settings and choose "Remove work profile" under Accounts or Work profile; the names of these entries differ between systems.</string>
     <string name="fail_space_inventory_unreadable_title">Cannot read the space list</string>
-    <string name="fail_space_inventory_unreadable_body">PrismSpace read the system user list through the selected enhanced mode, but this device\'s output could not be understood, so no space is cleaned up based on it.</string>
+    <string name="fail_space_inventory_unreadable_body">PrismSpace read the system user list in the selected mode, but could not understand this device\'s output, so no space is cleaned up based on it.</string>
     <string name="fail_diagnostics_unavailable_title">Cannot create diagnostics</string>
     <string name="fail_diagnostics_unavailable_body">Diagnostics could not be created this time. Try again in a moment.</string>
     <string name="fail_policy_restricted_title">The system does not allow this</string>

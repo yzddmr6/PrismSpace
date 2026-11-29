@@ -2,11 +2,11 @@
 <resources>
     <!-- SettingsViewModel: mapSettingsUiModel mode card -->
     <string name="lz_setvm_mode_title">Current mode</string>
-    <string name="lz_setvm_mode_body_not_created">Dual space not created. Please finish initial setup first.</string>
-    <string name="lz_setvm_mode_body_shizuku">Shizuku/Sui mode active. Enhanced capabilities enabled.</string>
-    <string name="lz_setvm_mode_body_root">Root mode is ready for enhanced operations.</string>
-    <string name="lz_setvm_mode_body_preference_unavailable">%1$s is selected but is not currently ready. Equivalent operations use Normal mode when safe.</string>
-    <string name="lz_setvm_mode_body_normal">Normal mode. Core dual-app features available.</string>
+    <string name="lz_setvm_mode_body_not_created">The dual space is not created yet. Finish the initial setup first.</string>
+    <string name="lz_setvm_mode_body_shizuku">Shizuku mode is ready.</string>
+    <string name="lz_setvm_mode_body_root">Root mode is ready.</string>
+    <string name="lz_setvm_mode_body_preference_unavailable">%1$s is selected but cannot be used right now; clones are added the Normal mode way instead.</string>
+    <string name="lz_setvm_mode_body_normal">Normal mode.</string>
 
     <!-- SettingsViewModel: mode switching feedback -->
     <string name="lz_setvm_switched_normal">Switched to Normal mode</string>
@@ -15,17 +15,17 @@
     <string name="lz_setvm_root_granted">Root authorization granted · switched to Root mode</string>
 
     <!-- SettingsViewModel: space suspend / resume -->
-    <string name="lz_setvm_space_suspended">Entire space frozen</string>
-    <string name="lz_setvm_space_resumed">Entire space unfrozen</string>
-    <string name="lz_setvm_no_apps_to_suspend">No clones to freeze yet — clone an app from the main space first</string>
-    <string name="lz_setvm_no_apps_to_resume">No apps available to resume in the dual space</string>
-    <string name="lz_setvm_partial_fail_suspend">%1$d clone(s) could not be frozen (usually device-admin apps or apps running in the foreground). Close them and try again.</string>
-    <string name="lz_setvm_partial_fail_resume">%1$d clone(s) could not be unfrozen. Please try again shortly.</string>
+    <string name="lz_setvm_space_suspended">All clones are frozen</string>
+    <string name="lz_setvm_space_resumed">All clones are unfrozen</string>
+    <string name="lz_setvm_no_apps_to_suspend">There are no clones to freeze yet. Add a clone from the main space first.</string>
+    <string name="lz_setvm_no_apps_to_resume">There are no clones to unfreeze in the dual space</string>
+    <string name="lz_setvm_partial_fail_suspend">%1$d clones were not frozen; they may be device admin apps, which the system does not allow to freeze.</string>
+    <string name="lz_setvm_partial_fail_resume">%1$d clones were not unfrozen. Try again in a moment.</string>
     <string name="lz_setvm_update_checking">Checking for updates…</string>
     <string name="lz_setvm_update_latest">You\'re on the latest version (%1$s)</string>
 
     <!-- SettingsViewModel: repair space -->
-    <string name="lz_setvm_state_refresh_failed">Could not confirm the latest dual-space state. Try again; no changes were made.</string>
+    <string name="lz_setvm_state_refresh_failed">Could not confirm the latest dual space state. Try again in a moment; nothing was changed.</string>
 
     <!-- SettingsViewModel: diagnostic report export -->
     <string name="lz_setvm_report_subject">PrismSpace diagnostic report</string>

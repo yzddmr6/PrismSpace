@@ -2,24 +2,24 @@
 <resources>
     <!-- AppActionSheet -->
     <string name="lz_app_launch">打开应用</string>
-    <string name="lz_app_launch_frozen_subtitle">已冻结，将先解冻再启动</string>
-    <string name="lz_app_freeze">暂停分身</string>
-    <string name="lz_app_unfreeze">恢复分身</string>
+    <string name="lz_app_launch_frozen_subtitle">已冻结，将先解冻再打开</string>
+    <string name="lz_app_freeze">冻结</string>
+    <string name="lz_app_unfreeze">解冻</string>
     <string name="lz_app_create_shortcut">添加桌面快捷方式</string>
     <string name="lz_app_app_info">应用信息</string>
     <string name="lz_app_uninstall_clone">卸载分身</string>
-    <string name="lz_app_go_to_dual_space">跳双开空间</string>
-    <string name="lz_app_clone_to_dual_space">克隆到双开空间</string>
+    <string name="lz_app_go_to_dual_space">在双开空间中查看</string>
+    <string name="lz_app_clone_to_dual_space">添加分身</string>
 
     <!-- AppClonesBottomSheet -->
 
     <!-- 克隆安装方式标签 -->
-    <string name="lz_app_method_filesync_title">系统确认安装</string>
-    <string name="lz_app_method_filesync_summary">推荐 · 每次安装都需要你在 Android 界面中确认</string>
-    <string name="lz_app_method_shizuku_title">Shizuku 自动安装</string>
-    <string name="lz_app_method_shizuku_summary_ready">经 Shizuku 静默安装到双开空间</string>
-    <string name="lz_app_method_root_title">Root 自动安装</string>
-    <string name="lz_app_method_root_summary_ready">经 Root 静默安装到双开空间</string>
+    <string name="lz_app_method_filesync_title">普通模式</string>
+    <string name="lz_app_method_filesync_summary">复制安装包到双开空间，由你在系统安装器中确认</string>
+    <string name="lz_app_method_shizuku_title">Shizuku 模式</string>
+    <string name="lz_app_method_shizuku_summary_ready">经 Shizuku 直接安装到双开空间</string>
+    <string name="lz_app_method_root_title">Root 模式</string>
+    <string name="lz_app_method_root_summary_ready">经 Root 直接安装到双开空间</string>
     <string name="lz_app_filesync_install_later">稍后安装</string>
     <string name="lz_app_continue_install">继续安装</string>
 
@@ -28,21 +28,21 @@
     <string name="lz_app_continue_delete">继续删除</string>
     <string name="lz_app_cancel">取消</string>
     <string name="lz_app_final_confirmation">最后确认</string>
-    <string name="lz_app_delete_final_warning">确认后双开空间立即删除，所有分身数据无法找回。</string>
+    <string name="lz_app_delete_final_warning">确认后双开空间会立即删除，其中所有分身的数据都无法找回。</string>
     <string name="lz_app_permanently_delete">确认永久删除</string>
     <!-- 克隆确认面板：当前方式 + 实时能力，不再每次询问 -->
     <string name="lz_clone_confirm_title">添加「%1$s」分身</string>
-    <string name="lz_clone_confirm_body_filesync">PrismSpace 会把完整的应用安装文件复制到双开空间，再由 Android 询问你是否安装。</string>
-    <string name="lz_clone_confirm_body_auto">将按当前方式自动安装到双开空间（%1$s）。</string>
+    <string name="lz_clone_confirm_body_filesync">PrismSpace 会把完整的安装包复制到双开空间，再由系统安装器询问你是否安装。</string>
+    <string name="lz_clone_confirm_body_auto">将用 %1$s 直接安装到双开空间。</string>
     <string name="lz_clone_change_method">更改</string>
     <string name="lz_clone_prepare_packages">准备安装包</string>
-    <string name="lz_clone_confirm_body_system">系统应用只需在双开空间内启用，无需复制安装包。</string>
+    <string name="lz_clone_confirm_body_system">系统应用只需在双开空间里启用，不用复制安装包。</string>
     <string name="lz_clone_enable_system">启用</string>
-    <string name="lz_clone_auto_install">自动安装</string>
+    <string name="lz_clone_auto_install">直接安装</string>
     <string name="lz_clone_step_checking">正在检查添加方式…</string>
-    <string name="lz_clone_step_installing">正在通过 %1$s 安装到双开空间…</string>
+    <string name="lz_clone_step_installing">正在用 %1$s 安装到双开空间…</string>
     <string name="lz_clone_step_enabling">正在双开空间中启用…</string>
     <string name="lz_clone_fallback_note">未使用 %1$s：%2$s</string>
     <string name="lz_clone_done">完成</string>
-    <string name="lz_app_delete_dual_space_warning_count">将永久删除 %1$d 个分身，以及其中的账号、应用数据和空间内文件。此操作不可恢复。</string>
+    <string name="lz_app_delete_dual_space_warning_count">将永久删除 %1$d 个分身，以及其中的账号、应用数据和空间内文件。此操作无法撤销。</string>
 </resources>

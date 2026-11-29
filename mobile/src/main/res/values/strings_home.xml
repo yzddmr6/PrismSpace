@@ -11,12 +11,12 @@
     <string name="lz_home_dual_space">Dual space</string>
 
     <!-- HomeScreen: info rows -->
-    <string name="lz_home_run_mode">Run mode</string>
+    <string name="lz_home_run_mode">How clones are added</string>
     <string name="lz_home_android_version">Android version</string>
     <string name="lz_home_device">Device</string>
     <string name="lz_home_pending_title_one">%1$s is waiting for install confirmation</string>
-    <string name="lz_home_pending_title_more">%1$s and %2$d more apps are waiting for install confirmation</string>
-    <string name="lz_home_pending_body">The install package is already in the dual space. The last step is confirming in the Android system installer.</string>
+    <string name="lz_home_pending_title_more">%1$s and %2$d apps in total are waiting for install confirmation</string>
+    <string name="lz_home_pending_body">The install package is already in the dual space. Next, confirm in the system installer.</string>
     <string name="lz_home_pending_action">Go to install</string>
     <string name="lz_home_task_add_clone">Add clone</string>
     <string name="lz_home_task_send_files">Send files</string>
@@ -27,42 +27,42 @@
     <string name="lz_home_device_version">Device &amp; version</string>
 
     <!-- HomeViewModel: status titles / bodies / tags / primary labels -->
-    <string name="lz_home_status_normal_title">Dual space is healthy</string>
-    <string name="lz_home_status_normal_body">Your clones are ready to launch.</string>
+    <string name="lz_home_status_normal_title">The dual space is working</string>
+    <string name="lz_home_status_normal_body">Your clones are ready to open.</string>
     <string name="lz_home_tag_normal">Healthy</string>
 
-    <string name="lz_home_status_notcreated_title">Dual space not created</string>
-    <string name="lz_home_status_notcreated_body">Go to Settings to create a dual space.</string>
+    <string name="lz_home_status_notcreated_title">No dual space yet</string>
+    <string name="lz_home_status_notcreated_body">Create the dual space to add and use clones.</string>
     <string name="lz_home_tag_notcreated">Not created</string>
 
-    <string name="lz_home_status_provisioning_title">Dual space setup in progress</string>
-    <string name="lz_home_status_provisioning_body">Android and PrismSpace are finishing the managed-profile setup.</string>
-    <string name="lz_home_tag_provisioning">Setting up</string>
+    <string name="lz_home_status_provisioning_title">Creating the dual space</string>
+    <string name="lz_home_status_provisioning_body">Android and PrismSpace are finishing creating the dual space.</string>
+    <string name="lz_home_tag_provisioning">Creating</string>
 
-    <string name="lz_home_status_suspended_title">Dual space suspended</string>
-    <string name="lz_home_status_suspended_body">Dual space is suspended; clone apps are temporarily unavailable.</string>
-    <string name="lz_home_tag_suspended">Suspended</string>
+    <string name="lz_home_status_suspended_title">The dual space is paused</string>
+    <string name="lz_home_status_suspended_body">The dual space is paused. Resume it to use your clones.</string>
+    <string name="lz_home_tag_suspended">Paused</string>
 
-    <string name="lz_home_status_locked_title">Dual space locked</string>
-    <string name="lz_home_status_locked_body">Unlock the dual space first (enter the lock-screen password) before using clones.</string>
+    <string name="lz_home_status_locked_title">The dual space is locked</string>
+    <string name="lz_home_status_locked_body">Unlock the dual space (enter the screen-lock password) to use your clones.</string>
     <string name="lz_home_tag_locked">Locked</string>
 
-    <string name="lz_home_status_checking_title">Checking dual space</string>
-    <string name="lz_home_status_checking_body">PrismSpace is confirming the connection between spaces.</string>
+    <string name="lz_home_status_checking_title">Checking the dual space</string>
+    <string name="lz_home_status_checking_body">Confirming the connection between the main space and the dual space.</string>
     <string name="lz_home_tag_checking">Checking</string>
 
-    <string name="lz_home_status_needsrepair_title">Dual space needs repair</string>
-    <string name="lz_home_status_needsrepair_body">The profile connection needs repair. Tap Repair and complete the visible profile step; this path still works if notifications are denied.</string>
-    <string name="lz_home_tag_needsrepair">Needs repair</string>
+    <string name="lz_home_status_needsrepair_title">The dual space needs attention</string>
+    <string name="lz_home_status_needsrepair_body">The dual space cannot be used right now. Tap the button below and follow the steps.</string>
+    <string name="lz_home_tag_needsrepair">Needs attention</string>
 
     <!-- HomeViewModel: profile owner status labels -->
     <string name="lz_home_profile_not_created">Not created</string>
-    <string name="lz_home_profile_suspended">Suspended</string>
+    <string name="lz_home_profile_suspended">Paused</string>
     <string name="lz_home_profile_ready">Dual space ready</string>
 
     <!-- Crash report prompt: shown once on home after an uncaught crash -->
     <string name="lz_home_crash_title">Unexpected exit detected</string>
-    <string name="lz_home_crash_message">PrismSpace quit unexpectedly last time. Send the diagnostic log to help locate the cause? It contains only runtime status, no personal data.</string>
+    <string name="lz_home_crash_message">PrismSpace quit unexpectedly last time. Send the diagnostic log to help find the cause? It contains only runtime status, no personal data.</string>
     <string name="lz_home_crash_send">Send diagnostics</string>
     <string name="lz_home_crash_dismiss">Not now</string>
 </resources>

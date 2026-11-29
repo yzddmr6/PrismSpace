@@ -1,22 +1,22 @@
 <resources>
-    <string name="notification_space_watcher_title">%s 運轉中</string>
-    <string name="notification_space_watcher_text_for_deactivate">「停用」可停止其中所有背景活動</string>
-    <string name="notification_space_watcher_text_for_restart">「重新啟動」以回收其使用的資源。</string>
+    <string name="notification_space_watcher_title">%s 正在執行</string>
+    <string name="notification_space_watcher_text_for_deactivate">暫停後，雙開空間裡的應用程式全部停止執行。</string>
+    <string name="notification_space_watcher_text_for_restart">鎖定後需重新解鎖才能使用分身。</string>
     <string name="notification_app_watcher_title">%s 已解凍</string>
-    <string name="notification_app_watcher_text">點擊將其凍結</string>
-    <string name="action_deactivate_space">停用</string>
-    <string name="action_restart_space">重新啟動</string>
-    <string name="action_settings">設定</string>
+    <string name="notification_app_watcher_text">點按重新凍結</string>
+    <string name="action_deactivate_space">暫停</string>
+    <string name="action_restart_space">鎖定</string>
+    <string name="action_settings">通知設定</string>
     <string name="action_dismiss">忽略</string>
 
-    <string name="toast_manual_quiet_mode">請在「工作資料夾」設定中手動關閉。</string>
-    <string name="notification_deactivating_clone_space">正在停用雙開空間…</string>
-    <string name="prompt_space_deactivated">雙開空間已停用</string>
-    <string name="prompt_failed_deactivating_space">雙開空間停用失敗</string>
+    <string name="toast_manual_quiet_mode">請在開啟的系統設定中找到「工作應用程式」或「工作設定檔」，將其暫停。</string>
+    <string name="notification_deactivating_clone_space">正在暫停雙開空間…</string>
+    <string name="prompt_space_deactivated">雙開空間已暫停</string>
+    <string name="prompt_failed_deactivating_space">雙開空間沒有暫停</string>
 
     <string name="notification_permission_was_granted_title">已授權權限「%s」</string>
     <string name="notification_permission_was_granted_text">是否撤銷此權限？</string>
     <string name="action_revoke_granted">撤銷</string>
     <string name="action_keep_granted">保持授權</string>
-    <string name="toast_quiet_mode_settings_unavailable">這個系統沒有可以暫停雙開空間的設定頁面。請在 PrismSpace 裡暫停。</string>
+    <string name="toast_quiet_mode_settings_unavailable">無法開啟系統設定中暫停雙開空間的頁面。</string>
 </resources>

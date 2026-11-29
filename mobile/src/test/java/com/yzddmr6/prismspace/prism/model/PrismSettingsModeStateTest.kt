@@ -18,7 +18,7 @@ class PrismSettingsModeStateTest {
 
         assertEquals("普通模式", state.normal.title)
         assertEquals("可用", state.normal.status)
-        assertEquals("双开空间、应用打开、冻结、暂停和基础文件导入导出不需要 Root。", state.normal.summary)
+        assertEquals("随时可用，不需要授权。", state.normal.summary)
     }
 
     @Test fun shizukuAdbDistinguishesSetupStates() {
@@ -48,7 +48,7 @@ class PrismSettingsModeStateTest {
         )
 
         assertEquals("Root 模式", state.root.title)
-        assertEquals("可用但关闭", state.root.status)
-        assertEquals("Root 仅用于高级诊断和兜底维护。Root 开通会临时调整系统用户上限，并在结束后还原。", state.root.summary)
+        assertEquals("可用，未选用", state.root.status)
+        assertEquals("点这里向 Root 管理器申请授权。", state.root.summary)
     }
 }

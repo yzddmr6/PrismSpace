@@ -2,8 +2,8 @@
 <resources>
     <!-- Run-mode labels (shared by Home + Settings) -->
     <string name="lz_mode_normal">Normal mode</string>
-    <string name="lz_mode_shizuku">Shizuku/ADB</string>
-    <string name="lz_mode_root">Root</string>
+    <string name="lz_mode_shizuku">Shizuku mode</string>
+    <string name="lz_mode_root">Root mode</string>
     <!-- Bottom navigation -->
     <string name="lz_nav_home">Home</string>
     <string name="lz_nav_space">Spaces</string>

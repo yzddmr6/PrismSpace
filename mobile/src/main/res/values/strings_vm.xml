@@ -2,7 +2,7 @@
 <resources>
     <!-- SpaceViewModel: status chip text -->
     <!-- Row tags: healthy rows carry no tag; only exceptional states are labelled. -->
-    <string name="lz_vm_chip_paused">Paused</string>
+    <string name="lz_vm_chip_paused">Frozen</string>
     <string name="lz_vm_chip_system">System app</string>
     <string name="lz_vm_chip_pending_install">Ready to install</string>
 
@@ -14,20 +14,20 @@
     <!-- ActionFeedback: files import -->
 
     <!-- ActionFeedback: batch actions -->
-    <string name="lz_vm_batch_freeze_ok">Froze %1$d apps</string>
-    <string name="lz_vm_batch_freeze_partial">Freeze finished: %1$d succeeded, %2$d failed</string>
-    <string name="lz_vm_batch_uninstall_ok">Uninstalling %1$d apps</string>
-    <string name="lz_vm_batch_uninstall_partial">Uninstall started: %1$d succeeded, %2$d failed</string>
+    <string name="lz_vm_batch_freeze_ok">Froze %1$d clones</string>
+    <string name="lz_vm_batch_freeze_partial">Froze %1$d clones, %2$d failed</string>
+    <string name="lz_vm_batch_uninstall_ok">Uninstalling %1$d clones</string>
+    <string name="lz_vm_batch_uninstall_partial">Started uninstalling %1$d clones, %2$d failed</string>
     <string name="lz_vm_uninstall_queue_summary">Uninstall complete: %1$d removed, %2$d not removed, %3$d unconfirmed.</string>
     <string name="lz_vm_uninstall_queue_aborted">Uninstall stopped: %1$d removed, %2$d not removed, %3$d unconfirmed, %4$d not attempted.</string>
 
     <!-- Batch clone results: staging is "prepared" (never "cloned"); installed = verified enhanced-route install. -->
-    <string name="lz_vm_batch_clone_prepared">Prepared install packages for %1$d apps — confirm installation in the dual space</string>
-    <string name="lz_vm_batch_clone_prepared_partial">Prepared %1$d apps (%2$d failed) — confirm installation in the dual space</string>
-    <string name="lz_vm_batch_clone_installed">Cloned %1$d apps to the dual space</string>
-    <string name="lz_vm_batch_clone_installed_partial">Cloned %1$d apps, %2$d failed</string>
-    <string name="lz_vm_batch_clone_mixed">Cloned %1$d, prepared %2$d (confirm installation in the dual space), failed %3$d</string>
-    <string name="lz_vm_batch_clone_failed">Failed to clone %1$d apps</string>
+    <string name="lz_vm_batch_clone_prepared">Prepared install packages for %1$d apps — confirm the install in the dual space</string>
+    <string name="lz_vm_batch_clone_prepared_partial">Prepared %1$d apps, %2$d failed — confirm the install in the dual space</string>
+    <string name="lz_vm_batch_clone_installed">Added clones of %1$d apps</string>
+    <string name="lz_vm_batch_clone_installed_partial">Added clones of %1$d apps, %2$d failed</string>
+    <string name="lz_vm_batch_clone_mixed">Added %1$d clones, prepared %2$d (confirm the install in the dual space), %3$d failed</string>
+    <string name="lz_vm_batch_clone_failed">Could not add clones of %1$d apps</string>
     <string name="lz_vm_batch_clone_progress">Adding %1$d/%2$d: %3$s…</string>
 
     <!-- ProvisioningFeedback: create -->
@@ -40,14 +40,14 @@
     <!-- PrismSettingsModeState: mode cards -->
     <string name="lz_vm_mode_normal_title">Normal mode</string>
     <string name="lz_vm_mode_normal_status">Available</string>
-    <string name="lz_vm_mode_normal_summary">Dual spaces, opening apps, freezing, pausing, and basic file import/export do not require Root.</string>
+    <string name="lz_vm_mode_normal_summary">Always available; no authorization needed.</string>
     <string name="lz_vm_mode_shizuku_title">Shizuku mode</string>
-    <string name="lz_vm_mode_shizuku_summary_ready">Can be used for enhanced copying, background restrictions, and more system queries.</string>
-    <string name="lz_vm_mode_shizuku_summary_waiting">Shizuku is connected but still needs to authorize PrismSpace.</string>
-    <string name="lz_vm_mode_shizuku_summary_not_running">Start Shizuku or wireless debugging to enable enhanced capabilities.</string>
-    <string name="lz_vm_mode_shizuku_summary_not_installed">Shizuku was not detected; standard dual-open features still work.</string>
+    <string name="lz_vm_mode_shizuku_summary_ready">Shizuku is authorized and ready.</string>
+    <string name="lz_vm_mode_shizuku_summary_waiting">Shizuku is running but has not allowed PrismSpace yet. Tap here to authorize it in Shizuku.</string>
+    <string name="lz_vm_mode_shizuku_summary_not_running">Shizuku is not running. Tap here to open Shizuku and start its service, then tap again.</string>
+    <string name="lz_vm_mode_shizuku_summary_not_installed">Shizuku was not found. Install and start Shizuku to use this mode.</string>
     <string name="lz_vm_mode_root_title">Root mode</string>
-    <string name="lz_vm_mode_root_summary">Root is only used for advanced diagnostics and fallback maintenance. Root setup temporarily adjusts the system user limit, then restores it.</string>
+    <string name="lz_vm_mode_root_summary">Tap here to ask your Root manager for authorization.</string>
 
     <!-- PrismShizukuAdbStatus labels -->
     <string name="lz_vm_shizuku_status_not_installed">Not installed</string>
@@ -56,8 +56,8 @@
     <string name="lz_vm_shizuku_status_ready">Available</string>
 
     <!-- PrismRootStatus labels -->
-    <string name="lz_vm_root_status_not_detected">Not detected</string>
+    <string name="lz_vm_root_status_not_detected">Not checked</string>
     <string name="lz_vm_root_status_unavailable">Unavailable</string>
-    <string name="lz_vm_root_status_available_disabled">Available but off</string>
-    <string name="lz_vm_root_status_enabled">Enabled</string>
+    <string name="lz_vm_root_status_available_disabled">Available, not selected</string>
+    <string name="lz_vm_root_status_enabled">Selected</string>
 </resources>

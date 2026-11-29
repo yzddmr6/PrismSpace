@@ -44,7 +44,7 @@
     <string name="fail_freeze_rejected_by_system_title">凍結狀態沒有改變</string>
     <string name="fail_freeze_rejected_by_system_body">系統沒有接受對 %1$s 的凍結或解凍，PrismSpace 無法繞過。</string>
     <string name="fail_installer_confirm_unavailable_title">無法開啟安裝確認頁</string>
-    <string name="fail_installer_confirm_unavailable_body">無法開啟系統安裝確認頁。系統安裝程式可能被其他應用程式停用或接管，恢復後再試。</string>
+    <string name="fail_installer_confirm_unavailable_body">無法開啟系統安裝確認頁。系統安裝程式可能被其他應用程式禁用或接管，恢復後再試。</string>
     <string name="fail_unknown_sources_not_allowed_title">需要允許安裝不明應用程式</string>
     <string name="fail_unknown_sources_not_allowed_body">雙開空間裡的 PrismSpace 還不能安裝應用程式。請在系統設定裡允許它「安裝不明應用程式」，然後再點「安裝」。</string>
     <string name="fail_install_rejected_by_system_title">系統安裝程式沒有完成安裝</string>
@@ -74,9 +74,9 @@
     <string name="fail_space_entry_unreachable_title">無法自動開啟雙開空間</string>
     <string name="fail_space_entry_unreachable_body">PrismSpace 無法自動開啟雙開空間。請在桌面找到帶有工作標示的 PrismSpace 圖示，手動開啟一次。</string>
     <string name="fail_delete_needs_system_settings_title">需要在系統設定中刪除</string>
-    <string name="fail_delete_needs_system_settings_body">PrismSpace 無法從這裡刪除這個空間。請開啟系統設定，在「帳戶」或「工作資料夾」裡選擇「移除工作資料夾」；不同系統的入口名稱可能不同。</string>
+    <string name="fail_delete_needs_system_settings_body">PrismSpace 無法從這裡刪除這個空間。請開啟系統設定，在「帳戶」或「工作設定檔」裡選擇「移除工作設定檔」；不同系統的入口名稱可能不同。</string>
     <string name="fail_space_inventory_unreadable_title">無法讀取空間列表</string>
-    <string name="fail_space_inventory_unreadable_body">PrismSpace 已用所選的增強方式讀取系統的使用者列表，但無法辨識這台裝置的輸出格式，因此不會據此清理任何空間。</string>
+    <string name="fail_space_inventory_unreadable_body">PrismSpace 已用所選的模式讀取系統的使用者清單，但無法辨識這台裝置的輸出格式，因此不會據此清理任何空間。</string>
     <string name="fail_diagnostics_unavailable_title">無法產生診斷資訊</string>
     <string name="fail_diagnostics_unavailable_body">這次沒能產生診斷資訊。稍後再試一次。</string>
     <string name="fail_policy_restricted_title">系統不允許這樣做</string>
@@ -90,7 +90,7 @@
 
     <string name="fail_subject_app">這個分身</string>
     <string name="fail_subject_file">這個檔案</string>
-    <string name="fail_subject_slot_holder">系統裡已有其他工作資料夾或廠商的應用程式雙開功能</string>
+    <string name="fail_subject_slot_holder">系統裡已有其它工作設定檔或廠商的應用程式雙開功能</string>
     <string name="fail_code_label">代碼：%1$s</string>
 
     <string name="fail_attr_app_defect">PrismSpace 的問題</string>
