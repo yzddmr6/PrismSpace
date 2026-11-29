@@ -6,8 +6,7 @@ Describe the change and the motivation. Link the issue (`Closes #…`).
 
 ## How verified
 
-- [ ] Unit tests passed (`:mobile:testDebugUnitTest`, `:shared:testDebugUnitTest`, and affected modules)
-- [ ] APK build passed (`:assembly:assembleCompleteNormalDebug`; include `:probe:assembleDebug` if PrismProbe changed)
+- [ ] Gate passed (`./gradlew prismCheck`)
 - [ ] On-device checked (required for UI/behaviour changes) — describe what
 - [ ] No success/normal UI state shown without the real backend result
 

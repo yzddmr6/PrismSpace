@@ -28,3 +28,27 @@ allprojects {
     ext.compileSdkVersion = 35
     ext.minSdkVersion = 24
 }
+
+// Single gate used by CI, the release workflow and contributors: `./gradlew prismCheck`.
+def releaseMappingFile = file('assembly/build/outputs/mapping/release/mapping.txt')
+
+tasks.register('checkReleaseMappingSelfTest', Exec) {
+    description = 'Runs the release mapping checker against its fixtures.'
+    group = 'verification'
+    commandLine 'bash', file('scripts/check-release-mapping.sh').absolutePath, '--self-test'
+}
+
+tasks.register('checkReleaseMapping', Exec) {
+    description = 'Fails when R8 renamed or merged any PrismSpace class in the release mapping.'
+    group = 'verification'
+    dependsOn 'checkReleaseMappingSelfTest', ':assembly:assembleRelease'
+    commandLine 'bash', file('scripts/check-release-mapping.sh').absolutePath, releaseMappingFile.absolutePath
+}
+
+tasks.register('prismCheck') {
+    description = 'Unit tests of every module with src/test, debug and release builds, release mapping check.'
+    group = 'verification'
+    dependsOn subprojects.findAll { it.file('src/test').isDirectory() }.collect { "${it.path}:testDebugUnitTest" }
+    dependsOn ':assembly:assembleDebug', ':probe:assembleDebug', ':assembly:assembleRelease'
+    dependsOn 'checkReleaseMapping'
+}

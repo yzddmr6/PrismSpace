@@ -1,0 +1,15 @@
+# compiler: R8
+# compiler_version: 8.3.37
+# {"id":"com.android.tools.r8.mapping","version":"2.2"}
+# Excerpt of the pre-keepnames release mapping: ProfileBridgeOperationKt was
+# merged into kotlin.LazyKt__LazyKt; its asFailureResult is the outermost frame
+# of a residual method there. Expected: fail, naming ProfileBridgeOperationKt.
+com.yzddmr6.prismspace.bridge.BridgeExecutionException -> com.yzddmr6.prismspace.bridge.BridgeExecutionException:
+# {"id":"sourceFile","fileName":"BridgeDispatcher.kt"}
+    6:43:void <init>(com.yzddmr6.prismspace.bridge.BridgeError):14:14 -> <init>
+com.yzddmr6.prismspace.prism.service.ProfileBridgeOperationKt -> R8$$REMOVED$$CLASS$$2466:
+# {"id":"sourceFile","fileName":"ProfileBridgeOperation.kt"}
+kotlin.LazyKt__LazyKt -> kotlin.LazyKt__LazyKt:
+# {"id":"sourceFile","fileName":"Lazy.kt"}
+    1:9:com.yzddmr6.prismspace.prism.service.ProfileBridgeResult com.yzddmr6.prismspace.prism.service.ProfileBridgeOperationKt.asFailureResult(com.yzddmr6.prismspace.prism.service.ProfileBridgeResult):104:104 -> asFailureResult
+    10:23:com.yzddmr6.prismspace.prism.service.ProfileBridgeResult com.yzddmr6.prismspace.prism.service.ProfileBridgeOperationKt.asFailureResult(com.yzddmr6.prismspace.prism.service.ProfileBridgeResult):105:105 -> asFailureResult

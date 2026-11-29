@@ -61,18 +61,6 @@ android {
         }
     }
 
-    flavorDimensions += "packaging"
-    flavorDimensions += "distribution"
-
-    productFlavors {
-        complete { dimension "packaging" }
-        engine   { dimension "packaging" }  // Share application ID to retain the profile ownership when switching builds
-        mobile   { dimension "packaging"; applicationIdSuffix ".mobile" }
-
-        normal     { dimension "distribution" }
-        googleplay { dimension "distribution" }
-    }
-
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
@@ -90,17 +78,11 @@ android {
 }
 
 dependencies {
-    // Complete
-    completeImplementation project(':engine')
-    completeImplementation project(':mobile')
-    completeImplementation project(':installer')
-    completeImplementation project(':watcher')
-    completeImplementation project(':open')
-
-    // Engine only
-    engineImplementation project(':engine')
-    // Mobile only
-    mobileImplementation project(':mobile')
+    implementation project(':engine')
+    implementation project(':mobile')
+    implementation project(':installer')
+    implementation project(':watcher')
+    implementation project(':open')
 
     androidTestImplementation 'androidx.test:runner:1.5.2'
     androidTestImplementation project(':shared')

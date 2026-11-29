@@ -77,8 +77,8 @@ jobs:
             exit 1
           fi
 
-      - name: Run unit tests before loading signing secrets
-        run: ./gradlew --no-daemon --max-workers=2 :mobile:testDebugUnitTest :shared:testDebugUnitTest
+      - name: Run prismCheck gate before loading signing secrets
+        run: ./gradlew --no-daemon --max-workers=2 prismCheck
 
       - name: Validate signing secrets
         run: |
@@ -107,7 +107,12 @@ jobs:
           PRISM_RELEASE_KEYSTORE_BASE64: ${{ secrets.PRISM_RELEASE_KEYSTORE_BASE64 }}
 
       - name: Build signed release APK
-        run: ./gradlew --no-daemon --max-workers=2 :assembly:assembleCompleteNormalRelease
+        run: |
+          set -euo pipefail
+          # Drop the unsigned prismCheck outputs so the APK and mapping published below
+          # both come from this signed Gradle invocation.
+          rm -rf assembly/build/outputs/apk/release assembly/build/outputs/mapping/release
+          ./gradlew --no-daemon --max-workers=2 :assembly:assembleRelease
         env:
           PRISM_RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/prism-signing/release.jks
           PRISM_KEYSTORE_PASSWORD: ${{ secrets.PRISM_KEYSTORE_PASSWORD }}
@@ -117,7 +122,7 @@ jobs:
       - name: Verify APK signature
         run: |
           set -euo pipefail
-          APK="assembly/build/outputs/apk/completeNormal/release/assembly-complete-normal-release.apk"
+          APK="assembly/build/outputs/apk/release/assembly-release.apk"
           if [[ ! -f "$APK" ]]; then
             echo "Release APK not found at $APK" >&2
             exit 1
@@ -134,14 +139,23 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="${{ steps.version.outputs.version }}"
-          APK_IN="assembly/build/outputs/apk/completeNormal/release/assembly-complete-normal-release.apk"
+          APK_IN="assembly/build/outputs/apk/release/assembly-release.apk"
+          # Mapping written by the same Gradle invocation that produced the signed APK above.
+          MAPPING_IN="assembly/build/outputs/mapping/release/mapping.txt"
           APK_OUT="PrismSpace-v${VERSION}.apk"
           SHA_OUT="${APK_OUT}.sha256"
+          MAPPING_OUT="PrismSpace-v${VERSION}-mapping.txt.gz"
+          if [[ ! -s "$MAPPING_IN" ]]; then
+            echo "Release mapping not found or empty at $MAPPING_IN" >&2
+            exit 1
+          fi
           cp "$APK_IN" "$APK_OUT"
           sha256sum "$APK_OUT" > "$SHA_OUT"
+          gzip -9 -n -c "$MAPPING_IN" > "$MAPPING_OUT"
           {
             echo "apk=$APK_OUT"
             echo "sha=$SHA_OUT"
+            echo "mapping=$MAPPING_OUT"
           } >> "$GITHUB_OUTPUT"
 
       - name: Configure release git identity
@@ -171,6 +185,7 @@ jobs:
             release create "${{ steps.version.outputs.tag }}"
             "${{ steps.assets.outputs.apk }}"
             "${{ steps.assets.outputs.sha }}"
+            "${{ steps.assets.outputs.mapping }}"
             --title "PrismSpace ${{ steps.version.outputs.tag }}"
             --generate-notes
           )

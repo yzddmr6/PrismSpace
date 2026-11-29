@@ -1,0 +1,9 @@
+# compiler: R8
+# compiler_version: 8.3.37
+# {"id":"com.android.tools.r8.mapping","version":"2.2"}
+# Every PrismSpace class maps to itself; synthetic classes are exempt. Expected: pass.
+com.yzddmr6.prismspace.bridge.BridgeExecutionException -> com.yzddmr6.prismspace.bridge.BridgeExecutionException:
+# {"id":"sourceFile","fileName":"BridgeDispatcher.kt"}
+    6:43:void <init>(com.yzddmr6.prismspace.bridge.BridgeError):14:14 -> <init>
+com.yzddmr6.prismspace.MainActivity$$ExternalSyntheticLambda1 -> R8$$REMOVED$$CLASS$$7:
+kotlin.collections.CollectionsKt -> a.b:
