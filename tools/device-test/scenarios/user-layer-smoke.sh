@@ -80,6 +80,8 @@ sheet_freeze          | app | lz_app_freeze
 settings_delete       | app | lz_set_delete_space_title
 delete_continue       | app | lz_app_continue_delete
 delete_confirm        | app | lz_app_permanently_delete
+delete_inside_open    | app | lz_delete_inside_open
+inside_delete         | app | lz_pf_delete_title
 wizard_accept         | rom | 接受并继续 | HyperOS OS3.0.307 managedprovisioning PreProvisioningActivity
 wizard_next           | rom | 下一步 | HyperOS OS3.0.307 managedprovisioning ProvisioningActivity, final page
 notification_prompt   | rom | 发送通知 | HyperOS OS3.0.307 permissioncontroller GrantPermissionsActivity (contained)
@@ -298,13 +300,30 @@ wait_focus() {
   fact resumed "$(ui_focus)"
 }
 
+in_space_entry_shown() {
+  focus_is "$PENDING_DELETE_ID" "$PRISM_PACKAGE"
+}
+
 # Settings -> delete -> continue -> permanently delete, through the two-step confirmation.
 # Explicit "|| return" because step a calls it as a condition (where set -e is off).
 delete_space_through_app() {
   local profile_id="$1"
+  PENDING_DELETE_ID="$profile_id"
   open_prism_fresh || return 1
   ui_tap 10 "last:text=$(L nav_settings)" settings || return 1
   ui_scroll_to_and_tap 30 "text=$(L settings_delete)" delete-row || return 1
+  ui_wait_any 15 delete-sheet "text=$(L delete_continue)" "text=$(L delete_inside_open)" || return 1
+  if ((UI_MATCH_INDEX == 1)); then
+    # The main space cannot delete directly (for example its bridge to the space is down)
+    # and sends the user into the dual space: follow that path, as a user would.
+    fact delete_route "inside the dual space (main space offered $(L delete_inside_open))"
+    ui_tap 5 "text=$(L delete_inside_open)" delete-inside-open || return 1
+    ui_drive_until 30 in-space-entry in_space_entry_shown \
+      "text~=$(L notification_prompt) -> text=$(L notification_deny)" || return 1
+    ui_scroll_to_and_tap 30 "text=$(L inside_delete)" inside-delete-row || return 1
+  else
+    fact delete_route "from the main space"
+  fi
   ui_tap 15 "text=$(L delete_continue)" delete-continue || return 1
   ui_tap 15 "text=$(L delete_confirm)" delete-confirm || return 1
   wait_host 90 "user $profile_id removed" user_absent "$profile_id" || return 1
