@@ -729,6 +729,140 @@ test_gate_rejects_unpinned_certificate_before_device() {
   assert_eq "2" "$?" "automated-only with published APK exit" || return
 }
 
+# --- UI library (pure parts against hierarchies captured on the real device) -------------
+
+readonly UI_FIXTURES="$TESTS_ROOT/fixtures/ui"
+
+# Runs a command with common.sh and ui.sh sourced against a fake adb whose screen is frozen
+# on the given hierarchy fixture.
+with_ui_lib() {
+  local screen="$1" evidence="$2"
+  shift 2
+  mkdir -p "$evidence"
+  (
+    set -uo pipefail
+    export FAKE_ADB_LOG="$evidence/fake-adb.log" FAKE_ADB_SERIAL=fixture-device FAKE_ADB_UI_XML="$screen"
+    export PRISM_DEVICE_ADB="$TESTS_ROOT/fake-adb.sh" PRISM_DEVICE_SERIAL=fixture-device
+    export PRISM_DEVICE_ADB_TIMEOUT_SECONDS=5 PRISM_DEVICE_RUN_DIR="$evidence"
+    export PRISM_DEVICE_SCENARIO_DIR="$evidence" PRISM_DEVICE_REPOSITORY_ROOT="$evidence"
+    export UI_SETTLE_SECONDS=0
+    source "$SOURCE_HARNESS_ROOT/lib/common.sh"
+    source "$SOURCE_HARNESS_ROOT/lib/ui.sh"
+    "$@"
+  )
+}
+
+test_ui_hierarchy_selectors() {
+  local spaces="$UI_FIXTURES/spaces-dual-segment.xml"
+  local settings="$UI_FIXTURES/settings-delete-row.xml"
+  local risk="$UI_FIXTURES/unknown-sources-risk-dialog.xml"
+  local evidence="$TEMP_ROOT/ui-selectors"
+  assert_eq "236 348 354 400" "$(with_ui_lib "$spaces" "$evidence" ui_find_bounds "$spaces" 'text=主空间')" "segment by text" || return
+  # "设置" is both an app row and the bottom navigation label; last: picks the navigation.
+  assert_eq "245 897 336 956" "$(with_ui_lib "$spaces" "$evidence" ui_find_bounds "$spaces" 'text=设置')" "first 设置" || return
+  assert_eq "918 2267 987 2312" "$(with_ui_lib "$spaces" "$evidence" ui_find_bounds "$spaces" 'last:text=设置')" "last 设置" || return
+  assert_eq "187 524 496 576" "$(with_ui_lib "$spaces" "$evidence" ui_find_bounds "$spaces" 'text~=双开空间内')" "contained text" || return
+  assert_eq "970 550" "$(with_ui_lib "$spaces" "$evidence" ui_find_center "$spaces" 'desc=列表视图')" "content-desc center" || return
+  assert_eq "314 1968" "$(with_ui_lib "$settings" "$evidence" ui_find_center "$settings" 'text=删除双开空间')" "settings row center" || return
+  with_ui_lib "$spaces" "$evidence" ui_find_bounds "$spaces" 'text=主' && { fail "exact text matched a prefix"; return; }
+  with_ui_lib "$spaces" "$evidence" ui_find_bounds "$spaces" 'bogus=x' 2>/dev/null
+  assert_eq "2" "$?" "invalid selector exit" || return
+  # A match near the top of a large hierarchy must survive pipefail (no SIGPIPE false negative).
+  local attempt
+  for attempt in 1 2 3 4 5 6 7 8; do
+    with_ui_lib "$spaces" "$evidence" ui_has "$spaces" 'text=主空间' || { fail "early match lost (attempt $attempt)"; return; }
+  done
+  assert_eq "app.yzddmr6" "$(with_ui_lib "$spaces" "$evidence" ui_find_bounds "$spaces" 'id=com.yzddmr6.prismspace:id/container' | awk '{print "app.yzddmr6"}')" "resource-id" || return
+  # Checkable state: the HyperOS unknown-sources risk dialog checkbox (content-desc).
+  local ack='我已知晓可能存在的风险，并自愿承担可能导致的后果'
+  with_ui_lib "$risk" "$evidence" ui_has "$risk" "unchecked:desc=$ack" || { fail "unchecked risk checkbox not found"; return; }
+  with_ui_lib "$risk" "$evidence" ui_has "$risk" "checked:desc=$ack" && { fail "checked: matched an unchecked box"; return; }
+  # Multi-window dump (uiautomator dump --windows): a bottom sheet is its own window, which
+  # a single-window dump can miss; the window layer is carried per node.
+  local sheet="$UI_FIXTURES/clone-sheet-windows.xml"
+  assert_eq "540 2257" "$(with_ui_lib "$sheet" "$evidence" ui_find_center "$sheet" 'text=准备安装包')" "sheet button" || return
+  assert_eq "0" "$(with_ui_lib "$sheet" "$evidence" ui_nodes "$sheet" | awk -F '\t' '$1 == "准备安装包" { print $13 }')" "sheet window layer" || return
+  assert_eq "2" "$(with_ui_lib "$sheet" "$evidence" ui_nodes "$sheet" | awk -F '\t' 'NR == 1 { print $13 }')" "first window layer" || return
+  local texts
+  texts="$(with_ui_lib "$settings" "$evidence" ui_visible_texts "$settings")"
+  [[ "$texts" == *"危险区 | 删除双开空间 | 永久删除双开空间及其中所有分身的数据"* ]] || fail "visible texts: $texts"
+}
+
+test_ui_bounded_wait_leaves_evidence() {
+  local spaces="$UI_FIXTURES/spaces-dual-segment.xml"
+  local evidence="$TEMP_ROOT/ui-wait" started code
+  started=$SECONDS
+  with_ui_lib "$spaces" "$evidence" ui_wait_for 2 'text=不存在的按钮' probe 2> "$evidence.stderr"
+  code=$?
+  assert_eq "1" "$code" "timeout exit" || return
+  ((SECONDS - started < 15)) || { fail "wait was not bounded: $((SECONDS - started))s"; return; }
+  assert_contains "$evidence.stderr" "reason=ui_timeout step=probe" || return
+  assert_contains "$evidence.stderr" "none of [text=不存在的按钮] appeared within 2s" || return
+  assert_contains "$evidence.stderr" "on screen: [主空间 | 双开空间 | 在双开空间内搜索" || return
+  assert_contains "$evidence.stderr" "focus=[0 fixture.app fixture.app.Main]" || return
+  assert_file_exists "$evidence/001-probe-FAILED.xml" || return
+  assert_file_exists "$evidence/002-probe-FAILED.png" || return
+
+  # A blocking screen (for example an install captcha) fails at once with its reason code.
+  local blocked="$TEMP_ROOT/ui-blocked"
+  started=$SECONDS
+  with_ui_lib "$spaces" "$blocked" eval '
+    UI_BLOCKER_SPECS=("text~=批量"); UI_BLOCKER_REASONS=(install_captcha)
+    ui_wait_for 30 "text=不存在的按钮" blocked' 2> "$blocked.stderr"
+  assert_eq "1" "$?" "blocked exit" || return
+  assert_contains "$blocked.stderr" "reason=install_captcha" || return
+  ((SECONDS - started < 10)) || { fail "blocking screen did not fail at once"; return; }
+
+  # A drive rule taps the center of the matched node; nothing else is tapped.
+  local drive="$TEMP_ROOT/ui-drive"
+  with_ui_lib "$spaces" "$drive" eval '
+    never() { return 1; }
+    ui_drive_until 1 drive never "text=没有这个 -> text=也没有" "text=主空间 -> last:text=设置"' 2>/dev/null
+  assert_eq "1" "$?" "drive timeout exit" || return
+  assert_contains "$drive/fake-adb.log" "shell input tap 952 2289" || return
+  assert_not_contains "$drive/fake-adb.log" "shell input tap 295 374" || return
+  assert_contains "$drive/prompts.log" "text=主空间 -> last:text=设置" || return
+}
+
+test_ui_label_table() {
+  local root="$TEMP_ROOT/ui-labels"
+  mkdir -p "$root/mobile/src/main/res/values-zh" "$root/mobile/src/main/res/values"
+  cat > "$root/mobile/src/main/res/values-zh/strings.xml" <<'EOF'
+<resources>
+    <string name="lz_nav_home">首页</string>
+    <string name="lz_quote">别 \'担心\' &amp; 继续</string>
+    <string name="lz_done_title">「%1$s」已安装</string>
+</resources>
+EOF
+  printf '<resources><string name="lz_nav_home">Home</string></resources>\n' > "$root/mobile/src/main/res/values/strings.xml"
+  local table='
+# comment
+home     | app  | lz_nav_home
+quote    | app  | lz_quote
+done     | app~ | lz_done_title
+accept   | rom  | 接受并继续 | HyperOS OS3.0.307 managedprovisioning
+'
+  resolve_labels() {
+    ui_labels_load "$1" "$2" || return 1
+    printf '%s|%s|%s|%s\n' "$(ui_label home)" "$(ui_label quote)" "$(ui_label done)" "$(ui_label accept)"
+    printf '%s|%s\n' "${UI_LABEL_SOURCES[done]}" "${UI_LABEL_SOURCES[accept]}"
+    if ui_label missing 2>/dev/null; then echo "missing-resolved"; fi
+  }
+  local output
+  output="$(with_ui_lib /dev/null "$root/evidence" resolve_labels "$table" "$root")" ||
+    { fail "label table did not load"; return; }
+  assert_eq "首页|别 '担心' & 继续|」已安装|接受并继续
+resource-fragment:lz_done_title|rom:HyperOS OS3.0.307 managedprovisioning" "$output" "resolved labels" || return
+
+  with_ui_lib /dev/null "$root/evidence" ui_labels_load "x | app | lz_done_title" "$root" 2>/dev/null &&
+    { fail "a format string was accepted as an exact label"; return; }
+  with_ui_lib /dev/null "$root/evidence" ui_labels_load "x | app | lz_absent" "$root" 2>/dev/null &&
+    { fail "a missing resource was accepted"; return; }
+  with_ui_lib /dev/null "$root/evidence" ui_labels_load "x | web | y" "$root" 2>/dev/null &&
+    { fail "an unknown label kind was accepted"; return; }
+  return 0
+}
+
 test_help_and_shell_syntax() {
   bash -n \
     "$SOURCE_HARNESS_ROOT/run.sh" \
@@ -781,6 +915,9 @@ run_test "in-place candidate update" test_deploy_updates_compatible_lineage_in_p
 run_test "published prepare" test_published_prepare_installs_previous_release
 run_test "published hash in both users" test_published_artifact_requires_hash_in_both_users
 run_test "published certificate pin" test_gate_rejects_unpinned_certificate_before_device
+run_test "UI hierarchy selectors" test_ui_hierarchy_selectors
+run_test "UI bounded wait evidence" test_ui_bounded_wait_leaves_evidence
+run_test "UI label table" test_ui_label_table
 run_test "help and shell syntax" test_help_and_shell_syntax
 
 printf 'RESULT passed=%s failed=%s\n' "$PASSED" "$FAILED"

@@ -1,5 +1,7 @@
 deploy-debug-candidate
 foundation-device-facts
+# Destructive: ends with no dual space; the lifecycle stage then creates one.
+user-layer-smoke
 owned-profile-lifecycle
 system-ui-entry-smoke
 healthy-debug-core
