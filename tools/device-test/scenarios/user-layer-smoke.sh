@@ -84,6 +84,10 @@ risk_ack              | rom | 我已知晓可能存在的风险，并自愿承�
 risk_ok               | rom | 确定 | HyperOS OS3.0.307 securitycenter SpecialPermissionInterceptActivity (after countdown)
 install_attempt       | rom | 正尝试安装应用 | earlier HyperOS OS3.0.307 manual runs (contained); not seen in the suite runs
 install_attempt_go    | rom | 继续 | earlier HyperOS OS3.0.307 manual runs
+installer_offline_dialog    | rom | 若您信任该应用 | HyperOS OS3.0.307 miui packageinstaller offline-scan risk dialog (contained)
+installer_offline_dialog_go | rom | 继续 | HyperOS OS3.0.307 miui packageinstaller offline-scan risk dialog
+installer_offline_page      | rom | 无法进行联网检测 | HyperOS OS3.0.307 miui packageinstaller (contained)
+installer_offline_retry     | rom | 重试 | HyperOS OS3.0.307 miui packageinstaller
 installer_intro_ok    | rom | 知道了 | HyperOS OS3.0.307 miui packageinstaller
 installer_continue    | rom | 继续安装 | HyperOS OS3.0.307 miui packageinstaller
 installer_done        | rom | 完成 | HyperOS OS3.0.307 miui packageinstaller InstallProgressActivity
@@ -481,17 +485,27 @@ step_clone() {
     "text~=$(L notification_prompt) -> text=$(L notification_deny)"
   wait_focus 10 "$PROFILE_ID" "$PRISM_PACKAGE"
   ui_tap 10 "text=$(L entry_install)" entry-install
-  ui_drive_until 120 installer clone_installed \
+  # The MIUI installer's online scan can fail while a new profile's network comes up; the
+  # user path is its own "retry" button. Each use is recorded in prompts.log, and a scan
+  # that never succeeds fails with installer_offline_check.
+  if ! ui_drive_until 120 installer clone_installed \
     "unchecked:desc=$(L risk_ack)" \
     "checked:desc=$(L risk_ack) -> text=$(L risk_ok)" \
     "unchecked:id=$(L sources_switch_id) -> text=$(L sources_toggle)" \
     "checked:id=$(L sources_switch_id) -> key:BACK" \
     "text~=$(L install_attempt) -> text=$(L install_attempt_go)" \
+    "text~=$(L installer_offline_dialog) -> text=$(L installer_offline_dialog_go)" \
+    "text~=$(L installer_offline_page) -> text=$(L installer_offline_retry)" \
     "text=$(L installer_intro_ok)" \
     "text=$(L installer_continue)" \
     "text=$(L installer_decline)" \
     "text=$(L installer_done)" \
-    "text~=$(L notification_prompt) -> text=$(L notification_deny)"
+    "text~=$(L notification_prompt) -> text=$(L notification_deny)"; then
+    if [[ -f "$UI_LAST_XML" ]] && ui_has "$UI_LAST_XML" "text~=$(L installer_offline_page)"; then
+      UI_FAIL_REASON=installer_offline_check
+    fi
+    return 1
+  fi
   fact profile_package_path "$(prism_package_path "$PROFILE_ID" "$CLONE_PACKAGE")"
   fact installer_package "$(device_adb shell "dumpsys package $CLONE_PACKAGE" | prism_trim_cr | sed -n 's/^ *installerPackageName=//p' | sed -n '1p')"
   [[ -f "$STEP_DIR/prompts.log" ]] && fact prompts_handled "$(cut -f3 "$STEP_DIR/prompts.log" | tr '\n' ';')"
