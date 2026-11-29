@@ -268,11 +268,10 @@ private class SpaceStateFactCollector(private val appContext: Context) {
     fun facts(): SpaceFacts {
         runCatching { Users.refreshUsers(appContext) }
             .onFailure { DiagnosticLog.w(SpaceStateRepository.TAG, "refresh users before classification failed", it) }
-        val userManager = appContext.getSystemService(UserManager::class.java)
-            ?: return SpaceFacts(emptyList())
-        val profiles = runCatching { userManager.userProfiles.orEmpty() }
-            .onFailure { DiagnosticLog.w(SpaceStateRepository.TAG, "profile enumeration failed", it) }
-            .getOrDefault(emptyList())
+        // An unreadable profile list is a failed collection (the store keeps the last known state and
+        // retries), never "no profiles" — that would read as "not created" and open setup.
+        val userManager = checkNotNull(appContext.getSystemService(UserManager::class.java)) { "UserManager unavailable" }
+        val profiles = userManager.userProfiles.orEmpty()
             .filterNot { it == Users.current() }
         return SpaceFacts(profiles.map { profile ->
             collectProfileFacts(userManager, profile)

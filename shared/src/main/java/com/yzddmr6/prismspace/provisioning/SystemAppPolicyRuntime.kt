@@ -363,7 +363,7 @@ internal class SystemAppPolicyEngine(
         val critical = SystemAppsManager.detectCriticalSystemPackages(context.packageManager)
         val engine = SystemAppPolicyEngine(
             persistence = InMemorySystemAppPolicyPersistence(SystemAppPolicyState(status = SelectionStatus.Deferred)),
-            facts = { SystemAppFacts(emptyList(), critical, emptySet(), emptySet()) },
+            facts = { SystemAppFacts(emptyList(), critical, emptySet(), emptySet(), emptyMap()) },
             port = DpmSystemAppStatePort(policies, context.packageManager),
             log = { DiagnosticLog.i(TAG, it) },
             userId = Users.currentId(),

@@ -27,7 +27,7 @@ data class SystemAppFacts(
      * system action inside this profile (pkg → action). HyperOS ships Settings in a fresh work
      * profile without a launcher component while ACTION_SETTINGS still resolves to it.
      */
-    val entryActions: Map<String, String> = emptyMap(),
+    val entryActions: Map<String, String>,
 )
 
 /** Well-known actions that open an app's main UI when it has no launcher entry. */
