@@ -87,7 +87,8 @@ internal class BridgeHealthRepository(
     fun refreshHealth(profile: UserHandle): ShuttleHealth {
         val health = ShuttleProvider.health(appContext, profile)
         val written = store.update(health, nowMs())
-        DiagnosticLog.i(TAG, "bridge health refreshed ${health.diagnosticLine()}${if (written) "" else " held_last_good=true"}")
+        // A state snapshot: written only when the measured health (or the debounce verdict) changed.
+        DiagnosticLog.onChange(TAG, "bridge_health:${health.profileId}", "bridge health refreshed ${health.diagnosticLine()}${if (written) "" else " held_last_good=true"}")
         return if (written) health else store.cached(profile.toId(), nowMs()) ?: health
     }
 

@@ -124,15 +124,9 @@ class Users : PseudoContentProvider() {
 			}
 		}
 
-		@Volatile private var lastOwnershipLog: String? = null
-
 		/** Logged only when the partition changes within this process. */
-		private fun logOwnership(ownership: ProfileOwnership) {
-			val line = "ownership refreshed ${ownership.diagnosticLine()}"
-			if (line == lastOwnershipLog) return
-			lastOwnershipLog = line
-			DiagnosticLog.i(TAG, line)
-		}
+		private fun logOwnership(ownership: ProfileOwnership) =
+			DiagnosticLog.onChange(TAG, "ownership", "ownership refreshed ${ownership.diagnosticLine()}")
 
 			fun isProfileRunning(context: Context, user: UserHandle): Boolean {
 				if (CURRENT == user) return true
@@ -171,15 +165,9 @@ class Users : PseudoContentProvider() {
 				.also { logClonePresence(it, profiles.size, types.count { type -> type == null }) }
 		}
 
-		@Volatile private var lastClonePresenceLog: String? = null
-
 		/** Logged only when the value changes within this process. */
-		private fun logClonePresence(presence: CloneProfilePresence, profiles: Int, unreadable: Int) {
-			val line = "clone_profile presence=$presence sdk=$SDK_INT profiles=$profiles unreadable=$unreadable"
-			if (line == lastClonePresenceLog) return
-			lastClonePresenceLog = line
-			DiagnosticLog.i(TAG, line)
-		}
+		private fun logClonePresence(presence: CloneProfilePresence, profiles: Int, unreadable: Int) =
+			DiagnosticLog.onChange(TAG, "clone_presence", "clone_profile presence=$presence sdk=$SDK_INT profiles=$profiles unreadable=$unreadable")
 
 		@JvmStatic fun isSystemUser() = CURRENT_ID == 0
 		@JvmStatic fun isParentProfile() = CURRENT_ID == parentProfile.toId()

@@ -676,8 +676,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val runtime = capRepo.runtimeSnapshot()
         val shizukuAuthorized = runtime.shizukuReady
         val profileOwner = presentation.hasProfile && presentation.kind != SpacePresentationKind.Orphan
-        DiagnosticLog.d(
+        DiagnosticLog.onChange(
             TAG,
+            "settings_state",
             "settings state profile=${Users.profile?.toId() ?: Users.NULL_ID} " +
                 "profileOwner=$profileOwner state=$spaceState " +
                 "shizukuAvailable=$shizukuAvailable shizukuAuthorized=$shizukuAuthorized",

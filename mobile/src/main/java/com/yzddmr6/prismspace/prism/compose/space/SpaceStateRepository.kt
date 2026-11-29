@@ -206,7 +206,8 @@ private object SpaceStateStores {
                     SpaceStateClassifier.classify(facts, Modules.MODULE_ENGINE).also { state ->
                         val line = "reason=$reason ${facts.diagnosticLine()} -> $state"
                         store.lastFactsLine = line
-                        DiagnosticLog.i(SpaceStateRepository.TAG, line)
+                        // A state snapshot: written only when the facts or the verdict changed.
+                        DiagnosticLog.onChange(SpaceStateRepository.TAG, "space_facts", "${facts.diagnosticLine()} -> $state")
                         SpaceBridgeAutoRecovery.maybeRecover(context, state) { userId ->
                             // The carrier exchange completes in ~1s; nudge a re-verification so the
                             // UI flips back to Healthy promptly instead of waiting out the health TTL.

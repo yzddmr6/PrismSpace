@@ -100,6 +100,7 @@ object DiagnosticLog {
         Thread(task, "PrismDiagnosticLog").apply { isDaemon = true }
     }
     private val snapshotLeases = DiagnosticSnapshotLeaseRegistry(MAX_SNAPSHOT_FILES, SNAPSHOT_TTL_MS)
+    private val changeGate = ChangeGate()
 
     /** Lines written before any context is obtainable (inside the Application constructor). */
     private const val EARLY_CAPACITY = 64
@@ -134,6 +135,14 @@ object DiagnosticLog {
     fun e(tag: String, message: String, t: Throwable? = null) {
         if (t != null) Log.e(tag, message, t) else Log.e(tag, message)
         record("E", tag, message, t)
+    }
+
+    /**
+     * State-snapshot lines (space facts, bridge health, screen state): written only when the line
+     * for [key] differs from the last one this process wrote. The first line always passes.
+     */
+    fun onChange(tag: String, key: String, line: String) {
+        if (changeGate.changed(key, line)) i(tag, line)
     }
 
     fun record(level: String, tag: String, message: String, t: Throwable? = null) {

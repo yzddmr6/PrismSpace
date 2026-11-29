@@ -348,8 +348,9 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 		}.getOrDefault(false)
 
 		val health = spaceHealth(state)
-        DiagnosticLog.d(
+        DiagnosticLog.onChange(
 			TAG,
+			"home_state",
 			"home state profile=${profile?.toId() ?: Users.NULL_ID} " +
 				"profileOwner=$profileOwner running=$running quietMode=$quietMode state=$state health=$health",
 		)
