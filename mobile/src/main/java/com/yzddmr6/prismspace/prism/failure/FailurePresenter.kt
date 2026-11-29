@@ -86,13 +86,14 @@ internal fun failureCopy(reason: FailureReason): FailureCopy = when (reason) {
     FailureReason.ShizukuNotAuthorized -> FailureCopy(R.string.fail_shizuku_not_authorized_title, R.string.fail_shizuku_not_authorized_body)
     FailureReason.ShizukuNoResponse -> FailureCopy(R.string.fail_shizuku_no_response_title, R.string.fail_shizuku_no_response_body)
     FailureReason.ExternalAppUnavailable -> FailureCopy(R.string.fail_external_app_unavailable_title, R.string.fail_external_app_unavailable_body, R.string.fail_subject_app)
-    FailureReason.WorkProfileSlotOccupied -> FailureCopy(R.string.fail_work_profile_slot_occupied_title, R.string.fail_work_profile_slot_occupied_body)
+    FailureReason.WorkProfileSlotOccupied -> FailureCopy(R.string.fail_work_profile_slot_occupied_title, R.string.fail_work_profile_slot_occupied_body, R.string.fail_subject_slot_holder)
     FailureReason.UserLimitReached -> FailureCopy(R.string.fail_user_limit_reached_title, R.string.fail_user_limit_reached_body)
     FailureReason.ProvisioningCancelled -> FailureCopy(R.string.fail_provisioning_cancelled_title, R.string.fail_provisioning_cancelled_body)
     FailureReason.ProvisioningRefusedBySystem -> FailureCopy(R.string.fail_provisioning_refused_by_system_title, R.string.fail_provisioning_refused_by_system_body)
     FailureReason.SpaceActivationDeclined -> FailureCopy(R.string.fail_space_activation_declined_title, R.string.fail_space_activation_declined_body)
     FailureReason.SpaceEntryUnreachable -> FailureCopy(R.string.fail_space_entry_unreachable_title, R.string.fail_space_entry_unreachable_body)
     FailureReason.DeleteNeedsSystemSettings -> FailureCopy(R.string.fail_delete_needs_system_settings_title, R.string.fail_delete_needs_system_settings_body)
+    FailureReason.SpaceInventoryUnreadable -> FailureCopy(R.string.fail_space_inventory_unreadable_title, R.string.fail_space_inventory_unreadable_body)
     FailureReason.DiagnosticsUnavailable -> FailureCopy(R.string.fail_diagnostics_unavailable_title, R.string.fail_diagnostics_unavailable_body)
     FailureReason.PolicyRestricted -> FailureCopy(R.string.fail_policy_restricted_title, R.string.fail_policy_restricted_body, R.string.fail_subject_app)
     FailureReason.UpdateCheckFailed -> FailureCopy(R.string.fail_update_check_failed_title, R.string.fail_update_check_failed_body)
@@ -126,6 +127,7 @@ internal fun actionLabel(action: FailureAction): Int? = when (action) {
     FailureAction.OpenRootManagerHint -> R.string.fail_action_open_root_manager_hint
     FailureAction.OpenShizuku -> R.string.fail_action_open_shizuku
     FailureAction.OpenSystemProfileSettings -> R.string.fail_action_open_system_profile_settings
+    FailureAction.DeleteSpace -> R.string.fail_action_delete_space
 }
 
 /** The "what happened" sentence of [failure], for a disabled entry's inline explanation. */

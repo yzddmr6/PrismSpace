@@ -32,4 +32,14 @@
     <string name="lz_pf_install_open_with_system">Open with system installer</string>
     <string name="lz_pf_install_busy">Installing…</string>
     <string name="lz_pf_install_done_title">%1$s is installed</string>
+    <string name="lz_pf_delete_title">Delete this dual space</string>
+    <string name="lz_pf_delete_summary">Deletes this dual space with all its clones and data right here; no connection to the main space is needed.</string>
+    <string name="lz_pf_delete_not_owner_title">It cannot be deleted here</string>
+    <string name="lz_pf_delete_not_owner_body">PrismSpace does not manage this work profile, so it cannot delete it. In system settings, choose \"Remove work profile\" under Accounts or Work profile; the names of these entries differ between systems.</string>
+    <string name="lz_pf_open_system_settings">Open system settings</string>
+    <string name="lz_pf_conn_checking">Checking the connection to the main space…</string>
+    <string name="lz_pf_conn_ok">Connected to the main space</string>
+    <string name="lz_pf_conn_ok_summary">The main space can manage the clones here again.</string>
+    <string name="lz_pf_conn_down">Not connected to the main space yet</string>
+    <string name="lz_pf_conn_down_summary">Go back to the main space and tap \"Reconnect dual space\" to try again.</string>
 </resources>

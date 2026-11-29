@@ -15,9 +15,12 @@ import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.prism.compose.nav.AppLaunchSignals
 import com.yzddmr6.prismspace.prism.compose.vm.SettingsViewModel
 import com.yzddmr6.prismspace.prism.compose.vm.prismResolver
+import com.yzddmr6.prismspace.MainActivity
+import com.yzddmr6.prismspace.prism.compose.space.SpaceActionRunner
+import com.yzddmr6.prismspace.prism.compose.space.SpaceLifecycleSignals
+import com.yzddmr6.prismspace.prism.compose.space.systemProfileSettingsIntent
 import com.yzddmr6.prismspace.prism.service.FileBridgeService
 import com.yzddmr6.prismspace.prism.service.FileTransferResult
-import com.yzddmr6.prismspace.setup.PrismSetup
 
 /** Where a failure carrier lives; it decides which next steps can be run from there. */
 enum class FailureHostKind {
@@ -30,10 +33,11 @@ enum class FailureHostKind {
 }
 
 /**
- * The dispatch table of a failure's next step onto the flows that already exist: space repair /
- * resume / unlock / reconnect / create (the Settings repair entry), diagnostics export, the Shizuku
- * entry, the system removal prompt, the run-mode row, the install entry and the unknown-sources
- * setting. An action with no handler on this host returns null and is not offered as a button.
+ * The dispatch table of a failure's next step onto the flows that already exist: the space's primary
+ * action (resume / unlock / reconnect / continue / create, one executor), the deletion plan, the
+ * Settings space section, diagnostics export, the Shizuku entry, the system work-profile settings,
+ * the run-mode row, the install entry and the unknown-sources setting. An action with no handler
+ * on this host returns null and is not offered as a button.
  */
 fun failureDispatch(activity: Activity, host: FailureHostKind): (PendingFailure, FailureAction) -> (() -> Unit)? = { _, action ->
     fun settings() = (activity as? ComponentActivity)?.let { ViewModelProvider(it)[SettingsViewModel::class.java] }
@@ -41,14 +45,28 @@ fun failureDispatch(activity: Activity, host: FailureHostKind): (PendingFailure,
     when (action) {
         FailureAction.None, FailureAction.Retry, FailureAction.UnfreezeApp -> null
         FailureAction.ExportDiagnostics -> if (main) settings()?.let { vm -> { vm.exportLogs(activity) } } else null
-        FailureAction.CreateSpace, FailureAction.ReconnectSpace, FailureAction.RepairSpace ->
-            if (main) settings()?.let { vm -> { vm.repairSpace(activity) } } else null
+        // The space's own next step: the primary action of its fresh state (one executor).
+        FailureAction.CreateSpace, FailureAction.ReconnectSpace, FailureAction.RepairSpace,
         FailureAction.ResumeSpace, FailureAction.UnlockSpace ->
-            if (main) settings()?.let { vm -> { vm.repairSpace(activity, activationOnly = true) } } else null
+            if (main) ({ SpaceActionRunner.run(activity, requested = null) }) else null
+        FailureAction.DeleteSpace -> if (host == FailureHostKind.MainShell) ({
+            SpaceLifecycleSignals.requestDeletion(userId = null, recreateAfter = false)
+            AppLaunchSignals.signalOpenRunMode()
+        }) else null
         FailureAction.OpenShizuku -> if (main) settings()?.let { vm -> { vm.handleShizukuAction() } } else null
-        FailureAction.OpenSpaceSettings, FailureAction.ChangeCloneMode, FailureAction.OpenRootManagerHint ->
+        // The Settings tab opens on its space section; from a standalone screen, back into the app shell first.
+        FailureAction.OpenSpaceSettings -> when (host) {
+            FailureHostKind.MainShell -> ({ AppLaunchSignals.signalOpenRunMode() })
+            FailureHostKind.MainStandalone -> ({
+                AppLaunchSignals.signalOpenRunMode()
+                activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                activity.finish()
+            })
+            FailureHostKind.DualSpace -> null
+        }
+        FailureAction.ChangeCloneMode, FailureAction.OpenRootManagerHint ->
             if (host == FailureHostKind.MainShell) ({ AppLaunchSignals.signalOpenRunMode() }) else null
-        FailureAction.OpenSystemProfileSettings -> ({ PrismSetup.promptManualRemoval(activity) })
+        FailureAction.OpenSystemProfileSettings -> systemProfileSettingsIntent(activity)?.let { intent -> { openSystemProfileSettings(activity, intent) } }
         FailureAction.OpenInstallEntry -> if (main) ({ openInstallEntry(activity) }) else null
         FailureAction.AllowUnknownSources -> ({ openUnknownSourcesSettings(activity) })
     }
@@ -65,6 +83,14 @@ fun failureHint(context: Context, host: FailureHostKind): (FailureAction) -> Str
 fun openInstallEntry(activity: Activity) {
     val result = FileBridgeService().openProfileInstallEntry(activity)
     if (result is FileTransferResult.Failed) FailureCenter.report(activity, result.failure)
+}
+
+private fun openSystemProfileSettings(activity: Activity, intent: Intent) {
+    try {
+        activity.startActivity(intent)
+    } catch (e: RuntimeException) {
+        FailureCenter.report(activity, Failure(FailureReason.Unexpected, "settings.open_system_profile_settings", e.failureDetail()))
+    }
 }
 
 /** The system "install unknown apps" page for PrismSpace in the current user. */

@@ -49,6 +49,8 @@ class FailureCarrierTest {
             FailureAction.CreateSpace, FailureAction.ResumeSpace, FailureAction.UnlockSpace, FailureAction.ReconnectSpace,
             FailureAction.RepairSpace, FailureAction.OpenSpaceSettings, FailureAction.ExportDiagnostics, FailureAction.OpenShizuku,
             FailureAction.OpenInstallEntry, FailureAction.AllowUnknownSources, FailureAction.ChangeCloneMode,
+            // The deletion plan: the shell opens the Settings space section, which plans before confirming.
+            FailureAction.DeleteSpace,
         )
         assertEquals(shell, SHELL_ACTIONS)
     }

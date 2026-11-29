@@ -25,14 +25,6 @@
     <string name="lz_setvm_update_latest">已是最新版本（%1$s）</string>
 
     <!-- SettingsViewModel: repair space -->
-    <string name="lz_setvm_opening_setup">正在打开双开空间创建流程…</string>
-    <string name="lz_setvm_repairing">正在修复双开空间…</string>
-    <string name="lz_setvm_space_already_ready">双开空间已正常，无需修复</string>
-    <string name="lz_setvm_bridge_repairing">正在重新连接双开空间…</string>
-    <string name="lz_setvm_bridge_repair_opened_profile">已打开双开空间，请在完成重连后返回 PrismSpace 重试。</string>
-    <string name="lz_setvm_unlock_opened_profile">已打开双开空间入口；请完成 Android 工作资料解锁后返回 PrismSpace。</string>
-    <string name="lz_setvm_incomplete_repaired">已启动双开空间修复，正在重新检查状态…</string>
-    <string name="lz_setvm_provisioning_active">双开空间仍在配置中，请保持 Android 创建界面开启。</string>
     <string name="lz_setvm_state_refresh_failed">无法确认双开空间的最新状态，请稍后重试。未执行任何更改。</string>
 
     <!-- SettingsViewModel: diagnostic report export -->

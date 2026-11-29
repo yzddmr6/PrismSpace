@@ -42,7 +42,7 @@
     <string name="setup_error_provisioning_disallowed_by_policy">Android reports that creating a work profile is blocked by a system policy on this device (restriction \"no_add_managed_profile\"). PrismSpace cannot lift this restriction. Nothing was created.</string>
     <string name="setup_error_provisioning_disallowed_unknown">Android reports that a work profile cannot be created right now, and the reason is not exposed to apps. Nothing was created. You can still try the system setup, use Shizuku / ROOT, or export diagnostics so we can look at the exact platform state.</string>
     <string name="setup_error_existing_space_state">A dual-space profile already exists but is not ready. Return to Settings to repair it or remove it before creating another.</string>
-    <string name="setup_error_orphan_profile">Android already has a work profile not managed by PrismSpace. Review and remove that profile in system settings before continuing.</string>
+    <string name="setup_error_orphan_profile">Android already has an incompletely created PrismSpace work profile that takes the slot. Return to PrismSpace and delete it in the Dual space group of Settings, then create again.</string>
     <string name="setup_solution_for_cancelled_provision">Trouble setting up PrismSpace?\n\nIf setup was interrupted, return to the system setup screen and keep PrismSpace allowed to start in the background. On heavily customized ROMs, also disable battery or security restrictions for PrismSpace before retrying.\n\nRoot setup is available as an advanced fallback only when normal setup is blocked.</string>
     <string name="setup_error_provisioning_not_healthy">Android returned from setup, but PrismSpace could not confirm a healthy dual space in time. No success was recorded. Return to PrismSpace to inspect the exact state and use its retry or repair action.</string>
     <string name="button_return_to_prismspace">Return to PrismSpace</string>
@@ -64,7 +64,6 @@
 
 
     <string name="dialog_reactivate_message">PrismSpace was unexpectedly deactivated, please grant the Device Admin permission to re-activate.</string>
-    <string name="dialog_cannot_destroy_message">To remove the whole PrismSpace space, please open system \"Settings - Accounts\" and select \"Remove work profile\".</string>
     <string name="dialog_critical_app_kept_available">This system component is kept available by PrismSpace so that installation, file and settings flows keep working. It cannot be paused.</string>
 
 

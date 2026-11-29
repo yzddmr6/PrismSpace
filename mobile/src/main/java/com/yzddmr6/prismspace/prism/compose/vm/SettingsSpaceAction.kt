@@ -1,60 +1,81 @@
 package com.yzddmr6.prismspace.prism.compose.vm
 
 import com.yzddmr6.prismspace.mobile.R
+import com.yzddmr6.prismspace.prism.compose.space.KnownSpace
+import com.yzddmr6.prismspace.prism.compose.space.OwnerFact
+import com.yzddmr6.prismspace.prism.compose.space.SpaceAction
+import com.yzddmr6.prismspace.prism.compose.space.SpacePresentation
 import com.yzddmr6.prismspace.prism.compose.space.SpacePresentationKind
 import com.yzddmr6.prismspace.prism.compose.space.SpaceUsability
+import com.yzddmr6.prismspace.prism.compose.space.primaryAction
 import com.yzddmr6.prismspace.space.SpaceBridgeCause
 
+/** The Settings "my dual space" row: the same [SpaceAction] table as the Home main button. */
 internal data class SettingsSpaceAction(
+    val action: SpaceAction,
     val title: String,
     val summary: String,
-    val needsConfirmation: Boolean,
     val enabled: Boolean,
 )
 
+/** The label of a primary action, shared by the Home button and the Settings row; null for [SpaceAction.None]. */
+internal fun spaceActionLabelRes(action: SpaceAction): Int? = when (action) {
+    SpaceAction.Create -> R.string.lz_set_create_title
+    SpaceAction.ContinueSetup -> R.string.lz_set_continue_title
+    SpaceAction.DeleteAndRecreate -> R.string.lz_set_recreate_title
+    SpaceAction.SlotHeldByOther -> R.string.lz_set_slot_held_action
+    SpaceAction.Resume -> R.string.lz_set_resume_title
+    SpaceAction.Unlock -> R.string.lz_set_unlock_title
+    SpaceAction.Reconnect -> R.string.lz_set_reconnect_title
+    SpaceAction.Retry -> R.string.lz_set_retry_title
+    SpaceAction.None -> null
+}
+
 internal fun settingsSpaceAction(
-    kind: SpacePresentationKind,
-    bridgeCause: SpaceBridgeCause?,
+    presentation: SpacePresentation,
     res: StringResolver,
     isMiui: Boolean = false,
+    primary: KnownSpace? = null,
+    appLabel: (String) -> String = { it },
 ): SettingsSpaceAction {
     fun text(id: Int) = res(id, emptyArray())
-    return when (kind) {
-        SpacePresentationKind.Checking,
-        SpacePresentationKind.Unavailable -> SettingsSpaceAction(
-            text(R.string.lz_set_state_unavailable_title), text(R.string.lz_set_state_unavailable_summary), false, false,
+    val action = primaryAction(presentation, primary)
+    val label = spaceActionLabelRes(action)?.let(::text)
+    return when (action) {
+        SpaceAction.Create -> SettingsSpaceAction(action, label!!, text(R.string.lz_set_create_summary), true)
+        SpaceAction.ContinueSetup -> SettingsSpaceAction(action, label!!, text(R.string.lz_set_continue_summary), true)
+        SpaceAction.DeleteAndRecreate -> SettingsSpaceAction(action, label!!, text(R.string.lz_set_recreate_summary), true)
+        SpaceAction.SlotHeldByOther -> SettingsSpaceAction(
+            action,
+            text(R.string.lz_set_slot_held_title),
+            slotHeldSummary(primary?.owner, res, appLabel),
+            true,
         )
-        SpacePresentationKind.Missing -> SettingsSpaceAction(
-            text(R.string.lz_set_create_title), text(R.string.lz_set_create_summary), false, true,
-        )
-        SpacePresentationKind.Orphan -> SettingsSpaceAction(
-            text(R.string.lz_set_orphan_title), text(R.string.lz_set_orphan_summary), false, true,
-        )
-        SpacePresentationKind.Provisioning -> SettingsSpaceAction(
-            text(R.string.lz_set_provisioning_title), text(R.string.lz_set_provisioning_summary), false, false,
-        )
-        SpacePresentationKind.Inactive -> SettingsSpaceAction(
-            text(R.string.lz_set_resume_title), text(R.string.lz_set_resume_summary), false, true,
-        )
-        SpacePresentationKind.Locked -> SettingsSpaceAction(
-            text(R.string.lz_set_unlock_title), text(R.string.lz_set_unlock_summary), false, true,
-        )
-        SpacePresentationKind.BridgeUnavailable -> SettingsSpaceAction(
-            text(R.string.lz_set_reconnect_title),
+        SpaceAction.Resume -> SettingsSpaceAction(action, label!!, text(R.string.lz_set_resume_summary), true)
+        SpaceAction.Unlock -> SettingsSpaceAction(action, label!!, text(R.string.lz_set_unlock_summary), true)
+        SpaceAction.Reconnect -> SettingsSpaceAction(
+            action,
+            label!!,
             // MIUI's background-launch gating is the observed top cause of bridge flapping;
-            // the hint treats the soil without blocking the repair action.
-            text(bridgeCauseSummary(bridgeCause)) +
+            // the hint treats the soil without blocking the reconnect action.
+            text(bridgeCauseSummary(presentation.bridgeCause)) +
                 if (isMiui) "\n" + text(R.string.lz_set_reconnect_miui_hint) else "",
-            false, true,
+            true,
         )
-        SpacePresentationKind.Incomplete -> SettingsSpaceAction(
-            text(R.string.lz_set_repair_title), text(R.string.lz_set_repair_summary), true, true,
-        )
-        SpacePresentationKind.Ready -> SettingsSpaceAction(
-            text(R.string.lz_set_ready_title), text(R.string.lz_set_ready_summary), false, false,
-        )
+        SpaceAction.Retry -> SettingsSpaceAction(action, text(R.string.lz_set_state_unavailable_title), text(R.string.lz_set_retry_summary), true)
+        // No action: in progress, or healthy (the row then opens the space details).
+        SpaceAction.None -> when (presentation.kind) {
+            SpacePresentationKind.Ready -> SettingsSpaceAction(action, text(R.string.lz_set_ready_title), text(R.string.lz_set_ready_summary), true)
+            SpacePresentationKind.Provisioning -> SettingsSpaceAction(action, text(R.string.lz_set_provisioning_title), text(R.string.lz_set_provisioning_summary), false)
+            else -> SettingsSpaceAction(action, text(R.string.lz_set_checking_title), text(R.string.lz_set_checking_summary), false)
+        }
     }
 }
+
+/** "这个空间由 <应用名> 管理，占用了工作资料名额…" — the same wording family as the "other spaces" rows. */
+internal fun slotHeldSummary(owner: OwnerFact?, res: StringResolver, appLabel: (String) -> String): String =
+    if (owner is OwnerFact.Package) res(R.string.lz_set_slot_held_summary, arrayOf(appLabel(owner.packageName)))
+    else res(R.string.lz_set_slot_held_summary_unknown, emptyArray())
 
 private fun bridgeCauseSummary(cause: SpaceBridgeCause?): Int = when (cause) {
     SpaceBridgeCause.PermissionDenied -> R.string.lz_set_reconnect_permission_denied

@@ -1,13 +1,25 @@
 package com.yzddmr6.prismspace.prism.compose.vm
 
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import com.yzddmr6.prismspace.MainActivity
 import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureAction
 import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.prism.compose.space.CreateSpaceResult
+import com.yzddmr6.prismspace.prism.compose.space.KnownSpace
+import com.yzddmr6.prismspace.prism.compose.space.OwnerFact
 import com.yzddmr6.prismspace.prism.compose.space.PrivilegedResolution
+import com.yzddmr6.prismspace.prism.compose.space.SpaceCategory
 import com.yzddmr6.prismspace.prism.compose.space.SpaceProvisioningEngine.CREATE_OPERATION
+import com.yzddmr6.prismspace.prism.compose.space.UserKind
+import com.yzddmr6.prismspace.prism.compose.space.currentSpaceCatalog
+import com.yzddmr6.prismspace.prism.compose.space.slotHolder
 import com.yzddmr6.prismspace.prism.failure.FailureDialog
 import com.yzddmr6.prismspace.space.SpaceState
+import com.yzddmr6.prismspace.util.PrismLocale
 
 /**
  * The catalogue failure of a creation result; null for success. The slot being taken by another
@@ -30,10 +42,40 @@ fun createSpaceFailure(result: CreateSpaceResult): Failure? = when (result) {
     is CreateSpaceResult.Failed -> Failure(result.reason, CREATE_OPERATION, result.detail)
 }
 
+/** The slot holder as the slot-occupied failure names it (which of the three kinds it is). */
+internal fun slotHolderLabel(context: Context, space: KnownSpace): String {
+    val res = PrismLocale.wrap(context)
+    val owner = space.owner
+    return when {
+        space.category == SpaceCategory.Leftover -> res.getString(R.string.lz_slot_holder_leftover, space.userId)
+        space.kind == UserKind.Clone -> res.getString(R.string.lz_slot_holder_clone, space.userId)
+        owner is OwnerFact.Package -> res.getString(R.string.lz_slot_holder_owned, ownerAppLabel(context, owner.packageName), space.userId)
+        else -> res.getString(R.string.lz_slot_holder_managed, space.userId)
+    }
+}
+
+/** The installed app's label in the main space, or its package name. */
+internal fun ownerAppLabel(context: Context, packageName: String): String = runCatching {
+    val pm = context.packageManager
+    pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
+}.getOrDefault(packageName)
+
 /** Java bridge for the setup Activity shell: one failure dialog from the one presenter. */
 object ProvisioningFeedbackBridge {
+    /** "An existing space / the slot is taken" leads to PrismSpace's space section, naming the holder when a fact knows it. */
     @JvmStatic fun showCreateFailure(activity: Activity, result: CreateSpaceResult) {
-        createSpaceFailure(result)?.let { FailureDialog.show(activity, it) }
+        val failure = createSpaceFailure(result) ?: return
+        val toSpaceSection = failure.reason == FailureReason.WorkProfileSlotOccupied || failure.reason == FailureReason.SpaceAlreadyExists
+        val subject = if (failure.reason == FailureReason.WorkProfileSlotOccupied)
+            slotHolder(currentSpaceCatalog(activity))?.let { slotHolderLabel(activity, it) } else null
+        FailureDialog.show(activity, failure, subject, if (toSpaceSection) FailureAction.OpenSpaceSettings else null)
+    }
+
+    /** The privileged creation converged: say so, then hand over to the app shell. */
+    @JvmStatic fun showCreateSuccess(activity: Activity) {
+        AppFeedbackBus.emit(ActionFeedback(PrismLocale.wrap(activity).getString(R.string.lz_space_created), isError = false))
+        activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        activity.finish()
     }
 
     /** The tapped button's channel could not be obtained: say which; never fall back to the other. */

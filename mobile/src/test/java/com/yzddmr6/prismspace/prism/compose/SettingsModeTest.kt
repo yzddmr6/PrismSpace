@@ -202,32 +202,4 @@ class SettingsModeTest {
         assertFalse("spaceSuspended must default to false", model.spaceSuspended)
         assertEquals(com.yzddmr6.prismspace.prism.compose.vm.SpaceFreezeState.Unknown, model.spaceFreezeState)
     }
-
-    // ---------------------------------------------------------------------------
-    // Leftover spaces: the diagnostic row appears only when the partition reports them.
-    // ---------------------------------------------------------------------------
-    @Test
-    fun `leftover profile ids pass through and default to none`() {
-        val none = mapSettingsUiModel(
-            profileOwner = true,
-            shizukuAuthorized = false,
-            modeState = modeState(PrismShizukuAdbStatus.NotRunning),
-            runtime = capState(),
-        )
-        assertTrue("no leftover row without leftover spaces", none.leftoverProfileIds.isEmpty())
-
-        val withLeftover = mapSettingsUiModel(
-            profileOwner = true,
-            shizukuAuthorized = false,
-            modeState = modeState(PrismShizukuAdbStatus.NotRunning),
-            runtime = capState(),
-            res = testZhResolver,
-            leftoverProfileIds = listOf(11, 12),
-        )
-        assertEquals(listOf(11, 12), withLeftover.leftoverProfileIds)
-        // Leftover spaces never change the primary's status presentation.
-        assertEquals(none.level, withLeftover.level)
-        assertEquals(none.spaceActionTitle, withLeftover.spaceActionTitle)
-        assertEquals(none.profileOwnerReady, withLeftover.profileOwnerReady)
-    }
 }

@@ -62,7 +62,7 @@
     <string name="fail_external_app_unavailable_title">无法打开应用</string>
     <string name="fail_external_app_unavailable_body">无法打开 %1$s。请确认它已经安装。</string>
     <string name="fail_work_profile_slot_occupied_title">名额已被占用</string>
-    <string name="fail_work_profile_slot_occupied_body">系统里已有其它工作资料或厂商的应用双开功能占用了名额（Android 只允许一个）。请在系统设置中移除后重试。</string>
+    <string name="fail_work_profile_slot_occupied_body">%1$s占用了名额（Android 只允许一个）。移除它后才能创建双开空间；PrismSpace 设置的「双开空间」分组会列出它属于哪一类。</string>
     <string name="fail_user_limit_reached_title">已达系统用户上限</string>
     <string name="fail_user_limit_reached_body">这台设备的系统用户数已达上限，无法再创建双开空间。这是系统限制，PrismSpace 无法解决。</string>
     <string name="fail_provisioning_cancelled_title">双开空间没有创建</string>
@@ -74,7 +74,9 @@
     <string name="fail_space_entry_unreachable_title">无法自动打开双开空间</string>
     <string name="fail_space_entry_unreachable_body">PrismSpace 无法自动打开双开空间。请在桌面找到带工作标识的 PrismSpace 图标，手动打开一次。</string>
     <string name="fail_delete_needs_system_settings_title">需要在系统设置中删除</string>
-    <string name="fail_delete_needs_system_settings_body">PrismSpace 无法在应用内删除双开空间。请打开系统设置，在「工作资料」里移除它。</string>
+    <string name="fail_delete_needs_system_settings_body">PrismSpace 无法从这里删除这个空间。请打开系统设置，在「账号」或「工作资料」里选择「移除工作资料」；不同系统的入口名称可能不同。</string>
+    <string name="fail_space_inventory_unreadable_title">无法读取空间列表</string>
+    <string name="fail_space_inventory_unreadable_body">PrismSpace 已用所选的增强方式读取系统的用户列表，但无法识别这台设备的输出格式，因此不会据此清理任何空间。</string>
     <string name="fail_diagnostics_unavailable_title">无法生成诊断信息</string>
     <string name="fail_diagnostics_unavailable_body">这次没能生成诊断信息。稍后再试一次。</string>
     <string name="fail_policy_restricted_title">系统不允许这样做</string>
@@ -88,6 +90,7 @@
 
     <string name="fail_subject_app">这个分身</string>
     <string name="fail_subject_file">这个文件</string>
+    <string name="fail_subject_slot_holder">系统里已有其它工作资料或厂商的应用双开功能</string>
     <string name="fail_code_label">代码：%1$s</string>
 
     <string name="fail_attr_app_defect">PrismSpace 的问题</string>
@@ -112,6 +115,7 @@
     <string name="fail_action_open_root_manager_hint">查看运行模式</string>
     <string name="fail_action_open_shizuku">打开 Shizuku</string>
     <string name="fail_action_open_system_profile_settings">打开系统设置</string>
+    <string name="fail_action_delete_space">删除双开空间</string>
     <string name="fail_dismiss">关闭</string>
     <string name="fail_export_in_main_hint">请回到主空间，在 设置 → 导出诊断信息 中导出。</string>
 </resources>

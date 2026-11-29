@@ -13,10 +13,16 @@ import com.yzddmr6.prismspace.prism.compose.space.SpaceRepository
 import com.yzddmr6.prismspace.prism.compose.space.SpaceRepositoryProvider
 import com.yzddmr6.prismspace.prism.compose.space.SpaceSnapshot
 import com.yzddmr6.prismspace.prism.compose.space.SpaceStateRepository
+import com.yzddmr6.prismspace.prism.compose.space.KnownSpace
+import com.yzddmr6.prismspace.prism.compose.space.SpaceAction
+import com.yzddmr6.prismspace.prism.compose.space.SpaceCategory
+import com.yzddmr6.prismspace.prism.compose.space.currentSpaceCatalog
+import com.yzddmr6.prismspace.prism.compose.space.SpaceActionRunner
+import com.yzddmr6.prismspace.prism.compose.space.SpacePresentation
 import com.yzddmr6.prismspace.prism.compose.space.SpacePresentationKind
 import com.yzddmr6.prismspace.prism.compose.space.presentSpace
+import com.yzddmr6.prismspace.prism.compose.space.primaryAction
 import com.yzddmr6.prismspace.prism.compose.space.SpaceUsability
-import com.yzddmr6.prismspace.prism.compose.nav.PrismRoutes
 import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.prism.transfer.TransferLedger
 import com.yzddmr6.prismspace.prism.transfer.transferRowModel
@@ -32,38 +38,19 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-// ---------------------------------------------------------------------------
-// Health enum used by the home overview card.
-// ---------------------------------------------------------------------------
-
-enum class SpaceHealth { Normal, NotCreated, Provisioning, Suspended, Locked, Checking, NeedsRepair }
-
-internal fun spaceHealth(state: SpaceState): SpaceHealth = when (presentSpace(state).kind) {
-    SpacePresentationKind.Missing -> SpaceHealth.NotCreated
-    SpacePresentationKind.Provisioning -> SpaceHealth.Provisioning
-    SpacePresentationKind.Locked -> SpaceHealth.Locked
-    SpacePresentationKind.Inactive -> SpaceHealth.Suspended
-    SpacePresentationKind.Ready -> SpaceHealth.Normal
+/** The 双开状态 row label of each presentation kind (same projection as the hero card). */
+internal fun profileStatusLabelRes(kind: SpacePresentationKind): Int = when (kind) {
+    SpacePresentationKind.Missing -> R.string.lz_home_profile_not_created
+    SpacePresentationKind.Provisioning -> R.string.lz_home_tag_provisioning
+    SpacePresentationKind.Inactive -> R.string.lz_home_profile_suspended
+    SpacePresentationKind.Locked -> R.string.lz_home_tag_locked
+    SpacePresentationKind.Ready -> R.string.lz_home_profile_ready
     SpacePresentationKind.Checking,
-    SpacePresentationKind.Unavailable -> SpaceHealth.Checking
+    SpacePresentationKind.Unavailable -> R.string.lz_home_tag_checking
     SpacePresentationKind.Orphan,
     SpacePresentationKind.Incomplete,
-    SpacePresentationKind.BridgeUnavailable -> SpaceHealth.NeedsRepair
+    SpacePresentationKind.BridgeUnavailable -> R.string.lz_home_tag_needsrepair
 }
-
-internal fun profileStatusLabelRes(state: SpaceState): Int = when (state) {
-    SpaceState.NoProfile -> R.string.lz_home_profile_not_created
-    is SpaceState.ForeignProfile -> R.string.lz_home_profile_not_created
-    is SpaceState.Provisioning -> R.string.lz_home_tag_provisioning
-    is SpaceState.Inactive -> R.string.lz_home_profile_suspended
-    is SpaceState.Locked -> R.string.lz_home_tag_locked
-    is SpaceState.Healthy -> R.string.lz_home_profile_ready
-    is SpaceState.OrphanProfile,
-    is SpaceState.HalfProvisioned,
-    is SpaceState.BridgeDown -> R.string.lz_home_tag_needsrepair
-}
-
-enum class HomePrimaryAction { OpenSpace, StartSetup, OpenSettings, ActivateSpace }
 
 /** 概览卡标签行：与头像组同一截断口径（同取前 N 个），仅当总数超出展示数时才追加省略号。 */
 internal fun overviewLabelsLine(labels: List<String>, cloneCount: Int): String =
@@ -81,8 +68,8 @@ data class HomeUiModel(
     val mainCount: Int,
     val cloneCount: Int,
     val primaryLabel: String,
-    val primaryRoute: String?,
-    val primaryAction: HomePrimaryAction,
+    /** The shared primary action of the space state; the Home button executes it directly. */
+    val primaryAction: SpaceAction,
     // Info-row fields and repair affordance.
     val capabilityText: String = "",
     val versionName: String = "",
@@ -106,104 +93,52 @@ data class HomeUiModel(
 
 // ---------------------------------------------------------------------------
 // Pure mapper — Android-free, unit-testable.
-// Primary actions with route=null navigate via VM callback to Settings.
 // ---------------------------------------------------------------------------
 
 internal fun mapHome(
-    health: SpaceHealth,
+    presentation: SpacePresentation,
     mainCount: Int,
     cloneCount: Int,
     resolve: (Int) -> String,
-): HomeUiModel = when (health) {
-    SpaceHealth.Normal -> HomeUiModel(
-        level = PrismLevel.Ok,
-        statusTitle = resolve(R.string.lz_home_status_normal_title),
-        statusBody = resolve(R.string.lz_home_status_normal_body),
-        tag = resolve(R.string.lz_home_tag_normal),
+    primary: KnownSpace? = null,
+): HomeUiModel {
+    val action = primaryAction(presentation, primary)
+    // The card's one button is the shared primary action; its label is the Settings row's title.
+    val label = spaceActionLabelRes(action)?.let(resolve).orEmpty()
+    fun model(level: PrismLevel, title: Int, body: Int, tag: Int) = HomeUiModel(
+        level = level,
+        statusTitle = resolve(title),
+        statusBody = resolve(body),
+        tag = resolve(tag),
         mainCount = mainCount,
         cloneCount = cloneCount,
-        primaryLabel = resolve(R.string.lz_home_label_add_app),
-        primaryRoute = null,
-        primaryAction = HomePrimaryAction.OpenSpace,
+        primaryLabel = label,
+        primaryAction = action,
     )
-    SpaceHealth.NotCreated -> HomeUiModel(
-        level = PrismLevel.Error,
-        statusTitle = resolve(R.string.lz_home_status_notcreated_title),
-        statusBody = resolve(R.string.lz_home_status_notcreated_body),
-        tag = resolve(R.string.lz_home_tag_notcreated),
-        mainCount = mainCount,
-        cloneCount = cloneCount,
-        primaryLabel = resolve(R.string.lz_home_label_create),
-        primaryRoute = null,
-        primaryAction = HomePrimaryAction.StartSetup,
-    )
-    SpaceHealth.Provisioning -> HomeUiModel(
+    return when (presentation.kind) {
+        SpacePresentationKind.Ready -> model(PrismLevel.Ok, R.string.lz_home_status_normal_title, R.string.lz_home_status_normal_body, R.string.lz_home_tag_normal)
+        SpacePresentationKind.Missing -> model(PrismLevel.Error, R.string.lz_home_status_notcreated_title, R.string.lz_home_status_notcreated_body, R.string.lz_home_tag_notcreated)
         // 进行中（配置中）是无偏向的瞬时状态——Neutral，不渲染为「需要注意」。
-        level = PrismLevel.Neutral,
-        statusTitle = resolve(R.string.lz_home_status_provisioning_title),
-        statusBody = resolve(R.string.lz_home_status_provisioning_body),
-        tag = resolve(R.string.lz_home_tag_provisioning),
-        mainCount = mainCount,
-        cloneCount = cloneCount,
-        primaryLabel = resolve(R.string.lz_home_label_provisioning),
-        primaryRoute = null,
-        primaryAction = HomePrimaryAction.OpenSettings,
-    )
-    SpaceHealth.Suspended -> HomeUiModel(
-        level = PrismLevel.Warn,
-        statusTitle = resolve(R.string.lz_home_status_suspended_title),
-        statusBody = resolve(R.string.lz_home_status_suspended_body),
-        tag = resolve(R.string.lz_home_tag_suspended),
-        mainCount = mainCount,
-        cloneCount = cloneCount,
-        primaryLabel = resolve(R.string.lz_home_label_restore),
-        primaryRoute = null,
-        primaryAction = HomePrimaryAction.ActivateSpace,
-    )
-    SpaceHealth.Locked -> HomeUiModel(
-        level = PrismLevel.Warn,
-        statusTitle = resolve(R.string.lz_home_status_locked_title),
-        statusBody = resolve(R.string.lz_home_status_locked_body),
-        tag = resolve(R.string.lz_home_tag_locked),
-        mainCount = mainCount,
-        cloneCount = cloneCount,
-        primaryLabel = resolve(R.string.lz_home_label_unlock),
-        primaryRoute = null,
-        primaryAction = HomePrimaryAction.ActivateSpace,
-    )
-    SpaceHealth.Checking -> HomeUiModel(
+        SpacePresentationKind.Provisioning -> model(PrismLevel.Neutral, R.string.lz_home_status_provisioning_title, R.string.lz_home_status_provisioning_body, R.string.lz_home_tag_provisioning)
+        SpacePresentationKind.Inactive -> model(PrismLevel.Warn, R.string.lz_home_status_suspended_title, R.string.lz_home_status_suspended_body, R.string.lz_home_tag_suspended)
+        SpacePresentationKind.Locked -> model(PrismLevel.Warn, R.string.lz_home_status_locked_title, R.string.lz_home_status_locked_body, R.string.lz_home_tag_locked)
         // 检查中/未知统一归 Neutral：「不知道」不得染绿也不染黄。
-        level = PrismLevel.Neutral,
-        statusTitle = resolve(R.string.lz_home_status_checking_title),
-        statusBody = resolve(R.string.lz_home_status_checking_body),
-        tag = resolve(R.string.lz_home_tag_checking),
-        mainCount = mainCount,
-        cloneCount = cloneCount,
-        primaryLabel = resolve(R.string.lz_home_label_checking),
-        primaryRoute = null,
-        primaryAction = HomePrimaryAction.OpenSettings,
-    )
-    SpaceHealth.NeedsRepair -> HomeUiModel(
-        level = PrismLevel.Error,
-        statusTitle = resolve(R.string.lz_home_status_needsrepair_title),
-        statusBody = resolve(R.string.lz_home_status_needsrepair_body),
-        tag = resolve(R.string.lz_home_tag_needsrepair),
-        mainCount = mainCount,
-        cloneCount = cloneCount,
-        primaryLabel = resolve(R.string.lz_home_label_repair),
-        primaryRoute = null,
-        primaryAction = HomePrimaryAction.OpenSettings,
-    )
+        SpacePresentationKind.Checking,
+        SpacePresentationKind.Unavailable -> model(PrismLevel.Neutral, R.string.lz_home_status_checking_title, R.string.lz_home_status_checking_body, R.string.lz_home_tag_checking)
+        SpacePresentationKind.Orphan,
+        SpacePresentationKind.Incomplete,
+        SpacePresentationKind.BridgeUnavailable -> model(PrismLevel.Error, R.string.lz_home_status_needsrepair_title, R.string.lz_home_status_needsrepair_body, R.string.lz_home_tag_needsrepair)
+    }
 }
 
 // ---------------------------------------------------------------------------
 // Pure mapper that adds info-row fields and the repair flag.
 // Wraps mapHome(); Android-free, unit-testable.
-//   showRepair: true for NotCreated/Suspended/NeedsRepair
+//   showRepair: true for every state with something to do (not ready, not checking)
 // ---------------------------------------------------------------------------
 
 internal fun mapHomeState(
-    health: SpaceHealth,
+    presentation: SpacePresentation,
     mainCount: Int,
     cloneCount: Int,
     capabilityText: String,
@@ -212,14 +147,16 @@ internal fun mapHomeState(
     deviceText: String,
     profileOwnerLabel: String = "",
     resolve: (Int) -> String,
+    primary: KnownSpace? = null,
 ): HomeUiModel {
-    val base = mapHome(health, mainCount, cloneCount, resolve)
+    val base = mapHome(presentation, mainCount, cloneCount, resolve, primary)
     return base.copy(
         capabilityText    = capabilityText,
         versionName       = versionName,
         androidText       = androidText,
         deviceText        = deviceText,
-        showRepair        = health != SpaceHealth.Normal && health != SpaceHealth.Checking,
+        showRepair        = presentation.kind != SpacePresentationKind.Ready &&
+            presentation.kind != SpacePresentationKind.Checking && presentation.kind != SpacePresentationKind.Unavailable,
         profileOwnerLabel = profileOwnerLabel,
     )
 }
@@ -322,11 +259,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         _uiState.value = withContext(Dispatchers.IO) { loadCheckingState() }
     }
 
-    // Create/repair actions navigate to Settings, where provisioning and recovery live.
-    fun repair(onNavigate: (String) -> Unit) {
-        if (_uiState.value?.primaryAction == HomePrimaryAction.ActivateSpace)
-            com.yzddmr6.prismspace.prism.compose.nav.AppLaunchSignals.signalActivateSpace()
-        onNavigate(PrismRoutes.SETTINGS)
+    /** The hero card's button: the shared primary action, executed here (resume, unlock, reconnect,
+     *  continue, create, retry); deleting opens the Settings space section with its plan. */
+    fun runPrimaryAction(context: Context) {
+        val action = _uiState.value?.primaryAction ?: return
+        SpaceActionRunner.run(context, action)
     }
 
     // -----------------------------------------------------------------------
@@ -350,12 +287,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 			profile?.let { Users.isProfileQuietModeEnabled(context, it) } == true
 		}.getOrDefault(false)
 
-		val health = spaceHealth(state)
+		val presentation = presentSpace(state)
         DiagnosticLog.onChange(
 			TAG,
 			"home_state",
 			"home state profile=${profile?.toId() ?: Users.NULL_ID} " +
-				"profileOwner=$profileOwner running=$running quietMode=$quietMode state=$state health=$health",
+				"profileOwner=$profileOwner running=$running quietMode=$quietMode state=$state kind=${presentation.kind}",
 		)
 
         // Counts — sourced via SpaceRepository (single source of truth; was: direct provider/Users)
@@ -402,7 +339,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         // This row must describe the same canonical state as the hero card. In particular, a
         // half-provisioned profile exists even when its launcher marker is missing; the legacy
         // ownership lookup must not turn that into the contradictory label "Not created".
-		val profileOwnerLabel = resolve(profileStatusLabelRes(state))
+		val profileOwnerLabel = resolve(profileStatusLabelRes(presentation.kind))
 
         // Configured mode comes from the same source as Settings.
         val capabilityText = resolve(prismModeLabelRes(capRepo.selectedMode.value))
@@ -419,7 +356,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val deviceText = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
 
         return mapHomeState(
-            health             = health,
+            presentation       = presentation,
             mainCount          = mainCount,
             cloneCount         = cloneCount,
             capabilityText     = capabilityText,
@@ -428,6 +365,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             deviceText         = deviceText,
             profileOwnerLabel  = profileOwnerLabel,
             resolve            = resolve,
+            // The deletion plan's facts decide whether "delete and create again" can be offered.
+            primary            = runCatching { currentSpaceCatalog(context).firstOrNull { it.category == SpaceCategory.Mine } }.getOrNull(),
         ).copy(
             pendingInstallLabels = pendingLabels,
             installEntryEnabled = installGate.enabled,
@@ -442,7 +381,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val context: Context = getApplication()
         val resolve: (Int) -> String = { id -> PrismLocale.wrap(context).getString(id) }
         return mapHomeState(
-            health = SpaceHealth.Checking,
+            presentation = SpacePresentation(SpacePresentationKind.Checking, state = null),
             mainCount = 0,
             cloneCount = 0,
             capabilityText = resolve(prismModeLabelRes(capRepo.selectedMode.value)),

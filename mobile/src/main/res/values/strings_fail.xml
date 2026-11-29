@@ -62,7 +62,7 @@
     <string name="fail_external_app_unavailable_title">Cannot open the app</string>
     <string name="fail_external_app_unavailable_body">%1$s could not be opened. Make sure it is installed.</string>
     <string name="fail_work_profile_slot_occupied_title">The slot is taken</string>
-    <string name="fail_work_profile_slot_occupied_body">Another work profile or the vendor\'s app-twin feature already uses the slot (Android allows only one). Remove it in system settings and try again.</string>
+    <string name="fail_work_profile_slot_occupied_body">%1$s already uses the slot (Android allows only one). Remove it before creating the dual space; the Dual space group in PrismSpace settings shows which kind it is.</string>
     <string name="fail_user_limit_reached_title">System user limit reached</string>
     <string name="fail_user_limit_reached_body">This device has reached its limit of system users, so no dual space can be created. This is a system limit PrismSpace cannot solve.</string>
     <string name="fail_provisioning_cancelled_title">The dual space was not created</string>
@@ -74,7 +74,9 @@
     <string name="fail_space_entry_unreachable_title">Cannot open the dual space automatically</string>
     <string name="fail_space_entry_unreachable_body">PrismSpace cannot open the dual space automatically. Find the PrismSpace icon with the work badge on your launcher and open it once.</string>
     <string name="fail_delete_needs_system_settings_title">Delete it in system settings</string>
-    <string name="fail_delete_needs_system_settings_body">PrismSpace cannot delete the dual space from inside the app. Open system settings and remove it under Work profile.</string>
+    <string name="fail_delete_needs_system_settings_body">PrismSpace cannot delete this space from here. Open system settings and choose \"Remove work profile\" under Accounts or Work profile; the names of these entries differ between systems.</string>
+    <string name="fail_space_inventory_unreadable_title">Cannot read the space list</string>
+    <string name="fail_space_inventory_unreadable_body">PrismSpace read the system user list through the selected enhanced mode, but this device\'s output could not be understood, so no space is cleaned up based on it.</string>
     <string name="fail_diagnostics_unavailable_title">Cannot create diagnostics</string>
     <string name="fail_diagnostics_unavailable_body">Diagnostics could not be created this time. Try again in a moment.</string>
     <string name="fail_policy_restricted_title">The system does not allow this</string>
@@ -88,6 +90,7 @@
 
     <string name="fail_subject_app">this clone</string>
     <string name="fail_subject_file">this file</string>
+    <string name="fail_subject_slot_holder">Another work profile or the vendor\'s app-twin feature</string>
     <string name="fail_code_label">Code: %1$s</string>
 
     <string name="fail_attr_app_defect">PrismSpace\'s problem</string>
@@ -112,6 +115,7 @@
     <string name="fail_action_open_root_manager_hint">View run mode</string>
     <string name="fail_action_open_shizuku">Open Shizuku</string>
     <string name="fail_action_open_system_profile_settings">Open system settings</string>
+    <string name="fail_action_delete_space">Delete dual space</string>
     <string name="fail_dismiss">Close</string>
     <string name="fail_export_in_main_hint">Go back to the main space and export from Settings → Export diagnostics.</string>
 </resources>

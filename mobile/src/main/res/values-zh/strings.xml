@@ -35,7 +35,7 @@
     <string name="setup_error_provisioning_disallowed_by_policy">系统报告此设备的系统策略禁止创建工作资料（限制项 no_add_managed_profile）。PrismSpace 无法解除该限制。本次没有创建任何内容。</string>
     <string name="setup_error_provisioning_disallowed_unknown">系统报告当前无法创建工作资料，且没有向应用暴露原因。本次没有创建任何内容。你可以仍然尝试系统创建、改用 Shizuku / ROOT，或导出诊断让我们查看确切的系统状态。</string>
     <string name="setup_error_existing_space_state">设备上已有尚未就绪的双开资料。请返回设置修复，或删除后再重新创建。</string>
-    <string name="setup_error_orphan_profile">Android 中已有不受 PrismSpace 管理的工作资料。请先在系统设置中确认并移除该资料。</string>
+    <string name="setup_error_orphan_profile">Android 中已有一个没有创建完整的 PrismSpace 工作资料，它占用了名额。请返回 PrismSpace，在设置的「双开空间」分组中删除它后再创建。</string>
     <string name="setup_solution_for_cancelled_provision">创建双开空间遇到了困难？\n\n如果创建过程被中断，请重新进入系统创建流程，并确保 PrismSpace 允许后台启动。部分深度定制系统还需要先关闭电池优化或安全限制，然后再重试。\n\nRoot 创建只作为高级兜底路径，普通用户路径不依赖 Root。</string>
     <string name="setup_error_provisioning_not_healthy">Android 已从配置界面返回，但 PrismSpace 未能在限定时间内确认双开空间健康，因此没有记录成功。请返回 PrismSpace 查看准确状态，并使用对应的重试或修复入口。</string>
     <string name="button_return_to_prismspace">返回 PrismSpace</string>
@@ -57,7 +57,6 @@
 
 
     <string name="dialog_reactivate_message">双开空间入口被意外关闭，请再次授予设备管理权限以重新开启。</string>
-    <string name="dialog_cannot_destroy_message">如果要删除整个双开空间，请打开系统设置 -（用户和）账号，点选“移除工作资料”。</string>
     <string name="dialog_critical_app_kept_available">该系统组件由 PrismSpace 保持可用，以保证安装、文件与设置流程正常，无法暂停。</string>
 
 

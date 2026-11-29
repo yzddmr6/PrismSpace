@@ -12,57 +12,82 @@ import com.yzddmr6.prismspace.failure.RouteResult
 import com.yzddmr6.prismspace.failure.failureDetail
 import com.yzddmr6.prismspace.failure.runLadder
 import com.yzddmr6.prismspace.prism.compose.space.SpaceProvisioningEngine.DELETE_OPERATION
+import com.yzddmr6.prismspace.prism.compose.vm.PrismMode
 import com.yzddmr6.prismspace.prism.service.ProfileRecoveryService
 import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
 import com.yzddmr6.prismspace.util.UserHandles
 import com.yzddmr6.prismspace.util.Users
 import com.yzddmr6.prismspace.util.Users.Companion.toId
-import com.yzddmr6.prismspace.space.SpaceState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/** Chooses exactly one authorized deletion route. User confirmation remains owned by the UI. */
+/** What the deletion ladder ended with. */
+sealed interface DeletionOutcome {
+    /** The main space confirmed the user no longer exists. */
+    data object Deleted : DeletionOutcome
+    /** A removal was attempted and not confirmed (nothing is retried elsewhere), or the target is out of scope. */
+    data class Failed(val failure: Failure) : DeletionOutcome
+    /** Route 3: the user deletes inside the dual space. [previous] is why an earlier route did not delete. */
+    data class InsideSpace(val previous: Failure?) : DeletionOutcome
+    /** Route 4: the user removes it in system settings. */
+    data class SystemSettings(val previous: Failure?) : DeletionOutcome
+}
+
+/** One executing route's result. */
+sealed interface RemovalRun {
+    data object Removed : RemovalRun
+    /** Nothing was removed (unreachable, refused by the verification): the ladder goes on. */
+    data class NotSent(val failure: Failure) : RemovalRun
+    /** A removal command was sent and its effect was not confirmed: the ladder stops here. */
+    data class SentFailed(val failure: Failure) : RemovalRun
+}
+
+/** The side-effecting steps behind the executing routes; tests fake them. */
+internal class DeletionRoutes(
+    val resolve: suspend () -> PrivilegedResolution,
+    val bridge: suspend () -> RemovalRun,
+    val privileged: suspend (PrivilegedShell) -> RemovalRun,
+)
+
+/** Runs the deletion ladder for a target whose plan the user already confirmed or was shown. */
 object SpaceDeletionCoordinator {
     suspend fun delete(
         context: Context,
-        space: PrismSpace,
+        target: KnownSpace,
+        mode: PrismMode,
         executor: PrivilegedExecutor = PrivilegedExecutorProvider.get(context),
-    ): DeleteSpaceResult =
-        withContext(Dispatchers.IO) {
-            val currentUserId = Users.currentId()
-            // Self-deletion needs no fresh facts; everything else decides on a fresh preflight.
-            val facts = if (currentUserId == space.userId) SpaceDeletionFacts(currentUserId, space.userId, ownedByPrism = true, bridgeHealthy = false)
-                else deletionFacts(currentUserId, space.userId, SpaceStateRepository(context).preflightDelete())
-            deleteSpace(
-                facts,
-                DeletionRoutes(
-                    // The user just confirmed a deletion: the selected mode's channel is resolved live
-                    // (may prompt), and only once self/ownership allow a privileged route at all.
-                    resolve = { executor.resolve(ChannelSource.SelectedMode) },
-                    self = { deleteCurrentProfile(context) },
-                    privileged = { shell -> SpaceProvisioningEngine.deleteSpace(context, space, shell) },
-                    bridge = { deleteViaBridge(context, space) },
-                ),
-                log = { DiagnosticLog.i(TAG, it) },
-            )
-        }
-
-    private suspend fun deleteViaBridge(context: Context, space: PrismSpace): DeleteSpaceResult {
-        val profile = UserHandles.of(space.userId)
-        fun manual(detail: String, reason: FailureReason = FailureReason.DeleteNeedsSystemSettings) =
-            DeleteSpaceResult.Failed(Failure(reason, DELETE_OPERATION, "route=bridge $detail", space.userId), routeToSystemRemoval = true)
-        val health = runCatching { BridgeHealthRepository(context).refreshHealth(profile) }.getOrNull()
-        if (health?.available != true) return manual("bridge check: ${health?.ping?.diagnosticValue() ?: "failed"}", FailureReason.SpaceDisconnected)
-        val request = ProfileRecoveryService.remove(context, profile)
-        if (request is ShuttleOutcome.Value && request.value != true) return manual("not profile owner")
-        // wipeData() removes the profile asynchronously and may kill the remote process before the
-        // bridge can return. Confirm the parent-side user list instead of trusting dispatch/IPC.
-        return if (awaitProfileRemoval(context, space.userId)) DeleteSpaceResult.Success
-        else manual("removal not confirmed (${request.diagnosticValue()})")
+    ): DeletionOutcome = withContext(Dispatchers.IO) {
+        deleteSpace(
+            target,
+            mode,
+            DeletionRoutes(
+                // The user just confirmed: the selected mode's channel is resolved live (may prompt).
+                resolve = { executor.resolve(ChannelSource.SelectedMode) },
+                bridge = { deleteViaBridge(context, target.userId) },
+                privileged = { shell -> SpaceProvisioningEngine.deleteSpace(context, target.userId, target.visible, shell) },
+            ),
+            log = { DiagnosticLog.i(TAG, it) },
+        )
     }
 
-    /** Direct profile-side route used by the legacy confirmation Activity. */
+    private suspend fun deleteViaBridge(context: Context, userId: Int): RemovalRun {
+        val profile = UserHandles.of(userId)
+        val health = runCatching { BridgeHealthRepository(context).refreshHealth(profile) }.getOrNull()
+        if (health?.available != true) return RemovalRun.NotSent(
+            Failure(FailureReason.SpaceDisconnected, DELETE_OPERATION, "route=bridge check: ${health?.ping?.diagnosticValue() ?: "failed"}", userId),
+        )
+        val request = ProfileRecoveryService.remove(context, profile)
+        if (request is ShuttleOutcome.Value && request.value != true) return RemovalRun.NotSent(
+            Failure(FailureReason.DeleteNeedsSystemSettings, DELETE_OPERATION, "route=bridge not profile owner", userId),
+        )
+        // wipeData() removes the profile asynchronously and may kill the remote process before the
+        // bridge can return. Confirm the parent-side user list instead of trusting dispatch/IPC.
+        return if (awaitProfileRemoval(context, userId) { null }) RemovalRun.Removed
+        else RemovalRun.SentFailed(Failure(FailureReason.DeleteNeedsSystemSettings, DELETE_OPERATION, "route=bridge removal not confirmed (${request.diagnosticValue()})", userId))
+    }
+
+    /** The dual space deleting itself (its own entry screen): the profile owner's local wipe, no bridge, no privilege. */
     @JvmStatic fun deleteCurrentProfile(context: Context): DeleteSpaceResult = try {
         if (ProfileWipe.wipeSelf(context)) DeleteSpaceResult.Success
         else DeleteSpaceResult.Failed(
@@ -73,12 +98,16 @@ object SpaceDeletionCoordinator {
         DeleteSpaceResult.Failed(Failure(FailureReason.Unexpected, DELETE_OPERATION, "route=self " + e.failureDetail()), routeToSystemRemoval = false)
     }
 
-    private suspend fun awaitProfileRemoval(context: Context, userId: Int): Boolean {
+    /**
+     * Polls until the user is gone: absent from the public profile list and, when [listed] can read
+     * the full user list (privileged), absent there too. [listed] returning null means unreadable.
+     */
+    internal suspend fun awaitProfileRemoval(context: Context, userId: Int, requireListed: Boolean = false, listed: () -> Set<Int>?): Boolean {
         val userManager = context.getSystemService(UserManager::class.java) ?: return false
         repeat(REMOVAL_CHECKS) {
-            val exists = runCatching { userManager.userProfiles.orEmpty().any { it.toId() == userId } }
-                .getOrDefault(true)
-            if (!exists) return true
+            val publicGone = runCatching { userManager.userProfiles.orEmpty().none { it.toId() == userId } }.getOrDefault(false)
+            val listedGone = listed()?.let { userId !in it }
+            if (publicGone && (if (requireListed) listedGone == true else listedGone != false)) return true
             delay(REMOVAL_POLL_MS)
         }
         return false
@@ -89,88 +118,58 @@ object SpaceDeletionCoordinator {
     private const val REMOVAL_POLL_MS = 250L
 }
 
-internal data class SpaceDeletionFacts(
-    val currentUserId: Int,
-    val targetUserId: Int,
-    val ownedByPrism: Boolean,
-    val bridgeHealthy: Boolean,
-)
-
-private fun deletionFacts(
-    currentUserId: Int,
-    targetUserId: Int,
-    state: SpaceState?,
-): SpaceDeletionFacts {
-    val targetMatches = state?.userId == targetUserId
-    val owned = targetMatches &&
-        state !is SpaceState.OrphanProfile && state !is SpaceState.ForeignProfile
-    return SpaceDeletionFacts(
-        currentUserId,
-        targetUserId,
-        ownedByPrism = owned,
-        bridgeHealthy = targetMatches && state is SpaceState.Healthy,
-    )
-}
-
-/** The side-effecting steps behind each deletion route; tests fake them. */
-internal class DeletionRoutes(
-    val resolve: suspend () -> PrivilegedResolution,
-    val self: suspend () -> DeleteSpaceResult,
-    val privileged: suspend (PrivilegedShell) -> DeleteSpaceResult,
-    val bridge: suspend () -> DeleteSpaceResult,
-)
-
 /**
- * The deletion ladder: self → privileged → bridge. A route that runs its transaction is Done with
- * that transaction's result (success or a verified failure): once a removal command was sent,
- * nothing is retried elsewhere. Root and Shizuku reach the same verified-removal transaction.
- *
- * - deleting the current profile: self;
- * - unconfirmed ownership: no route applies and no channel is resolved (no prompt precedes a
- *   certain refusal) → `delete_needs_system_settings`;
- * - a ready channel: privileged, whatever the bridge;
- * - otherwise a healthy bridge: bridge;
- * - otherwise an unobtainable channel names itself (`root_denied` / `shizuku_*`), and Normal mode
- *   with the bridge down is `space_disconnected`.
- * Every refusal hands over to system settings, as before.
+ * The deletion ladder (space-lifecycle spec): bridge-self → privileged → inside the space → system
+ * settings, each applying by [deletionRouteApplies] — the predicate [planDeletion] used to build
+ * the confirmation, so the ladder walks the plan the user saw. A route that sent a removal ends
+ * the ladder with its own result; a route that removed nothing (bridge unreachable, channel
+ * unobtainable, in-shell verification refused) falls through, and the next route that applies is
+ * the re-plan: inside the space or system settings are presentations, never removals.
  */
 internal suspend fun deleteSpace(
-    facts: SpaceDeletionFacts,
+    target: KnownSpace,
+    mode: PrismMode,
     routes: DeletionRoutes,
     log: (String) -> Unit,
-): DeleteSpaceResult {
-    val isSelf = facts.currentUserId == facts.targetUserId
-    fun preconditions(): String? = when {
-        isSelf -> "self"
-        !facts.ownedByPrism -> "ownership_unconfirmed"
-        else -> null
+): DeletionOutcome {
+    if (target.scope == DeletionScope.OutOfScope) {
+        log("op=$DELETE_OPERATION route=none refused=out_of_scope user=${target.userId}")
+        return DeletionOutcome.Failed(Failure(FailureReason.DeleteNeedsSystemSettings, DELETE_OPERATION, "out of scope kind=${target.kind} owner=${target.owner}", target.userId))
+    }
+    var previous: Failure? = null
+    fun applies(route: DeletionRoute) = deletionRouteApplies(route, target, mode)
+    fun executed(run: RemovalRun): RouteResult<DeletionOutcome> = when (run) {
+        RemovalRun.Removed -> RouteResult.Done(DeletionOutcome.Deleted)
+        is RemovalRun.SentFailed -> RouteResult.Done(DeletionOutcome.Failed(run.failure))
+        is RemovalRun.NotSent -> RouteResult.Fail(run.failure.also { previous = it }, next = true)
     }
     val outcome = runLadder(
         DELETE_OPERATION,
         listOf(
-            Route("self") { if (isSelf) RouteResult.Done(routes.self()) else RouteResult.Skip("other_user") },
+            Route("bridge") {
+                if (!applies(DeletionRoute.BridgeSelf)) RouteResult.Skip("not_healthy_primary") else executed(routes.bridge())
+            },
             Route("privileged") {
-                preconditions()?.let { return@Route RouteResult.Skip(it) }
+                if (!applies(DeletionRoute.Privileged)) return@Route RouteResult.Skip("normal_mode")
                 when (val resolution = routes.resolve()) {
-                    is PrivilegedResolution.Ready -> RouteResult.Done(routes.privileged(resolution.shell))
+                    is PrivilegedResolution.Ready -> executed(routes.privileged(resolution.shell))
                     PrivilegedResolution.NotApplicable -> RouteResult.Skip("normal_mode")
                     is PrivilegedResolution.Unavailable -> RouteResult.Fail(
-                        Failure(resolution.reason.failure, DELETE_OPERATION, "route=privileged ${resolution.reason}", facts.targetUserId),
+                        Failure(resolution.reason.failure, DELETE_OPERATION, "route=privileged ${resolution.reason}", target.userId).also { previous = it },
                         next = true,
                     )
                 }
             },
-            Route("bridge") {
-                preconditions()?.let { return@Route RouteResult.Skip(it) }
-                if (facts.bridgeHealthy) RouteResult.Done(routes.bridge()) else RouteResult.Skip("bridge_down")
+            Route("inside") {
+                if (applies(DeletionRoute.InsideSpace)) RouteResult.Done(DeletionOutcome.InsideSpace(previous)) else RouteResult.Skip("entry_not_launchable")
             },
+            Route("system") { RouteResult.Done(DeletionOutcome.SystemSettings(previous)) },
         ),
-        exhausted = if (facts.ownedByPrism) Failure(FailureReason.SpaceDisconnected, DELETE_OPERATION, "normal mode, bridge down", facts.targetUserId)
-            else Failure(FailureReason.DeleteNeedsSystemSettings, DELETE_OPERATION, "ownership unconfirmed", facts.targetUserId),
+        exhausted = Failure(FailureReason.DeleteNeedsSystemSettings, DELETE_OPERATION, "no route", target.userId),
         log = log,
     )
     return when (outcome) {
         is LadderOutcome.Value -> outcome.value
-        is LadderOutcome.Failed -> DeleteSpaceResult.Failed(outcome.failure, routeToSystemRemoval = true)
+        is LadderOutcome.Failed -> DeletionOutcome.Failed(outcome.failure)
     }
 }

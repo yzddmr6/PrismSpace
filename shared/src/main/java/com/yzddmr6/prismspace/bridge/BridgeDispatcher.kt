@@ -128,6 +128,10 @@ internal object BridgeDispatcher {
                 command,
                 CoreBridgeOperations.startProfileDeactivation(context, command.profileUserId),
             )
+            is QueryMainSpaceReachesProfile -> success(
+                command,
+                SpaceLifecycleOperations.mainSpaceReachesProfile(context, command.profileUserId),
+            )
             is OpenAppDetailsInProfile -> success(
                 command,
                 CoreBridgeOperations.openAppDetails(context, command.packageName),

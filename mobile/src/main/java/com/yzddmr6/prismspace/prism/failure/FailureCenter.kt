@@ -54,7 +54,7 @@ enum class FailureCarrierKind {
 internal val SHELL_ACTIONS: Set<FailureAction> = setOf(
     FailureAction.CreateSpace, FailureAction.ResumeSpace, FailureAction.UnlockSpace, FailureAction.ReconnectSpace,
     FailureAction.RepairSpace, FailureAction.OpenSpaceSettings, FailureAction.ExportDiagnostics, FailureAction.OpenShizuku,
-    FailureAction.OpenInstallEntry, FailureAction.AllowUnknownSources, FailureAction.ChangeCloneMode,
+    FailureAction.OpenInstallEntry, FailureAction.AllowUnknownSources, FailureAction.ChangeCloneMode, FailureAction.DeleteSpace,
 )
 
 /**
