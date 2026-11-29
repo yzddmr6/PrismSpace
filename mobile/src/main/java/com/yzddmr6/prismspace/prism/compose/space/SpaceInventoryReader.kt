@@ -4,6 +4,7 @@ import android.content.Context
 import com.yzddmr6.prismspace.analytics.DiagnosticLog
 import com.yzddmr6.prismspace.failure.Failure
 import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.space.KnownProfileOwners
 import com.yzddmr6.prismspace.space.ProfileOwnership
 import com.yzddmr6.prismspace.space.SpaceStateClassifier
 import com.yzddmr6.prismspace.util.Modules
@@ -23,11 +24,18 @@ object SpaceInventoryStore {
     private val latest = MutableStateFlow<SpaceInventory?>(null)
     val inventory: StateFlow<SpaceInventory?> = latest
 
-    internal fun publish(inventory: SpaceInventory) { latest.value = inventory }
+    internal fun publish(inventory: SpaceInventory) {
+        latest.value = inventory
+        // Definite owners feed the ownership evidence (another owner = foreign); unknown changes nothing.
+        KnownProfileOwners.publish(inventory.users.mapNotNull { user ->
+            (inventory.owners.ownerOf(user.userId) as? OwnerFact.Package)?.let { user.userId to it.packageName }
+        }.toMap())
+    }
 
     /** A user this app confirmed deleted: its inventory facts are history, not a leftover. */
     fun forget(userId: Int) {
         latest.update { inventory -> inventory?.withoutUser(userId) }
+        KnownProfileOwners.forget(userId)
     }
 
     /** The owner fact of [userId] from the latest inventory; [OwnerFact.Unknown] without one. */

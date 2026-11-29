@@ -88,7 +88,8 @@ class ProfileOwnershipEvidenceCollector(
         return ProfileOwnershipEvidence(
             prismPackagePresent = packagePresent,
             ownershipMarkerPresent = markerPresent,
-            profileOwnerPackage = ownerPackage,
+            // Android 10+ cannot name the owner publicly; a privileged inventory may have.
+            profileOwnerPackage = ownerPackage ?: KnownProfileOwners.ownerPackageOf(userId),
             vendorProfileType = VendorCloneProfiles.profileType(SDK_INT, userType),
         )
     }

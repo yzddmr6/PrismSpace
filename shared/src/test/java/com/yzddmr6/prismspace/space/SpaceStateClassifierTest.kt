@@ -79,7 +79,8 @@ class SpaceStateClassifierTest {
     @Test fun halfProvisionedOwnerFactFallsBackToTheOwnerComponentAndIsOtherwiseUnknown() {
         assertEquals(SpaceState.HalfProvisioned(22, false, prismIsOwner = null), classify(
             SpaceFacts(listOf(profile(marker = false, bridge = false, owner = null)))))
-        assertEquals(SpaceState.HalfProvisioned(22, false, prismIsOwner = false), classify(
+        // A definitely other owner is now foreign (F16, see companyWorkProfile… below).
+        assertEquals(SpaceState.ForeignProfile(22, "com.other.dpc"), classify(
             SpaceFacts(listOf(profile(marker = false, bridge = false, owner = null, ownerPackage = "com.other.dpc")))))
         assertEquals(SpaceState.HalfProvisioned(22, false, prismIsOwner = true), classify(
             SpaceFacts(listOf(profile(marker = false, bridge = false, owner = null, ownerPackage = PRISM_PACKAGE)))))
@@ -188,6 +189,43 @@ class SpaceStateClassifierTest {
         SpaceState.BridgeDown(22, SpaceBridgeCause.NotChecked),
         classify(SpaceFacts(listOf(profile(bridge = null, complete = null)))),
     )
+
+    /** F16: a company work profile with PrismSpace installed and a known other owner is foreign. */
+    @Test fun companyWorkProfileWithOurPackageAndAKnownOtherOwnerIsForeign() {
+        val work = profile(userId = 10, pkg = true, marker = false, owner = false, ownerPackage = "com.company.mdm")
+        assertEquals(SpaceState.ForeignProfile(10, "com.company.mdm"), classify(SpaceFacts(listOf(work))))
+        assertEquals(ProfileOwnership(null, emptyList(), listOf(10), emptyList()), ownership(work))
+        // Next to our real space it is never the primary and never a leftover.
+        val ours = profile(userId = 25)
+        assertEquals(ProfileOwnership(25, emptyList(), listOf(10), emptyList()), ownership(work, ours))
+        assertEquals(SpaceState.Healthy(25), classify(SpaceFacts(listOf(work, ours))))
+    }
+
+    /** F16: an unknown owner changes nothing — package evidence keeps it ours (half-created). */
+    @Test fun theSameProfileWithAnUnknownOwnerKeepsTodaysBehaviour() {
+        val work = profile(userId = 10, pkg = true, marker = false, owner = null, ownerPackage = null, bridge = false)
+        assertEquals(SpaceState.HalfProvisioned(10, resumable = false, prismIsOwner = null), classify(SpaceFacts(listOf(work))))
+    }
+
+    /** F16: a half-created profile with no owner and our package is still ours. */
+    @Test fun aHalfCreatedProfileWithNoOwnerAndOurPackageIsOurs() {
+        val half = profile(userId = 26, pkg = true, marker = false, owner = false, ownerPackage = null, bridge = false)
+        assertEquals(SpaceState.HalfProvisioned(26, resumable = false, prismIsOwner = false), classify(SpaceFacts(listOf(half))))
+        assertEquals(26, ownership(half).primary)
+    }
+
+    /** The two unknowns stay apart: no bridge answer yet is BridgeDown(NotChecked) ("checking"),
+     *  an unreadable system fact is the undetermined state (null). */
+    @Test fun noBridgeAnswerYetAndUnreadableFactsAreDifferentUnknowns() {
+        // Facts definite, bridge never answered.
+        assertEquals(SpaceState.BridgeDown(22, SpaceBridgeCause.NotChecked),
+            classify(SpaceFacts(listOf(profile(bridge = null, complete = null)))))
+        // Facts unknown, bridge healthy.
+        assertNull(classify(SpaceFacts(listOf(profile(running = null, bridge = true)))))
+        assertNull(classify(SpaceFacts(listOf(profile(pkg = null, bridge = true)))))
+        // Both unknown.
+        assertNull(classify(SpaceFacts(listOf(profile(unlocked = null, bridge = null, complete = null)))))
+    }
 
     // ---- Ownership partition (primary / leftover / foreign) ----
 

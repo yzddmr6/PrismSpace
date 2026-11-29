@@ -231,4 +231,23 @@ class SpaceCatalogTest {
         val t = target(SpaceCategory.Mine, SpaceState.Inactive(25), entry = true)
         assertEquals(DeletionPlan.Use(DeletionRoute.InsideSpace), planDeletion(t, PrismMode.Shizuku, excluded = setOf(DeletionRoute.Privileged)))
     }
+
+    /** F16: a company work profile with PrismSpace installed and a known other owner (the privileged
+     *  inventory named it) is listed under other spaces; its state action creates, never deletes. */
+    @Test fun `a company work profile with a known other owner is another space, never deleted`() {
+        val work = profile(25, pkg = true, marker = false).copy(profileOwner = null, profileOwnerPackage = "com.example.mdm")
+        val facts = SpaceFacts(listOf(work))
+        val state = SpaceStateClassifier.classify(facts, PRISM)
+        assertEquals(SpaceState.ForeignProfile(25, "com.example.mdm"), state)
+        assertEquals(SpaceAction.Create, primaryAction(state!!))
+        val entry = catalog(facts, inventory(DUMPSYS_USER_ANDROID16, DPM_OTHER_OWNER, 25 to true)).single { it.userId == 25 }
+        assertEquals(SpaceCategory.Other, entry.category)
+        assertEquals(DeletionScope.OutOfScope, entry.scope)
+        assertEquals(DeletionPlan.NotOffered, planDeletion(entry, PrismMode.Root))
+
+        // The same profile with its owner unknown keeps today's behaviour: ours, half-created.
+        val unknownOwner = SpaceFacts(listOf(work.copy(profileOwnerPackage = null)))
+        assertEquals(SpaceCategory.Mine, catalog(unknownOwner).single().category)
+        assertTrue(SpaceStateClassifier.classify(unknownOwner, PRISM) is SpaceState.HalfProvisioned)
+    }
 }

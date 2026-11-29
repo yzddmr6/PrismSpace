@@ -101,10 +101,17 @@ object SpaceStateClassifier {
     private fun isVendorForeign(profile: SpaceProfileFacts): Boolean =
         profile.vendorProfileType == VendorProfileType.Clone || profile.vendorProfileType == VendorProfileType.Private
 
-    /** Foreign only on definite facts: a clone / private type, or both evidence reads answered "no". */
+    /** The owner is definitely another package (public API or privileged inventory): another DPC's
+     *  work profile, whatever is installed in it. An unknown owner (null) proves nothing. */
+    private fun ownedByAnother(profile: SpaceProfileFacts, prismPackage: String): Boolean =
+        profile.profileOwnerPackage != null && profile.profileOwnerPackage != prismPackage
+
+    /** Foreign only on definite facts: a clone / private type, a known other owner, or both evidence
+     *  reads answered "no". Not a ranking rule: foreign profiles never enter [rank]. */
     fun isForeign(profile: SpaceProfileFacts, prismPackage: String): Boolean =
-        isVendorForeign(profile) || (!hasPrismOwnershipEvidence(profile, prismPackage) &&
-            profile.prismPackagePresent == false && profile.ownershipMarkerPresent == false)
+        isVendorForeign(profile) || ownedByAnother(profile, prismPackage) ||
+            (!hasPrismOwnershipEvidence(profile, prismPackage) &&
+                profile.prismPackagePresent == false && profile.ownershipMarkerPresent == false)
 
     /** No positive evidence, but an evidence read failed: whose profile this is cannot be decided. */
     fun isUndetermined(profile: SpaceProfileFacts, prismPackage: String): Boolean =
