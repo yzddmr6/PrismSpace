@@ -3,6 +3,10 @@ package com.yzddmr6.prismspace.prism.compose.space
 import android.content.Context
 import android.content.pm.LauncherApps
 import com.yzddmr6.prismspace.analytics.DiagnosticLog
+import com.yzddmr6.prismspace.bridge.Bridge
+import com.yzddmr6.prismspace.bridge.BridgeTargets
+import com.yzddmr6.prismspace.bridge.QueryProfileProvisioningFacts
+import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
 import com.yzddmr6.prismspace.failure.Failure
 import com.yzddmr6.prismspace.failure.FailureReason
 import com.yzddmr6.prismspace.failure.failureDetail
@@ -11,6 +15,7 @@ import com.yzddmr6.prismspace.util.Hacks
 import com.yzddmr6.prismspace.util.Modules
 import com.yzddmr6.prismspace.util.UserHandles
 import com.yzddmr6.prismspace.util.Users
+import com.yzddmr6.prismspace.util.Users.Companion.toId
 import com.yzddmr6.prismspace.prism.service.ProfileEntryLauncher
 import com.yzddmr6.prismspace.settings.PrismSettingsActivity
 import com.yzddmr6.prismspace.space.SpaceState
@@ -110,11 +115,12 @@ object SpaceProvisioningEngine {
         val pending = UserHandles.of(pid)
         ProfileEntryLauncher.startConvergence(context, pending)
         val la = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
-        // Success is convergence, not "transaction exited 0": wait until the profile-side
-        // launcher entry is actually enabled (the marker definition itself). Package
-        // resolvability alone passed on a half-provisioned HyperOS 1 profile — never again.
+        // Success is convergence, not "transaction exited 0": wait until the profile itself says
+        // provisioning is complete. Neither package resolvability (passed on a half-provisioned
+        // HyperOS 1 profile) nor the marker (lit by the entry enabler as soon as we own the profile,
+        // seconds before convergence ends) is that fact.
         val converged = awaitFact(
-            read = { profileConverged(la, pending) },
+            read = { provisioningConverged(context, la, pending) },
             isSeen = { it },
             capMs = SPACE_CONVERGENCE_CAP_MS,
             pollMs = PROFILE_CONVERGENCE_POLL_MS,
@@ -130,11 +136,26 @@ object SpaceProvisioningEngine {
         return@withContext CreateSpaceResult.Success(pid)
     }
 
-    /** The marker definition: the profile-side launcher entry is enabled; null when unreadable. */
-    private fun profileConverged(la: LauncherApps, profile: android.os.UserHandle): Boolean? = runCatching {
-        la.getActivityList(Modules.MODULE_ENGINE, profile).orEmpty()
-            .any { it.componentName.className == PrismSettingsActivity::class.java.name }
-    }.getOrNull()
+    /**
+     * The one completion criterion of a privileged creation: the profile's own provisioning-complete
+     * fact. The entry (marker) is only the precondition for asking — without it the bridge cannot
+     * reach the profile. Null (unknown) and false are "not yet", never success.
+     */
+    private fun provisioningConverged(context: Context, la: LauncherApps, profile: android.os.UserHandle): Boolean? {
+        val entryEnabled = runCatching {
+            la.getActivityList(Modules.MODULE_ENGINE, profile).orEmpty()
+                .any { it.componentName.className == PrismSettingsActivity::class.java.name }
+        }.getOrNull() ?: return null
+        if (!entryEnabled) return false
+        return provisioningCompleteFact(context, profile)
+    }
+
+    /** The profile's own named fact (see `ProvisionProgress.provisioningComplete`); null when it cannot be asked. */
+    private fun provisioningCompleteFact(context: Context, profile: android.os.UserHandle): Boolean? {
+        val target = BridgeTargets.profileFresh(context, profile.toId()) ?: return null
+        return (Bridge.inProfile(context, target).execute(QueryProfileProvisioningFacts, timeoutMs = 1_500L) as? ShuttleOutcome.Value)
+            ?.value?.provisionComplete
+    }
 
     /**
      * The privileged route: one shell command verifies the deletable scope and only then removes

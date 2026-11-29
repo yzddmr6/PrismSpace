@@ -24,10 +24,26 @@ class SystemAppPolicyTest {
     private fun inputs(
         defaults: Set<String> = emptySet(),
         critical: Set<String> = emptySet(),
-        exempt: Set<String> = emptySet(),
+        exempt: Set<String>? = emptySet(),
         overrides: Map<String, SystemAppOverride> = emptyMap(),
         facts: List<PackageFact> = emptyList(),
-    ) = PolicyInputs(defaults, critical, exempt, overrides, facts)
+        undecided: Set<String> = emptySet(),
+    ) = PolicyInputs(defaults, critical, exempt, overrides, facts, undecided)
+
+    /** F8: the input method list could not be read — nothing is made unavailable, available stays. */
+    @Test fun anUnknownExemptSetWithholdsEveryUnavailableTarget() {
+        val facts = listOf(fact("ime"), fact("camera"), fact("s"), fact("browser"))
+        val targets = SystemAppPolicy.evaluate(inputs(
+            critical = setOf("s"), exempt = null, overrides = mapOf("browser" to Disabled, "camera" to Enabled), facts = facts,
+        ))
+        assertEquals(mapOf("s" to AVAILABLE, "camera" to AVAILABLE), targets)
+    }
+
+    /** F9: a package whose state could not be read while seeding is never hidden by R7. */
+    @Test fun anUndecidedPackageIsNeverMadeUnavailable() {
+        val targets = SystemAppPolicy.evaluate(inputs(facts = listOf(fact("camera"), fact("mms")), undecided = setOf("camera")))
+        assertEquals(mapOf("mms" to UNAVAILABLE), targets)
+    }
 
     @Test fun rulesByPriority() {
         val cases = listOf(

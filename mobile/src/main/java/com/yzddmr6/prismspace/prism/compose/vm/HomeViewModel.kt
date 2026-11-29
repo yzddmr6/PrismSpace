@@ -70,7 +70,8 @@ data class HomeUiModel(
     val statusBody: String,
     val tag: String,
     val mainCount: Int,
-    val cloneCount: Int,
+    /** Null while unknown: the space is not usable right now or its app list is incomplete. */
+    val cloneCount: Int?,
     val primaryLabel: String,
     /** The shared primary action of the space state; the Home button executes it directly. */
     val primaryAction: SpaceAction,
@@ -102,7 +103,7 @@ data class HomeUiModel(
 internal fun mapHome(
     presentation: SpacePresentation,
     mainCount: Int,
-    cloneCount: Int,
+    cloneCount: Int?,
     resolve: (Int) -> String,
     primary: KnownSpace? = null,
 ): HomeUiModel {
@@ -144,7 +145,7 @@ internal fun mapHome(
 internal fun mapHomeState(
     presentation: SpacePresentation,
     mainCount: Int,
-    cloneCount: Int,
+    cloneCount: Int?,
     capabilityText: String,
     versionName: String,
     androidText: String,
@@ -312,29 +313,33 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }.getOrElse { 0 }
 
         // Dual apps loaded once: the clone count, the overview avatar group and the pending-install
-        // reconciliation all derive from this single query.
-        val dualApps = if (profileOwner) {
-            runCatching {
-                spaceRepo.dualSpace()?.let { spaceRepo.installedApps(it).toList() }.orEmpty()
-            }.getOrElse { emptyList() }
-        } else emptyList()
-        val userClones = dualApps.filter { app ->
+        // reconciliation all derive from this single query. Read only while the space is usable, and
+        // only a complete list concludes anything (a fallback list has no count).
+        val dualSpace = spaceRepo.dualSpace()
+        val dualUsable = dualSpace != null && spaceRepo.usabilityOf(dualSpace) == SpaceUsability.Usable
+        val dualSnapshot = if (profileOwner && dualUsable) {
+            runCatching { spaceRepo.appsSnapshot(dualSpace!!) }.getOrNull()
+        } else null
+        val dualApps = dualSnapshot?.takeIf { it.complete }?.apps?.toList()
+        val userClones = dualApps?.filter { app ->
             // Count user apps and system apps the profile policy enables by choice, not provisioned tools.
             app.isCountedClone(context.packageName)
         }
-        val cloneCount = userClones.size
-        val overviewClones = userClones.sortedBy { it.label.toString().lowercase() }.take(5)
+        val cloneCount = userClones?.size
+        val overviewClones = userClones.orEmpty().sortedBy { it.label.toString().lowercase() }.take(5)
 
-        // Pending installs from the clone-preparation store (reconciled against real dual state).
+        // Pending installs from the clone-preparation store (reconciled against real dual state);
+        // without a complete list nothing is reconciled.
         val pendingPkgs = runCatching {
-            ClonePreparationStore.reconcileInstalled(context, dualApps.map { it.packageName }.toSet())
+            if (dualApps != null) ClonePreparationStore.reconcileInstalled(context, dualApps.map { it.packageName }.toSet())
+            else ClonePreparationStore.pendingPackages(context)
         }.getOrElse { emptySet() }
         val pendingLabels = pendingPkgs.map { pkg ->
             runCatching { Apps.of(context).getAppName(pkg).toString() }.getOrDefault(pkg)
         }.sorted()
 
         // 前往安装 gate — the same usability source as clone launch/uninstall/continue-install.
-        val dual = spaceRepo.dualSpace()
+        val dual = dualSpace
         val usability = dual?.let { spaceRepo.usabilityOf(it) } ?: SpaceUsability.NotProvisioned
         val installGate = spaceActionGate(usability, "space.open_install_entry")
 
@@ -393,7 +398,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         return mapHomeState(
             presentation = SpacePresentation(SpacePresentationKind.Checking, state = null),
             mainCount = 0,
-            cloneCount = 0,
+            cloneCount = null,
             capabilityText = resolve(prismModeLabelRes(capRepo.selectedMode.value)),
             versionName = runCatching {
                 "v${com.yzddmr6.prismspace.util.Versions.name(context) ?: "?"} (${com.yzddmr6.prismspace.util.Versions.code(context)})"

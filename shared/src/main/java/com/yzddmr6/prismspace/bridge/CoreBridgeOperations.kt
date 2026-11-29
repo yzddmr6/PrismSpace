@@ -12,6 +12,7 @@ import android.preference.PreferenceManager
 import android.provider.Settings
 import com.yzddmr6.prismspace.appops.AppOpsHelper
 import com.yzddmr6.prismspace.analytics.DiagnosticLog
+import com.yzddmr6.prismspace.provisioning.ProvisionProgress
 import com.yzddmr6.prismspace.shuttle.ShuttleProvider
 import com.yzddmr6.prismspace.util.DevicePolicies
 import com.yzddmr6.prismspace.util.UserHandles
@@ -21,9 +22,11 @@ const val ACTION_START_PROFILE_DEACTIVATION = "com.yzddmr6.prismspace.action.STA
 const val EXTRA_PROFILE_USER_ID = "com.yzddmr6.prismspace.extra.PROFILE_USER_ID"
 
 internal object CoreBridgeOperations {
+    /** Each fact is answered on its own; one that cannot be read is null, never false. */
     fun queryProfileProvisioningFacts(context: Context) = ProfileProvisioningFactsDto(
-        profileOwner = DevicePolicies(context).isProfileOwner,
-        provisionComplete = isProfileProvisioningComplete(context),
+        profileOwner = runCatching { DevicePolicies(context).isProfileOwner }
+            .onFailure { DiagnosticLog.w(TAG, "profile owner fact unavailable", it) }.getOrNull(),
+        provisionComplete = profileProvisioningComplete(context),
     )
 
     fun triggerIncrementalProvisioning(context: Context): Boolean {
@@ -103,9 +106,23 @@ internal object CoreBridgeOperations {
         DiagnosticLog.closeChunkedSnapshot(token)
 }
 
-fun isProfileProvisioningComplete(context: Context): Boolean =
-    PreferenceManager.getDefaultSharedPreferences(context)
-        .getInt(PROVISION_STATE_KEY, 0) > PROVISION_STATE_STARTED
+/**
+ * This profile's named fact "provisioning complete" ([ProvisionProgress.provisioningComplete]):
+ * the recorded progress says completed and the profile is enabled. Null when either cannot be read
+ * (e.g. credential-encrypted preferences while the profile is locked).
+ */
+fun profileProvisioningComplete(context: Context): Boolean? {
+    val state = runCatching {
+        @Suppress("DEPRECATION")
+        PreferenceManager.getDefaultSharedPreferences(context).getInt(ProvisionProgress.KEY, ProvisionProgress.NONE)
+    }.onFailure { DiagnosticLog.w(TAG, "provision progress unreadable", it) }.getOrNull() ?: return null
+    val enabled = runCatching { Users.isCurrentProfileEnabled(context) }
+        .onFailure { DiagnosticLog.w(TAG, "profile enabled fact unreadable", it) }.getOrNull() ?: return null
+    return ProvisionProgress.provisioningComplete(state, enabled)
+}
+
+/** Gate for profile-side package events crossing users: only a definite "complete" lets them through. */
+fun isProfileProvisioningComplete(context: Context): Boolean = profileProvisioningComplete(context) == true
 
 /** The only irreversible profile-local data erasure primitive. */
 object ProfileWipe {
@@ -133,7 +150,5 @@ internal fun uninstallIntentSpec(packageName: String, selfPackageName: String): 
     else -> UninstallIntentSpec.Launch(Intent.ACTION_UNINSTALL_PACKAGE, "package:$packageName")
 }
 
-private const val PROVISION_STATE_KEY = "provision.state"
-private const val PROVISION_STATE_STARTED = 1
 private const val PROVISIONING_SERVICE = "com.yzddmr6.prismspace.provisioning.PrismProvisioning"
 private const val TAG = "Prism.CoreOps"

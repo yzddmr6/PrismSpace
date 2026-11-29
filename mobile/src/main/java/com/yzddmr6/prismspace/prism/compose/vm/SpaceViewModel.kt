@@ -175,7 +175,7 @@ fun systemMembershipAction(row: SpaceRow): SystemMembershipAction = when {
 
 /** Dual rows: [SpaceAppInput.launchability] when collected, else derived from the legacy flags. */
 internal fun dualLaunchability(app: SpaceAppInput): AppLaunchability = app.launchability
-    ?: resolveLaunchability(if (app.launchable) true else null, app.frozen, app.suspended)
+    ?: resolveLaunchability(if (app.launchable) true else if (app.frozen || app.suspended) null else false, app.frozen, app.suspended)
 
 internal fun mapRows(inputs: List<SpaceAppInput>, res: StringResolver): List<SpaceRow> = inputs.map { app ->
     val launchability = if (app.segment == SpaceSegment.Dual) dualLaunchability(app)

@@ -89,6 +89,21 @@ public class PrismProvisioningRevisionTest {
         assertTrue(PrismProvisioning.shouldConvergeIncrementally(13));
     }
 
+    /** F14: a failed later step or a profile that is not enabled never records completion, so the
+     *  redelivered completion or "continue setup" runs provisioning again. */
+    @Test public void completionIsRecordedOnlyAfterEveryStepAndAnEnabledProfile() {
+        assertTrue(PrismProvisioning.mayRecordCompletion(null, true));
+        assertFalse(PrismProvisioning.mayRecordCompletion("post_provisioning", true));
+        assertFalse(PrismProvisioning.mayRecordCompletion("system_app_policy", true));
+        assertFalse(PrismProvisioning.mayRecordCompletion(null, false));
+    }
+
+    /** A state left at STARTED by a failed attempt is re-run by the duplicate completion broadcast. */
+    @Test public void anIncompleteAttemptIsNotSkippedAsADuplicateCompletion() {
+        assertTrue(PrismProvisioning.shouldRunProfilePostProvisioning(
+                DeviceAdminReceiver.ACTION_PROFILE_PROVISIONING_COMPLETE, ProvisionProgress.STARTED, 15));
+    }
+
     @Test public void currentOrFutureStateSkipsMigration() {
         assertFalse(PrismProvisioning.shouldRunOneTimePostProvisionMigration(10, 10));
         assertFalse(PrismProvisioning.shouldRunOneTimePostProvisionMigration(11, 10));

@@ -13,7 +13,9 @@ internal enum class RowIcon { Image, File, ApkSuite }
  * What became of an APK-suite transfer, read from the system: still to install, already installed in
  * the space it was sent to, or that space no longer exists. Only [Pending] offers an install action.
  */
-internal enum class ApkSuiteState { Pending, Installed, SpaceGone }
+/** [TargetUnknown]: which dual space the suite was sent to is not known (a row from before space
+ *  identities): no install is offered, and nothing is claimed about the space. */
+internal enum class ApkSuiteState { Pending, Installed, SpaceGone, TargetUnknown }
 
 internal enum class RowActionKind { OpenFolder, OpenFile, ContinueInstall, Install, ShareInOtherSpace }
 
@@ -74,6 +76,7 @@ internal fun transferRowModel(
             ApkSuiteState.Pending -> null
             ApkSuiteState.Installed -> res(R.string.lz_xfer_apk_installed, emptyArray())
             ApkSuiteState.SpaceGone -> res(R.string.lz_xfer_apk_space_gone, emptyArray())
+            ApkSuiteState.TargetUnknown -> null
         }.takeIf { record.kind == TransferKind.ApkSuite },
         directionPart,
         record.relativePath?.takeIf { it.isNotBlank() },

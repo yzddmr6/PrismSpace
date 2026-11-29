@@ -14,18 +14,27 @@ import com.yzddmr6.prismspace.util.Modules
 import com.yzddmr6.prismspace.util.Users.Companion.toId
 import com.yzddmr6.prismspace.util.VendorCloneProfiles
 
-/** Per-profile ownership evidence: the only inputs to [SpaceStateClassifier.rank]. */
+/** Per-profile ownership evidence: the only inputs to [SpaceStateClassifier.rank]. A null fact
+ *  is a failed read, never "absent". */
 data class ProfileOwnershipEvidence(
-    val prismPackagePresent: Boolean,
-    val ownershipMarkerPresent: Boolean,
+    val prismPackagePresent: Boolean?,
+    val ownershipMarkerPresent: Boolean?,
     val profileOwnerPackage: String?,
     val vendorProfileType: VendorProfileType,
 ) {
-    /** Facts carrying only ownership evidence; runtime fields keep their defaults. */
+    /** Facts carrying only ownership evidence; every runtime fact is unknown (not collected). */
     fun toFacts(userId: Int) = SpaceProfileFacts(
         userId = userId,
         prismPackagePresent = prismPackagePresent,
         ownershipMarkerPresent = ownershipMarkerPresent,
+        provisioningActive = false,
+        running = null,
+        unlocked = null,
+        quietMode = null,
+        bridgeReady = null,
+        bridgeCause = SpaceBridgeCause.NotChecked,
+        profileOwner = null,
+        provisionComplete = null,
         profileOwnerPackage = profileOwnerPackage,
         vendorProfileType = vendorProfileType,
     )
@@ -46,20 +55,26 @@ class ProfileOwnershipEvidenceCollector(
 
     fun collect(profile: UserHandle): ProfileOwnershipEvidence {
         val userId = profile.toId()
+        // A failed read is unknown (null), never "absent": "absent" can make our own healthy space
+        // look foreign or orphaned, and an orphan's primary action deletes it.
         val la = launcherApps
-        val packagePresent = runCatching {
-            la != null && LauncherAppsCompat.getApplicationInfoNoThrows(
-                la, Modules.MODULE_ENGINE, MATCH_UNINSTALLED_PACKAGES, profile,
-            )?.installed == true
-        }.onFailure {
-            DiagnosticLog.w(logTag, "package fact unavailable user=$userId", it)
-        }.getOrDefault(false)
-        val markerPresent = runCatching {
-            la != null && la.getActivityList(Modules.MODULE_ENGINE, profile).orEmpty()
-                .any { it.componentName.className == Modules.ACTIVITY_PROFILE_SETTINGS_ENTRY }
-        }.onFailure {
-            DiagnosticLog.w(logTag, "marker fact unavailable user=$userId", it)
-        }.getOrDefault(false)
+        val packagePresent = la?.let { apps ->
+            runCatching {
+                // getApplicationInfoNoThrows returns null only for "not installed for this user".
+                LauncherAppsCompat.getApplicationInfoNoThrows(apps, Modules.MODULE_ENGINE, MATCH_UNINSTALLED_PACKAGES, profile)
+                    ?.installed == true
+            }.onFailure {
+                DiagnosticLog.w(logTag, "package fact unavailable user=$userId", it)
+            }.getOrNull()
+        }
+        val markerPresent = la?.let { apps ->
+            runCatching {
+                apps.getActivityList(Modules.MODULE_ENGINE, profile).orEmpty()
+                    .any { it.componentName.className == Modules.ACTIVITY_PROFILE_SETTINGS_ENTRY }
+            }.onFailure {
+                DiagnosticLog.w(logTag, "marker fact unavailable user=$userId", it)
+            }.getOrNull()
+        }
         val ownerPackage = runCatching {
             DevicePolicies.getProfileOwnerAsUser(context, profile)?.orElse(null)?.packageName
         }.onFailure {
@@ -73,7 +88,8 @@ class ProfileOwnershipEvidenceCollector(
         return ProfileOwnershipEvidence(
             prismPackagePresent = packagePresent,
             ownershipMarkerPresent = markerPresent,
-            profileOwnerPackage = ownerPackage,
+            // Android 10+ cannot name the owner publicly; a privileged inventory may have.
+            profileOwnerPackage = ownerPackage ?: KnownProfileOwners.ownerPackageOf(userId),
             vendorProfileType = VendorCloneProfiles.profileType(SDK_INT, userType),
         )
     }

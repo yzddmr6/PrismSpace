@@ -6,10 +6,12 @@ import android.os.Parcelable
 import com.yzddmr6.prismspace.util.CloneProfilePresence
 import kotlinx.parcelize.Parcelize
 
+/** The dual space's own answers; null = that fact could not be read there (never "no"). */
 @Parcelize
 data class ProfileProvisioningFactsDto(
-    val profileOwner: Boolean,
-    val provisionComplete: Boolean,
+    val profileOwner: Boolean?,
+    /** [com.yzddmr6.prismspace.provisioning.ProvisionProgress.provisioningComplete]. */
+    val provisionComplete: Boolean?,
 ) : Parcelable
 
 @Parcelize

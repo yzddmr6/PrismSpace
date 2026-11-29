@@ -144,24 +144,37 @@ class Users : PseudoContentProvider() {
 		private fun logOwnership(ownership: ProfileOwnership) =
 			DiagnosticLog.onChange(TAG, "ownership", "ownership refreshed ${ownership.diagnosticLine()}")
 
-			fun isProfileRunning(context: Context, user: UserHandle): Boolean {
+			/** Best-effort availability helper for non-deciding callers; space classification reads
+			 *  [profileRunningFact] instead. Falls back to "not quiet" when the running state is unreadable. */
+			fun isProfileRunning(context: Context, user: UserHandle): Boolean =
+				profileRunningFact(context, user) ?: ! isProfileQuietModeEnabled(context, user)
+
+			/** Best-effort helper; "not quiet" when unreadable. Space classification reads [profileQuietModeFact]. */
+			fun isProfileQuietModeEnabled(context: Context, user: UserHandle): Boolean =
+				profileQuietModeFact(context, user) == true
+
+			/** Whether [user] is running: null when the platform cannot answer (API 24, or the query failed). */
+			fun profileRunningFact(context: Context, user: UserHandle): Boolean? {
 				if (CURRENT == user) return true
-				val um = context.getSystemService<UserManager>()!!
-				if (SDK_INT >= N_MR1)
-					try { return um.isUserRunning(user) }
-					catch (e: RuntimeException) { Log.w(TAG, "Error checking running state for user ${user.toId()}") }
-				return ! isProfileQuietModeEnabled(context, user)
+				if (SDK_INT < N_MR1) return null
+				return runCatching { context.getSystemService<UserManager>()!!.isUserRunning(user) }
+					.onFailure { Log.w(TAG, "Error checking running state for user ${user.toId()}", it) }
+					.getOrNull()
 			}
 
-			fun isProfileQuietModeEnabled(context: Context, user: UserHandle): Boolean {
+			/** Whether [user] is in quiet mode (paused): null when the query failed. */
+			fun profileQuietModeFact(context: Context, user: UserHandle): Boolean? {
 				if (CURRENT == user) return false
-				return try {
-					context.getSystemService<UserManager>()!!.isQuietModeEnabled(user)
-				} catch (e: RuntimeException) {
-					Log.w(TAG, "Error checking quiet mode for user ${user.toId()}", e)
-					false
-				}
+				return runCatching { context.getSystemService<UserManager>()!!.isQuietModeEnabled(user) }
+					.onFailure { Log.w(TAG, "Error checking quiet mode for user ${user.toId()}", it) }
+					.getOrNull()
 			}
+
+			/** Whether [user]'s credential-encrypted storage is unlocked: null when the query failed. */
+			fun profileUnlockedFact(context: Context, user: UserHandle): Boolean? =
+				runCatching { context.getSystemService<UserManager>()!!.isUserUnlocked(user) }
+					.onFailure { Log.w(TAG, "Error checking unlock state for user ${user.toId()}", it) }
+					.getOrNull()
 
 			fun isProfileAvailable(context: Context, user: UserHandle): Boolean =
 				isProfileRunning(context, user) && ! isProfileQuietModeEnabled(context, user)

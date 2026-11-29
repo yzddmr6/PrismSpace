@@ -133,6 +133,10 @@ data class TransferLedgerRecord(
     val hidden: Boolean = false,
     /** Icon hint. Derived from [mime] for new rows; kept from the legacy `isImage` field otherwise. */
     val isImage: Boolean = mime?.startsWith("image/", ignoreCase = true) == true,
+    /** Outgoing APK suites in the main space: the identity ([com.yzddmr6.prismspace.space.SpaceIdentity])
+     *  of the dual space they were sent to. Null = unknown (other rows, rows written before identities),
+     *  which never matches a space: no install is offered for it. */
+    val spaceSerial: Long? = null,
 )
 
 /** "label-package" for APK suites (e.g. Chrome-com.android.chrome); the file name otherwise. */

@@ -78,6 +78,14 @@ class SpaceInventoryParsersTest {
         assertEquals(OwnerFact.Unknown, parseDpmOwners(null).ownerOf(25))
     }
 
+    /** F10: a header whose declared count the readable lines do not reach is not "known empty". */
+    @Test fun `an owners list that does not match its declared count is unknown`() {
+        assertEquals(OwnersFact.Unknown, parseDpmOwners(listOf("1 owner:")))
+        assertEquals(OwnersFact.Unknown, parseDpmOwners(listOf("2 owners:", "User 25: admin=com.example.mdm (new format)")))
+        assertEquals(OwnersFact.Unknown, parseDpmOwners(DPM_OWNERS_ANDROID16.take(2)))
+        assertEquals(OwnerFact.Unknown, parseDpmOwners(listOf("1 owner:")).ownerOf(26))
+    }
+
     @Test fun `an owner that is another package is reported as that package`() {
         assertEquals(OwnerFact.Package("com.example.mdm"), parseDpmOwners(DPM_OTHER_OWNER).ownerOf(25))
     }
@@ -97,13 +105,6 @@ class SpaceInventoryParsersTest {
         val command = buildPackagePresenceCommand(listOf(25, 999), PRISM)
         assertTrue(command.contains("echo '$INVENTORY_PACKAGE_MARKER 25'; pm list packages --user 25 '$PRISM'"))
         assertTrue(command.contains("pm list packages --user 999 '$PRISM'"))
-    }
-
-    @Test fun `listed user ids come from pm list users`() {
-        assertEquals(setOf(0, 25), parseListedUserIds(listOf("Users:", "\tUserInfo{0:Owner:4c13} running", "\tUserInfo{25:双开空间:1030} running")))
-        assertEquals(emptySet<Int>(), parseListedUserIds(listOf("Users:")))
-        assertNull(parseListedUserIds(null))
-        assertNull(parseListedUserIds(listOf("Error: something")))
     }
 
     @Test fun `user kinds come from the platform type only`() {

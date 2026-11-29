@@ -67,6 +67,7 @@
     <string name="lz_set_system_apps_summary">檢視或新增雙開空間中的系統應用程式</string>
     <string name="lz_set_suspend_disabled_locked">解鎖雙開空間後可管理</string>
     <string name="lz_set_suspend_disabled_bridge">重新連線雙開空間後可管理</string>
+    <string name="lz_set_disabled_incomplete">完成建立雙開空間後可管理</string>
     <string name="lz_set_continue_title">繼續完成建立</string>
     <string name="lz_set_continue_summary">雙開空間沒有建立完整。繼續完成剩餘步驟，期間可能會開啟雙開空間。</string>
     <string name="lz_set_recreate_title">刪除並重新建立</string>

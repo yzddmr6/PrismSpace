@@ -27,7 +27,7 @@ class DiagnosticsProfileTargetTest {
 
     @Test fun profilesSectionListsThePartitionAndFacts() {
         val body = profilesSectionBody(
-            ProfileOwnership(10, listOf(11, 12), listOf(999)),
+            ProfileOwnership(10, listOf(11, 12), listOf(999), emptyList()),
             SpaceState.Healthy(10),
             "reason=x facts",
             targetId = 10,

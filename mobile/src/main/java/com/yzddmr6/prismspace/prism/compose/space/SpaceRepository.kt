@@ -1,6 +1,7 @@
 package com.yzddmr6.prismspace.prism.compose.space
 
 import com.yzddmr6.prismspace.data.PrismAppInfo
+import com.yzddmr6.prismspace.data.ProfileAppsSnapshot
 import com.yzddmr6.prismspace.space.SpaceState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -38,6 +39,9 @@ interface SpaceRepository {
     /** Cheap CE-unlock-aware usability of the given space; bridge state comes from cache only. */
     fun usabilityOf(space: PrismSpace): SpaceUsability
     fun installedApps(space: PrismSpace): Collection<PrismAppInfo>
+    /** [installedApps] with its completeness: counts, "added" marks and batch scopes conclude only
+     *  from a complete snapshot. */
+    fun appsSnapshot(space: PrismSpace): ProfileAppsSnapshot
     /** Package and label changes, grouped by Android user; no polling. */
     fun appChanges(): Flow<Set<Int>> = emptyFlow()
 }

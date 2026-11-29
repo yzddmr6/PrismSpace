@@ -11,6 +11,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import com.yzddmr6.prismspace.common.app.AppListProvider
 import com.yzddmr6.prismspace.data.PrismAppInfo
 import com.yzddmr6.prismspace.data.PrismAppListProvider
+import com.yzddmr6.prismspace.data.ProfileAppsSnapshot
 import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.util.PrismLocale
 import com.yzddmr6.prismspace.util.Users
@@ -38,12 +39,14 @@ class DefaultSpaceRepository(private val appContext: Context) : SpaceRepository 
         return spaceUsabilityFromState(stateRepository.currentState(), space.userId)
     }
 
-    override fun installedApps(space: PrismSpace): Collection<PrismAppInfo> {
+    override fun installedApps(space: PrismSpace): Collection<PrismAppInfo> = appsSnapshot(space).apps
+
+    override fun appsSnapshot(space: PrismSpace): ProfileAppsSnapshot {
         // Resolve the real UserHandle from space.userId:
         // Main -> parentProfile; Dual -> the ownership primary, only while it is still that user.
         val handle = if (space.kind == PrismSpaceKind.Main) Users.parentProfile
-                     else Users.profile?.takeIf { it.toId() == space.userId } ?: return emptyList()
-        return provider.installedApps(handle)
+                     else Users.profile?.takeIf { it.toId() == space.userId } ?: return ProfileAppsSnapshot(emptyList(), complete = false)
+        return provider.installedAppsSnapshot(handle)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)

@@ -112,6 +112,18 @@ class VerifiedRemovalCommandTest {
         assertNull(stillNotRemoved)
     }
 
+    /** F10: the header declares an owner whose line this check cannot read — the user must not pass as ownerless. */
+    @Test fun `an owners list whose lines do not match its declared count refuses`() {
+        val unreadableLine = listOf("1 owner:", "User 25: admin=com.example.mdm (unexpected format)")
+        val (refusal, removed) = attempt(25, DUMPSYS_USER_ANDROID16, unreadableLine, installedIn = setOf(25))
+        assertEquals("owners_unreadable", refusal)
+        assertNull(removed)
+        val headerOnly = listOf("1 owner:")
+        val (again, stillNotRemoved) = attempt(25, DUMPSYS_USER_ANDROID16, headerOnly, installedIn = setOf(25))
+        assertEquals("owners_unreadable", again)
+        assertNull(stillNotRemoved)
+    }
+
     @Test fun `a user name imitating the facts is never evidence`() {
         val (refusal, removed) = attempt(40, DUMPSYS_USER_SPOOFING_NAME, DPM_NO_OWNERS, installedIn = setOf(40))
         assertEquals("type", refusal)

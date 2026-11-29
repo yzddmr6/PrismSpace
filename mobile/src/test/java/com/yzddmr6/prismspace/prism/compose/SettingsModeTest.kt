@@ -11,6 +11,7 @@ import com.yzddmr6.prismspace.prism.model.PrismSettingsModeState
 import com.yzddmr6.prismspace.prism.model.PrismShizukuAdbStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -116,6 +117,24 @@ class SettingsModeTest {
         assertTrue("Root mode must be active when selectedMode=Root and capable", model.rootMode.isActive)
         assertFalse("Shizuku mode must not be active", model.shizukuAdbMode.isActive)
         assertFalse("Normal mode must not be active when Root selected", model.normalMode.isActive)
+    }
+
+    /** F12: an expired Root check is unknown, not "chosen but unusable". */
+    @Test
+    fun `an expired root readiness does not warn while a definite unavailable does`() {
+        fun model(readiness: RootReadiness) = mapSettingsUiModel(
+            profileOwner = true,
+            shizukuAuthorized = false,
+            modeState = modeState(PrismShizukuAdbStatus.NotRunning),
+            runtime = RuntimeCapabilitySnapshot(PrismMode.Root, shizukuReady = false, rootReadiness = readiness),
+            selectedMode = PrismMode.Root,
+            res = { id, _ -> id.toString() },
+        )
+        val unavailableBody = com.yzddmr6.prismspace.mobile.R.string.lz_setvm_mode_body_preference_unavailable.toString()
+        assertEquals(PrismLevel.Ok, model(RootReadiness.Unknown).level)
+        assertNotEquals(unavailableBody, model(RootReadiness.Unknown).modeBody)
+        assertEquals(PrismLevel.Warn, model(RootReadiness.Unavailable).level)
+        assertEquals(unavailableBody, model(RootReadiness.Unavailable).modeBody)
     }
 
     @Test

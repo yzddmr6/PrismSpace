@@ -67,6 +67,7 @@
     <string name="lz_set_system_apps_summary">View or add system apps in the dual space</string>
     <string name="lz_set_suspend_disabled_locked">Unlock the dual space to manage this</string>
     <string name="lz_set_suspend_disabled_bridge">Reconnect the dual space to manage this</string>
+    <string name="lz_set_disabled_incomplete">Finish creating the dual space to manage this</string>
     <string name="lz_set_continue_title">Continue creating</string>
     <string name="lz_set_continue_summary">The dual space was not fully created. Finish the remaining steps; the dual space may open while this runs.</string>
     <string name="lz_set_recreate_title">Delete and create again</string>

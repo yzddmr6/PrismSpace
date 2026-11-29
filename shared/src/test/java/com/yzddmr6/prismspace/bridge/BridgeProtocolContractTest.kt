@@ -267,6 +267,10 @@ class BridgeProtocolContractTest {
         sourceDir = null,
         publicSourceDir = null,
         splitSourceDirs = emptyList(),
+        launcherEntry = null,
+        policyHidden = null,
+        entryAction = null,
+        policyEnabled = null,
     )
 
     private companion object {

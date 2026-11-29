@@ -1,7 +1,8 @@
 package com.yzddmr6.prismspace.bridge
 
 import com.yzddmr6.prismspace.space.SpaceFacts
-import com.yzddmr6.prismspace.space.SpaceProfileFacts
+import com.yzddmr6.prismspace.space.ProfileOwnershipEvidence
+import com.yzddmr6.prismspace.space.VendorProfileType
 import com.yzddmr6.prismspace.space.SpaceStateClassifier
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -12,10 +13,10 @@ class BridgeTargetPolicyTest {
     /** Two provisioned profiles, a package-only one and a vendor clone: only the primary is addressable. */
     @Test fun leftoverAndForeignProfilesAreRefusedAsBridgeTargets() {
         val facts = SpaceFacts(listOf(
-            SpaceProfileFacts(10, prismPackagePresent = true, ownershipMarkerPresent = true),
-            SpaceProfileFacts(22, prismPackagePresent = true, ownershipMarkerPresent = true),
-            SpaceProfileFacts(11, prismPackagePresent = true, ownershipMarkerPresent = false),
-            SpaceProfileFacts(999, prismPackagePresent = false, ownershipMarkerPresent = false),
+            ProfileOwnershipEvidence(true, true, null, VendorProfileType.Unknown).toFacts(10),
+            ProfileOwnershipEvidence(true, true, null, VendorProfileType.Unknown).toFacts(22),
+            ProfileOwnershipEvidence(true, false, null, VendorProfileType.Unknown).toFacts(11),
+            ProfileOwnershipEvidence(false, false, null, VendorProfileType.Unknown).toFacts(999),
         ))
         val ownership = SpaceStateClassifier.ownership(facts, "com.yzddmr6.prismspace")
 

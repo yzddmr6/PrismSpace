@@ -129,7 +129,7 @@ private fun knownSpace(
     // Only PrismSpace's own profile-owner entry enables the marker, and only a managed profile has a
     // profile owner; the owner component or the profile's own answer say the same.
     val publicOwner = profile.profileOwnerPackage?.let { OwnerFact.Package(it) }
-        ?: if (profile.profileOwner == true || profile.ownershipMarkerPresent) OwnerFact.Package(prismPackage) else OwnerFact.Unknown
+        ?: if (profile.profileOwner == true || profile.ownershipMarkerPresent == true) OwnerFact.Package(prismPackage) else OwnerFact.Unknown
     val inventoryOwner = inventory?.owners?.ownerOf(profile.userId) ?: OwnerFact.Unknown
     val owner = if (inventoryOwner != OwnerFact.Unknown) inventoryOwner else publicOwner
     val publicKind = when (profile.vendorProfileType) {
@@ -153,7 +153,7 @@ private fun knownSpace(
         disabled = listed?.disabled,
         partial = listed?.partial ?: false,
         visible = true,
-        entryLaunchable = profile.ownershipMarkerPresent,
+        entryLaunchable = profile.ownershipMarkerPresent == true,
         state = primaryState,
         scope = deletionScope(kind, parentIsCurrent, owner, installed, prismPackage),
     )
