@@ -82,18 +82,28 @@ sealed interface OwnersFact {
     data class Known(val owners: Map<Int, List<OwnerEntry>>) : OwnersFact
 }
 
-private val OWNERS_HEADER = Regex("""^\s*\d+\s+owners?:\s*$""")
+private val OWNERS_HEADER = Regex("""^\s*(\d+)\s+owners?:\s*$""")
 private val NO_OWNERS = Regex("""^\s*no owners\s*$""", RegexOption.IGNORE_CASE)
 private val OWNER_LINE = Regex("""^\s*User\s+(\d+):\s*admin=([A-Za-z0-9_.]+)/[^,\s]+,(.*)$""")
 
+/**
+ * Known only when the list is complete: `no owners`, or an `N owner(s):` header followed by exactly N
+ * admin lines this parser can read. A header whose count the parsed lines do not match (an admin line
+ * in a format not known here) is [OwnersFact.Unknown]: a user whose owner line was not understood
+ * would otherwise read as "no owner" and could enter the deletable scope.
+ */
 fun parseDpmOwners(lines: List<String>?): OwnersFact {
     val text = lines.orEmpty().filter(String::isNotBlank)
     if (text.isEmpty()) return OwnersFact.Unknown
-    if (text.any { NO_OWNERS.matches(it) }) return OwnersFact.Known(emptyMap())
     val entries = text.mapNotNull { OWNER_LINE.find(it) }.map { m ->
         m.groupValues[1].toInt() to OwnerEntry(m.groupValues[2], profileOwner = "ProfileOwner" in m.groupValues[3])
     }
-    if (entries.isEmpty() && text.none { OWNERS_HEADER.matches(it) }) return OwnersFact.Unknown
+    val declared = when {
+        text.any { NO_OWNERS.matches(it) } -> 0
+        else -> text.firstNotNullOfOrNull { OWNERS_HEADER.find(it)?.groupValues?.get(1)?.toIntOrNull() }
+            ?: return OwnersFact.Unknown
+    }
+    if (entries.size != declared) return OwnersFact.Unknown
     return OwnersFact.Known(entries.groupBy({ it.first }, { it.second }))
 }
 

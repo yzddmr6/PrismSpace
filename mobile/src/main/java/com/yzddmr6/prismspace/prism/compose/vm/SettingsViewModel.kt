@@ -147,9 +147,14 @@ internal fun mapSettingsUiModel(
     res: StringResolver,
 ): SettingsUiModel {
     val shizukuCapable = shizukuAuthorized && runtime.shizukuReady
-    // Root is usable for the mode body only when it is ready and the user chose it.
-    val rootCapable = runtime.rootReady && runtime.preferredMode == PrismMode.Root
-    val preferredReady = when (selectedMode) {
+    // Root is usable for the mode body only when it is ready and the user chose it. Readiness is
+    // three-valued: an expired check (Unknown) is not "unavailable" and never raises the warning.
+    val rootCapable: Boolean? = if (runtime.preferredMode != PrismMode.Root) false else when (runtime.rootReadiness) {
+        is RootReadiness.ReadyUntil -> true
+        RootReadiness.Unavailable -> false
+        RootReadiness.Unknown -> null
+    }
+    val preferredReady: Boolean? = when (selectedMode) {
         PrismMode.Normal -> true
         PrismMode.Shizuku -> shizukuCapable
         PrismMode.Root -> rootCapable
@@ -161,14 +166,14 @@ internal fun mapSettingsUiModel(
     }
     val modeBody = when {
         !profileOwner -> res(R.string.lz_setvm_mode_body_not_created, emptyArray())
-        !preferredReady -> res(R.string.lz_setvm_mode_body_preference_unavailable, arrayOf(selectedTitle))
+        preferredReady == false -> res(R.string.lz_setvm_mode_body_preference_unavailable, arrayOf(selectedTitle))
         selectedMode == PrismMode.Shizuku -> res(R.string.lz_setvm_mode_body_shizuku, emptyArray())
         selectedMode == PrismMode.Root -> res(R.string.lz_setvm_mode_body_root, emptyArray())
         else -> res(R.string.lz_setvm_mode_body_normal, emptyArray())
     }
     val level = when {
         !profileOwner -> PrismLevel.Error
-        !preferredReady -> PrismLevel.Warn
+        preferredReady == false -> PrismLevel.Warn
         else -> PrismLevel.Ok
     }
 

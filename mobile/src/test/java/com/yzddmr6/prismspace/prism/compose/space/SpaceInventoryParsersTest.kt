@@ -78,6 +78,14 @@ class SpaceInventoryParsersTest {
         assertEquals(OwnerFact.Unknown, parseDpmOwners(null).ownerOf(25))
     }
 
+    /** F10: a header whose declared count the readable lines do not reach is not "known empty". */
+    @Test fun `an owners list that does not match its declared count is unknown`() {
+        assertEquals(OwnersFact.Unknown, parseDpmOwners(listOf("1 owner:")))
+        assertEquals(OwnersFact.Unknown, parseDpmOwners(listOf("2 owners:", "User 25: admin=com.example.mdm (new format)")))
+        assertEquals(OwnersFact.Unknown, parseDpmOwners(DPM_OWNERS_ANDROID16.take(2)))
+        assertEquals(OwnerFact.Unknown, parseDpmOwners(listOf("1 owner:")).ownerOf(26))
+    }
+
     @Test fun `an owner that is another package is reported as that package`() {
         assertEquals(OwnerFact.Package("com.example.mdm"), parseDpmOwners(DPM_OTHER_OWNER).ownerOf(25))
     }

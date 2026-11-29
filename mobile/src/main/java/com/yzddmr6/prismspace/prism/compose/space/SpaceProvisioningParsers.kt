@@ -53,7 +53,8 @@ internal const val ROOT_DELETE_REFUSED = "PRISM_DELETE_REFUSED"
  * - its `dumpsys user` block says `Type: android.os.usertype.profile.MANAGED`;
  * - its UserInfo line carries `parentId=<parentUserId>` after the closing brace (the user name sits
  *   inside the braces and can never satisfy this);
- * - the owners list is readable (`N owner(s):` or `no owners`), and either a ProfileOwner line names
+ * - the owners list is readable (`N owner(s):` or `no owners`) and complete (exactly N admin lines,
+ *   none for `no owners`), and either a ProfileOwner line names
  *   [ownerPackage] for [userId], or [userId] has no owner line at all and [ownerPackage] is installed
  *   there (exact `package:` line).
  * Any other case prints `PRISM_DELETE_REFUSED <reason> user=<id>` and exits 42 without removing.
@@ -70,6 +71,8 @@ internal fun buildVerifiedRootRemovalCommand(userId: Int, parentUserId: Int, own
     val child = "$header.*\\}[^}]*[[:space:]]parentId=$parentUserId([[:space:]]|$)"
     val ownersRead = "^[[:space:]]*([0-9]+[[:space:]]+owners?:|no owners)[[:space:]]*$"
     val anyOwner = "^[[:space:]]*User[[:space:]]+$userId:[[:space:]]*admin="
+    val ownersCount = "s/^[[:space:]]*([0-9]+)[[:space:]]+owners?:[[:space:]]*$/\\1/p"
+    val anyAdmin = "^[[:space:]]*User[[:space:]]+[0-9]+:[[:space:]]*admin=[A-Za-z0-9_.]+/[^,[:space:]]+,"
     val ownOwner = "^[[:space:]]*User[[:space:]]+$userId:[[:space:]]*admin=$pkg/[^,]+,.*ProfileOwner"
     return listOf(
         "D=\"\$(dumpsys user 2>/dev/null)\"",
@@ -77,6 +80,10 @@ internal fun buildVerifiedRootRemovalCommand(userId: Int, parentUserId: Int, own
         "${lines("D")} | grep -Eq ${shellQuote(child)} || ${refuse("parent")}",
         "O=\"\$(dpm list-owners 2>/dev/null)\"",
         "${lines("O")} | grep -Eiq ${shellQuote(ownersRead)} || ${refuse("owners_unreadable")}",
+        // An admin line this check cannot read would make its user look ownerless: the count must match.
+        "OD=\"\$(${lines("O")} | sed -nE ${shellQuote(ownersCount)} | head -n 1)\"",
+        "OL=\"\$(${lines("O")} | grep -Ec ${shellQuote(anyAdmin)})\"",
+        "[ \"\${OD:-0}\" = \"\${OL:-0}\" ] || ${refuse("owners_unreadable")}",
         "if ${lines("O")} | grep -Eq ${shellQuote(anyOwner)}; then " +
             "${lines("O")} | grep -Eq ${shellQuote(ownOwner)} || ${refuse("owner_mismatch")}; " +
             "else pm list packages --user $userId ${shellQuote(ownerPackage)} 2>/dev/null | " +
