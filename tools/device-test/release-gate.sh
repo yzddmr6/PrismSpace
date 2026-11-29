@@ -1,6 +1,20 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
+# Release gate. The debug-lineage device stage runs suites/release-gate.list:
+#   deploy-debug-candidate     build and install this checkout's debug APK
+#   foundation-device-facts
+#   user-layer-smoke           drives the real UI the way a user does: delete the dual
+#                              space, create it through the system wizard, clone through
+#                              the system package installer, open, freeze and reopen,
+#                              pause and resume, delete; ends with NO dual space
+#   owned-profile-lifecycle    creates a space through the production root path when none
+#                              exists, then deletes and recreates it
+#   system-ui-entry-smoke, healthy-debug-core, healthy-debug-core-repeat
+# The user-layer smoke alone (before merging a behaviour change; about six minutes):
+#   tools/device-test/run.sh --serial SERIAL --suite user-smoke --allow-destructive \
+#     --expected-fingerprint FINGERPRINT --action-timeout-seconds 900
+
 readonly DEVICE_TEST_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly REPOSITORY_ROOT="$(cd "$DEVICE_TEST_ROOT/../.." && pwd)"
 readonly RELEASE_CERT_FILE="$DEVICE_TEST_ROOT/release-cert.sha256"

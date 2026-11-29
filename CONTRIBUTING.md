@@ -29,6 +29,21 @@ verify.
    mapping check.
    Add focused tests for behavior changes. Use a real device for UI, profile,
    install, or cross-profile behavior changes.
+
+   Before merging a change to app behaviour, run the user-layer smoke suite on
+   a dedicated, rooted test device (root only installs the build and reads
+   state; every product step goes through the UI). It builds and installs this checkout's debug APK,
+   then drives the real UI: it deletes the dual space, creates it through the
+   system wizard, clones an app through the system package installer, opens,
+   freezes and reopens it, pauses and resumes the space, and deletes it again
+   (the device ends with no dual space; about six minutes):
+   ```bash
+   tools/device-test/run.sh --serial SERIAL --suite user-smoke --allow-destructive \
+     --expected-fingerprint "$(adb -s SERIAL shell getprop ro.build.fingerprint)" \
+     --action-timeout-seconds 900
+   ```
+   The labels it taps are the Simplified Chinese ones, so the device language
+   must be Simplified Chinese.
 5. Commit messages: `type(scope): summary` (e.g. `fix(prismspace): …`),
    imperative mood, explain *why* in the body for non-trivial changes.
 

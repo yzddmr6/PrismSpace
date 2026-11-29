@@ -12,8 +12,16 @@ readonly BASELINE_FILE="$PRISM_DEVICE_SCENARIO_DIR/baseline.properties"
 readonly DELETE_METHOD="com.yzddmr6.prismspace.device.ProfileLifecycleDriverTest#deleteCurrentProfileThroughProductionPath"
 readonly CREATE_METHOD="com.yzddmr6.prismspace.device.ProfileLifecycleDriverTest#createProfileThroughProductionPath"
 
+# The last value wins: a run that starts without a dual space appends the id it created.
 read_baseline() {
-  sed -n "s/^$1=//p" "$BASELINE_FILE" | sed -n '1p'
+  sed -n "s/^$1=//p" "$BASELINE_FILE" | tail -n 1
+}
+
+# Managed profiles whose parent is user 0 (other users, such as a vendor clone profile,
+# are not managed profiles and are left alone).
+managed_profiles_of_parent() {
+  local users_verbose="$1"
+  awk '/type=profile[.]MANAGED/ && /[(]parentId=0[)]/ { sub(/^.*: id=/, ""); sub(/,.*$/, ""); print }' "$users_verbose"
 }
 
 current_structural_profile() {
@@ -34,17 +42,26 @@ precondition() {
   [[ "$current_user" == "0" ]] || { echo "Lifecycle requires parent user 0" >&2; return 1; }
   [[ "$(prism_root_shell id)" == uid=0* ]] || { echo "Lifecycle requires root" >&2; return 1; }
 
+  # Starts from one healthy PrismSpace-owned dual space, or from none (the user-layer smoke
+  # stage before this one ends by deleting the space); in that case execute creates one
+  # through the production root path first.
   local owners="$PRISM_DEVICE_SCENARIO_DIR/owners-before.txt"
+  local users_verbose="$PRISM_DEVICE_SCENARIO_DIR/users-before.txt"
   prism_capture_owners "$owners"
-  local profile_id
-  profile_id="$(prism_require_single_owned_profile "$owners" "$PRISM_PACKAGE")"
-  [[ "$(prism_user_state "$profile_id")" == "RUNNING_UNLOCKED" ]] || return 1
-  prism_package_present "$profile_id" "$PRISM_PACKAGE" || return 1
-
-  local -a user_ids=()
-  while IFS= read -r user_id; do user_ids+=("$user_id"); done < <(prism_user_ids)
-  if ((${#user_ids[@]} != 2)) || [[ "${user_ids[0]}" != "0" || "${user_ids[1]}" != "$profile_id" ]]; then
-    echo "Lifecycle authority requires exactly parent 0 and owned profile $profile_id; users=${user_ids[*]}" >&2
+  prism_capture_verbose_users "$users_verbose"
+  local -a managed=()
+  local user_id profile_id=""
+  while IFS= read -r user_id; do managed+=("$user_id"); done < <(managed_profiles_of_parent "$users_verbose")
+  if ((${#managed[@]} == 1)); then
+    profile_id="$(prism_require_single_owned_profile "$owners" "$PRISM_PACKAGE")"
+    [[ "$profile_id" == "${managed[0]}" ]] || {
+      echo "The managed profile ${managed[0]} is not the PrismSpace-owned profile $profile_id" >&2
+      return 1
+    }
+    [[ "$(prism_user_state "$profile_id")" == "RUNNING_UNLOCKED" ]] || return 1
+    prism_package_present "$profile_id" "$PRISM_PACKAGE" || return 1
+  elif ((${#managed[@]} != 0)); then
+    echo "Lifecycle authority requires at most one managed profile of user 0; found ${managed[*]}" >&2
     return 1
   fi
 
@@ -71,6 +88,18 @@ precondition() {
 execute() {
   local old_profile_id
   old_profile_id="$(read_baseline old_profile_id)"
+  if [[ -z "$old_profile_id" ]]; then
+    printf 'production_create_started=true\n' > "$PRISM_DEVICE_SCENARIO_DIR/creation-attempted.properties"
+    prism_install_test_driver 0 "$REMOTE_TEST_APK"
+    prism_run_driver 0 "$CREATE_METHOD" "$PRISM_DEVICE_SCENARIO_DIR/create-initial-driver.txt"
+    old_profile_id="$(prism_wait_for_healthy_owner \
+      "$PRISM_PACKAGE" "$PRISM_DEVICE_SCENARIO_DIR/owners-after-initial-create.txt" 300)"
+    if prism_driver_has_explicit_failure "$PRISM_DEVICE_SCENARIO_DIR/create-initial-driver.txt"; then
+      echo "Initial profile creation driver reported an explicit failure" >&2
+      return 1
+    fi
+    printf 'old_profile_id=%s\nstarted_without_profile=true\n' "$old_profile_id" >> "$BASELINE_FILE"
+  fi
   prism_install_test_driver "$old_profile_id" "$REMOTE_TEST_APK"
 
   local delete_output="$PRISM_DEVICE_SCENARIO_DIR/delete-driver.txt"
@@ -156,17 +185,14 @@ recover_profile_if_needed() {
   }
   local users_verbose="$PRISM_DEVICE_SCENARIO_DIR/users-before-recovery.txt"
   prism_capture_verbose_users "$users_verbose" || return 1
+  # Only managed profiles of user 0 are candidates; other users (a vendor clone profile)
+  # are never touched.
   local user_id
   while IFS= read -r user_id; do
-    [[ "$user_id" == "0" ]] && continue
-    if ! prism_user_is_managed_profile_of_parent "$users_verbose" "$user_id" 0; then
-      echo "Refusing to remove non-managed or unrelated Android user $user_id" >&2
-      return 1
-    fi
     printf '%s\n' "$user_id" >> "$PRISM_DEVICE_SCENARIO_DIR/recovery-removal-candidates.txt"
     prism_root_shell "pm remove-user $user_id" >/dev/null || return 1
     prism_wait_for_user_absent "$user_id" 120 || return 1
-  done < <(prism_user_ids)
+  done < <(managed_profiles_of_parent "$users_verbose")
 
   prism_install_test_driver 0 "$REMOTE_TEST_APK" || return 1
   prism_run_driver 0 "$CREATE_METHOD" "$PRISM_DEVICE_SCENARIO_DIR/create-recovery-driver.txt"

@@ -132,10 +132,16 @@ execute() {
   profile_id="$(read_property "$BASELINE_FILE" profile_id)"
   if [[ "$install_output" == *"Success"* ]]; then
     lineage_switched=false
-    [[ "$profile_id" =~ ^[0-9]+$ ]] || {
-      echo "In-place update requires one running, unlocked PrismSpace-owned profile" >&2
-      return 1
-    }
+    # In place: either one running, unlocked PrismSpace-owned profile, or no managed
+    # profile at all (the state the user-layer smoke leaves; the lifecycle stage then
+    # creates one). A present but unhealthy profile is refused.
+    if [[ ! "$profile_id" =~ ^[0-9]+$ ]]; then
+      prism_capture_verbose_users "$PRISM_DEVICE_SCENARIO_DIR/users-after-install.txt"
+      if grep -E 'type=profile[.]MANAGED.*[(]parentId=0[)]' "$PRISM_DEVICE_SCENARIO_DIR/users-after-install.txt" >/dev/null; then
+        echo "In-place update requires one running, unlocked PrismSpace-owned profile or none" >&2
+        return 1
+      fi
+    fi
   elif [[ "$install_output" == *"INSTALL_FAILED_UPDATE_INCOMPATIBLE"* ]]; then
     lineage_switched=true
     switch_lineage "$install_output"
@@ -148,12 +154,14 @@ execute() {
   local owners installed_path installed_hash
   owners="$PRISM_DEVICE_SCENARIO_DIR/owners-after.txt"
   prism_capture_owners "$owners"
-  [[ "$(prism_require_single_owned_profile "$owners" "$PRISM_PACKAGE")" == "$profile_id" ]] || {
-    echo "Profile ownership changed during candidate deployment" >&2
-    return 1
-  }
   installed_path="$(prism_package_path 0 "$PRISM_PACKAGE")"
-  [[ "$(prism_package_path "$profile_id" "$PRISM_PACKAGE")" == "$installed_path" ]] || return 1
+  if [[ -n "$profile_id" ]]; then
+    [[ "$(prism_require_single_owned_profile "$owners" "$PRISM_PACKAGE")" == "$profile_id" ]] || {
+      echo "Profile ownership changed during candidate deployment" >&2
+      return 1
+    }
+    [[ "$(prism_package_path "$profile_id" "$PRISM_PACKAGE")" == "$installed_path" ]] || return 1
+  fi
   installed_hash="$(prism_root_sha256 "$installed_path")"
   {
     printf 'candidate_apk=%s\n' "$candidate"
