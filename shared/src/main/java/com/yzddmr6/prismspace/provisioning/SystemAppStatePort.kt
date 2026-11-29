@@ -39,9 +39,10 @@ class DpmSystemAppStatePort(
 
     override fun enable(pkg: String): Boolean = policies.enableSystemApp(pkg)
 
-    /** Goes through [DevicePolicies.setApplicationHidden] so app-ops are saved and restored like a freeze. */
+    /** Goes through [DevicePolicies.setApplicationHidden] so app-ops are saved and restored like a freeze;
+     *  a policy change is not a clone being unfrozen, so the unfrozen-app watcher is not told. */
     override fun setHidden(pkg: String, hidden: Boolean): Boolean =
-        policies.setApplicationHidden(pkg, hidden) ||
+        policies.setApplicationHidden(pkg, hidden, announceUnfrozen = false) ||
             policies.invoke(DevicePolicyManager::isApplicationHidden, pkg) == hidden
 
     override fun setSuspended(pkg: String, suspended: Boolean): Boolean =

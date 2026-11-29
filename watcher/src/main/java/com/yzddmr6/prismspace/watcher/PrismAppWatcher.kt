@@ -158,7 +158,8 @@ import java.util.*
 
 		private fun Notification.Builder.buildShared(context: Context, pkg: String, @ColorRes color: Int) {
 			val shortcutId = "launch:$pkg"
-			setOngoing(true).setColor(context.getColor(color)).setVisibility(Notification.VISIBILITY_PUBLIC)
+			// Not ongoing: a reminder the user may swipe away, not a running state of PrismSpace.
+			setOngoing(false).setColor(context.getColor(color)).setVisibility(Notification.VISIBILITY_PUBLIC)
 					.setSmallIcon(com.yzddmr6.prismspace.shared.R.drawable.ic_landscape_black_24dp)
 					.setGroup(GROUP).setCategory(Notification.CATEGORY_STATUS).setShortcutId(shortcutId)
 			if (SDK_INT >= Q) setLocusId(LocusId(shortcutId))
