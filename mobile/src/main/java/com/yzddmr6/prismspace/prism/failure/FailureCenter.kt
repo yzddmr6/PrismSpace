@@ -18,6 +18,8 @@ import com.yzddmr6.prismspace.failure.FailureAction
 import com.yzddmr6.prismspace.failure.record
 import com.yzddmr6.prismspace.prism.compose.vm.prismResolver
 import com.yzddmr6.prismspace.util.Users
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.prism.compose.space.SpaceUsability
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,22 +60,43 @@ internal val SHELL_ACTIONS: Set<FailureAction> = setOf(
 )
 
 /**
- * The carrier rule. A visible card wins. Otherwise a failure whose next step the shell can run is
- * handed to the shell, but only in the main user and only when reported from a foreground activity
- * (anything else could not start the shell under background-activity-start rules). Otherwise a host
- * that exists but is not visible keeps it for when the user returns; with no host at all, a toast.
+ * The carrier rule, decided by what the user can see now. A started (visible) host shows the card.
+ * Otherwise a failure whose next step the shell can run is handed to the shell, but only in the main
+ * user and only when reported from a foreground activity (anything else could not start the shell
+ * under background-activity-start rules). Everything else is a long toast now: a host that is merely
+ * attached (an app screen left in the background) is invisible, so queueing there would make the
+ * failure wait unseen until the user happens to come back.
  */
 internal fun chooseFailureCarrier(
     visibleHost: Boolean,
-    attachedHost: Boolean,
     action: FailureAction,
     mainUser: Boolean,
     foregroundCaller: Boolean,
 ): FailureCarrierKind = when {
     visibleHost -> FailureCarrierKind.Card
     action in SHELL_ACTIONS && mainUser && foregroundCaller -> FailureCarrierKind.Handoff
-    attachedHost -> FailureCarrierKind.Card
     else -> FailureCarrierKind.Toast
+}
+
+/**
+ * The space state whose presence a space reason reports, or null for a reason that is not about the
+ * space's state (those are never dismissed on their own). A card with such a reason stays exactly as
+ * long as the classified space state still maps to it.
+ */
+internal fun spaceCauseOf(reason: FailureReason): SpaceUsability? = when (reason) {
+    FailureReason.SpaceMissing -> SpaceUsability.NotProvisioned
+    FailureReason.SpacePaused, FailureReason.SpaceActivationDeclined -> SpaceUsability.Suspended
+    FailureReason.SpaceLocked -> SpaceUsability.LockedNeedsUnlock
+    FailureReason.SpaceDisconnected, FailureReason.SpaceIncomplete -> SpaceUsability.BridgeNotReady
+    FailureReason.SpaceStateUnknown -> SpaceUsability.Unknown
+    else -> null
+}
+
+/** Whether [item]'s cause is gone in [usability]; an unknown state proves nothing and resolves nothing. */
+internal fun isCauseResolved(item: PendingFailure, usability: SpaceUsability): Boolean {
+    if (usability == SpaceUsability.Unknown) return false
+    val cause = spaceCauseOf(item.failure.reason) ?: return false
+    return cause != usability
 }
 
 /** The Android side effects of delivering one failure; faked on the JVM. */
@@ -88,14 +111,13 @@ internal interface FailureCarrierPort {
 /**
  * The one entry through which a failure reaches the user. Every failure gets its single
  * rolling-log record here unless the bridge already wrote it. While a PrismSpace screen shows the
- * failure carrier, failures queue there (shown one at a time, never auto-dismissed). With no screen
- * in front (a launcher shortcut, a background receiver), a failure the main shell can act on is
+ * failure carrier, failures queue there (shown one at a time, until the user acts or closes them, or
+ * their space cause is gone: [onSpaceUsability]). With no screen in front (a launcher shortcut, a background receiver), a failure the main shell can act on is
  * handed to the shell when that is allowed ([chooseFailureCarrier]); otherwise the "what happened"
  * sentence is shown as a long toast.
  */
 object FailureCenter {
     private val ids = AtomicLong()
-    private val hosts = AtomicInteger()
     private val visibleHosts = AtomicInteger()
     private val _pending = MutableStateFlow<List<PendingFailure>>(emptyList())
     val pending: StateFlow<List<PendingFailure>> = _pending
@@ -115,7 +137,6 @@ object FailureCenter {
     internal fun deliver(item: PendingFailure, port: FailureCarrierPort): FailureCarrierKind {
         val carrier = chooseFailureCarrier(
             visibleHost = visibleHosts.get() > 0,
-            attachedHost = hosts.get() > 0,
             action = item.action ?: item.failure.reason.defaultAction,
             mainUser = port.mainUser,
             foregroundCaller = port.foregroundCaller,
@@ -139,11 +160,12 @@ object FailureCenter {
 
     fun dismiss(id: Long) = _pending.update { queue -> queue.filterNot { it.id == id } }
 
-    /** A screen that renders [pending]; returns the detach call. */
-    fun attachHost(): () -> Unit {
-        hosts.incrementAndGet()
-        return { hosts.decrementAndGet() }
-    }
+    /**
+     * The classified dual-space state changed: every card whose cause it no longer is leaves the
+     * queue for good (a resumed space drops "space paused"), so it can never come back later.
+     */
+    fun onSpaceUsability(usability: SpaceUsability) =
+        _pending.update { queue -> queue.filterNot { isCauseResolved(it, usability) } }
 
     /** That screen is visible (started); returns the call for when it stops. */
     fun markHostVisible(): () -> Unit {
@@ -153,7 +175,6 @@ object FailureCenter {
 
     @VisibleForTesting fun reset() {
         _pending.value = emptyList()
-        hosts.set(0)
         visibleHosts.set(0)
     }
 }
