@@ -9,7 +9,6 @@ import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import com.yzddmr6.prismspace.PrismNameManager
 import com.yzddmr6.prismspace.notification.NotificationPermissionPrompt
 import com.yzddmr6.prismspace.settings.profile.PrismProfileEntryScreen
 import com.yzddmr6.prismspace.shuttle.ShuttleProvider
@@ -62,12 +61,10 @@ class PrismSettingsActivity : ComponentActivity() {
         setContent { PrismProfileEntryScreen() }
     }
 
-    /** CE-free: Shuttle grants and the device-protected space name only. */
+    /** CE-free: Shuttle grants only. */
     private fun initializeProfileBridge() {
         runCatching { ShuttleProvider.initializeFromProfileForeground(this) }
             .onFailure { Log.w(TAG, "Shuttle foreground initialize failed", it) }
-        runCatching { PrismNameManager.syncNameToParentProfile(this) }
-            .onFailure { Log.w(TAG, "syncNameToParentProfile failed", it) }
     }
 
     /**

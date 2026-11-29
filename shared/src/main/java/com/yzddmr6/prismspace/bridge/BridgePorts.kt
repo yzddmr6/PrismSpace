@@ -7,9 +7,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 interface AppControlPort {
     fun setAppFrozen(context: Context, packageName: String, frozen: Boolean): Boolean
-    fun ensureAppHiddenState(context: Context, packageName: String, hidden: Boolean): Boolean
     fun setPackageSuspended(context: Context, packageName: String, suspended: Boolean): Boolean
-    fun setPackagesSuspended(context: Context, packageNames: List<String>, suspended: Boolean): Array<String>
     fun setPackagesFrozen(context: Context, packageNames: List<String>, frozen: Boolean): Array<String>
     fun ensureAppFreeToLaunch(context: Context, packageName: String): String
 }

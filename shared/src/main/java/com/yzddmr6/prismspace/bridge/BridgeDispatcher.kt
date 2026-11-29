@@ -29,11 +29,7 @@ internal object BridgeDispatcher {
         when (command) {
             Ping -> success(Ping, true)
             is SetAppFrozen -> appControl(command) { setAppFrozen(context, command.packageName, command.frozen) }
-            is EnsureAppHiddenState -> appControl(command) { ensureAppHiddenState(context, command.packageName, command.hidden) }
             is SetPackageSuspended -> appControl(command) { setPackageSuspended(context, command.packageName, command.suspended) }
-            is SetPackagesSuspended -> appControl(command) {
-                setPackagesSuspended(context, command.packageNames, command.suspended)
-            }
             is SetPackagesFrozen -> appControl(command) {
                 setPackagesFrozen(context, command.packageNames, command.frozen)
             }
@@ -115,10 +111,6 @@ internal object BridgeDispatcher {
             QueryVendorCloneProfilePresence -> success(
                 QueryVendorCloneProfilePresence,
                 Users.vendorCloneProfilePresence(context),
-            )
-            is SaveProfileName -> success(
-                command,
-                CoreBridgeOperations.saveProfileName(context, command.profileUserId, command.name),
             )
             EstablishBackwardGrant -> success(
                 EstablishBackwardGrant,

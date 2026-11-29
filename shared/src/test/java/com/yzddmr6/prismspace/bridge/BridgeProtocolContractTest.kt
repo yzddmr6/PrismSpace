@@ -162,7 +162,7 @@ class BridgeProtocolContractTest {
         assertTrue(dispatcher.contains("Users.vendorCloneProfilePresence(context)"))
     }
 
-    @Test fun removedFileCommandsStayRemoved() {
+    @Test fun removedCommandsStayRemoved() {
         val ids = BridgeCommandCatalog.all.map { it.id }.toSet()
         listOf(
             "file.query_latest_visible_image",
@@ -174,19 +174,18 @@ class BridgeProtocolContractTest {
             "file.queue_transfer_open",
             // The installer module and its package-restart notification are gone with the module.
             "installer.notify_package_restarted",
+            // App-control commands that lost their last sender.
+            "app.ensure_hidden_state",
+            "app.set_many_suspended",
+            // The parent-side per-profile name store has no reader since the dual space is single.
+            "space.save_profile_name",
         ).forEach { removed -> assertFalse("$removed must not come back", removed in ids) }
         assertEquals(listOf(CrossProfileForwardingKind.ProfileDownloads), CrossProfileForwardingKind.entries.toList())
     }
 
     private object FakeAppControlPort : AppControlPort {
         override fun setAppFrozen(context: Context, packageName: String, frozen: Boolean) = true
-        override fun ensureAppHiddenState(context: Context, packageName: String, hidden: Boolean) = true
         override fun setPackageSuspended(context: Context, packageName: String, suspended: Boolean) = true
-        override fun setPackagesSuspended(
-            context: Context,
-            packageNames: List<String>,
-            suspended: Boolean,
-        ) = emptyArray<String>()
         override fun setPackagesFrozen(
             context: Context,
             packageNames: List<String>,

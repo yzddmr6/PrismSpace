@@ -12,17 +12,8 @@ internal object MobileAppControlPort : AppControlPort {
     override fun setAppFrozen(context: Context, packageName: String, frozen: Boolean) =
         PrismAppControl.setAppFrozenLocally(context, packageName, frozen)
 
-    override fun ensureAppHiddenState(context: Context, packageName: String, hidden: Boolean) =
-        PrismManager.ensureAppHiddenState(context, packageName, hidden)
-
     override fun setPackageSuspended(context: Context, packageName: String, suspended: Boolean) =
         PrismAppControl.setPackagesSuspended(context, arrayOf(packageName), suspended).isEmpty()
-
-    override fun setPackagesSuspended(
-        context: Context,
-        packageNames: List<String>,
-        suspended: Boolean,
-    ) = PrismAppControl.setPackagesSuspended(context, packageNames.toTypedArray(), suspended)
 
     override fun setPackagesFrozen(
         context: Context,

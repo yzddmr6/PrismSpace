@@ -95,13 +95,6 @@ data object QueryVendorCloneProfilePresence : ParentCommand<CloneProfilePresence
 }
 
 @Parcelize
-data class SaveProfileName(val profileUserId: Int, val name: String) : ParentCommand<Boolean> {
-    override val id get() = "space.save_profile_name"
-    override fun encodeResult(result: Boolean, out: Bundle) = out.putBoolean(RESULT, result)
-    override fun decodeResult(src: Bundle) = src.getBoolean(RESULT)
-}
-
-@Parcelize
 data object EstablishBackwardGrant : ProfileCommand<Unit> {
     override val id get() = "space.establish_backward_grant"
     override fun encodeResult(result: Unit, out: Bundle) = Unit
@@ -186,7 +179,6 @@ internal val SPACE_AND_SHORTCUT_COMMAND_SAMPLES: List<BridgeCommand<*>> = listOf
     WipeProfile,
     QueryParentIsProfileOwner,
     QueryVendorCloneProfilePresence,
-    SaveProfileName(10, "Space"),
     EstablishBackwardGrant,
     SetAppOpMode("pkg", 1, 2, 10001),
     StartProfileDeactivation(10),
