@@ -16,7 +16,6 @@ sealed class CreateSpaceResult {
 
 sealed class DeleteSpaceResult {
     object Success : DeleteSpaceResult()
-    object RootUnavailable : DeleteSpaceResult()
     data class ManualRemovalRequired(val reason: String) : DeleteSpaceResult()
     data class Failed(val reason: String?) : DeleteSpaceResult()
 }

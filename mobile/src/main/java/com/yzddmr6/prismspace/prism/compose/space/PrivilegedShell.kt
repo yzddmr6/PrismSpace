@@ -14,20 +14,23 @@ import kotlin.concurrent.thread
  * null when the transport itself fails.
  */
 interface PrivilegedShell {
+    /** The channel this shell reaches; fixed per implementation. */
+    val transport: PrivilegedTransport
+
     /** "su" or "shizuku" — logs/analytics only. */
-    val name: String
+    val name: String get() = transport.name.lowercase()
 
     /** Runs the command in a privileged shell; stdout lines, or null on transport failure. */
     fun run(command: String): List<String>?
 }
 
 class SuPrivilegedShell : PrivilegedShell {
-    override val name: String get() = "su"
+    override val transport: PrivilegedTransport get() = PrivilegedTransport.SU
     override fun run(command: String): List<String>? = Shell.SU.run(command)
 }
 
 class ShizukuPrivilegedShell : PrivilegedShell {
-    override val name: String get() = "shizuku"
+    override val transport: PrivilegedTransport get() = PrivilegedTransport.SHIZUKU
 
     override fun run(command: String): List<String>? {
         val process = try {
@@ -64,14 +67,3 @@ class ShizukuPrivilegedShell : PrivilegedShell {
 }
 
 enum class PrivilegedTransport { SU, SHIZUKU }
-
-/**
- * Shizuku-authorized wins: the user already granted this app explicitly and using it
- * never raises an su prompt. The su probe is lazy so it only runs as the fallback —
- * probing su (which may prompt) while Shizuku is authorized would violate no-surprise.
- */
-fun chooseTransport(shizukuAuthorized: Boolean, suAvailable: () -> Boolean): PrivilegedTransport? = when {
-    shizukuAuthorized -> PrivilegedTransport.SHIZUKU
-    suAvailable() -> PrivilegedTransport.SU
-    else -> null
-}

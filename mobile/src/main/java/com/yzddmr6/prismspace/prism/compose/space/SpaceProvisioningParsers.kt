@@ -12,10 +12,6 @@ sealed class PmRemoveOutcome {
     data class Failed(val reason: String?) : PmRemoveOutcome()
 }
 
-/** Root iff at least one non-blank output line. Assumes the shell command (Shell.SU.run("id"))
-*  produces output only when root was granted (libsuperuser returns null/empty on denial). */
-fun isRootOutput(lines: List<String>?): Boolean = lines?.any { it.isNotBlank() } == true
-
 private val CREATE_ID = Regex("""created user id (\d+)""", RegexOption.IGNORE_CASE)
 
 fun parsePmCreateOutput(lines: List<String>?): PmCreateOutcome {

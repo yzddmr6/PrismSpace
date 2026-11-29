@@ -44,7 +44,6 @@
 
     <!-- ProvisioningFeedback: delete -->
     <string name="lz_vm_delete_success">已删除该双开空间</string>
-    <string name="lz_vm_delete_root_unavailable">普通模式无法直接删除双开空间，请在系统设置中移除工作资料；启用 Shizuku / Sui 或 Root 后可一键删除。</string>
     <string name="lz_vm_delete_failed">删除空间失败：%1$s，空间未被破坏，可重试</string>
 
     <!-- Shared fallback for unknown reasons -->

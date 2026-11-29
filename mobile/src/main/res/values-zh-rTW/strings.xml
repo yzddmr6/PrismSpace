@@ -48,7 +48,8 @@
 
     <string name="button_setup_help">建立說明</string>
     <string name="button_have_checked">我已檢查</string>
-    <string name="button_setup_space_privileged">透過 Shizuku / ROOT 建立</string>
+    <string name="button_setup_space_shizuku">用 Shizuku 建立</string>
+    <string name="button_setup_space_root">用 Root 建立</string>
     <string name="button_setup_try_provision_anyway">仍要嘗試系統建立</string>
     <string name="prism_help_setup_title">建立說明</string>
     <string name="prism_help_setup_body">PrismSpace 透過 Android 工作資料建立獨立的雙開空間。\n\n如果建立失敗，先檢查這些項目：\n· 允許 PrismSpace 背景執行和自啟動。\n· 系統建立頁面工作時不要手動關閉。\n· 關閉安全中心或電池策略對 PrismSpace 的限制後重試。\n· Root 建立僅作為普通建立被系統攔截後的進階兜底。</string>

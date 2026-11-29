@@ -8,6 +8,7 @@ import android.app.ProgressDialog;
 import android.content.Intent;
 import android.provider.Settings;
 
+import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.yzddmr6.prismspace.prism.compose.nav.SystemAppPickerPrompt;
@@ -15,6 +16,8 @@ import com.yzddmr6.prismspace.util.Dialogs;
 import com.yzddmr6.prismspace.analytics.Analytics;
 import com.yzddmr6.prismspace.mobile.R;
 import com.yzddmr6.prismspace.prism.compose.space.CreateSpaceResult;
+import com.yzddmr6.prismspace.prism.compose.space.PrivilegedResolution;
+import com.yzddmr6.prismspace.prism.compose.space.PrivilegedShell;
 import com.yzddmr6.prismspace.prism.compose.space.RootSetupPresentation;
 import com.yzddmr6.prismspace.prism.compose.space.RootSetupResultMapping;
 import com.yzddmr6.prismspace.prism.compose.space.RootSetupUiOutcome;
@@ -31,31 +34,33 @@ import com.yzddmr6.prismspace.util.SafeAsyncTask;
 public class PrismSetup {
 
 	/**
-	 * Privileged space creation entry (setup wizard fallback). Exactly one transport is used:
-	 * an authorized Shizuku wins; otherwise the engine probes su. When Shizuku is running but
-	 * not yet authorized, permission is requested here — only on this explicit user action.
+	 * Privileged space creation (setup wizard fallback) through the shell the tapped button's
+	 * channel resolved to. Exactly that one channel is used; none is chosen here.
 	 */
-	public static void requestPrivilegedSetup(final Activity activity) {
-		if (ShizukuSetupAuthorization.isAuthorized() || ! ShizukuSetupAuthorization.isRunning()) {
-			startPrivilegedSetup(activity);
-			return;
-		}
-		ShizukuSetupAuthorization.requestPermissionCompat(granted -> {
-			if (granted) {
-				startPrivilegedSetup(activity);
-			} else {
-				Analytics.$().event("setup_prism_shizuku_denied").send();
-				Dialogs.buildAlert(activity, R.string.dialog_title_warning, R.string.dialog_shizuku_permission_denied)
-						.withOkButton(null).show();
-			}
-		});
-	}
-
-	private static void startPrivilegedSetup(final Activity activity) {
+	public static void startPrivilegedSetup(final Activity activity, final PrivilegedShell shell) {
 		final ProgressDialog progress = ProgressDialog.show(activity, null, activity.getString(R.string.setup_root_profile_progress), true);
 		SafeAsyncTask.execute(activity,
-				SpaceProvisioningEngine::createSpaceBlocking,
+				context -> SpaceProvisioningEngine.createSpaceBlocking(context, shell),
 				(context, result) -> showRootSetupResult(context, progress, result));
+	}
+
+	/** The space-state precheck refused creation before any channel was resolved. */
+	public static void showPrivilegedSetupRefused(final Activity activity, final CreateSpaceResult result) {
+		showRootSetupResult(activity, null, result);
+	}
+
+	/** The button's channel could not be obtained: say which, and never fall back to the other one. */
+	public static void showPrivilegedChannelUnavailable(final Activity activity, final PrivilegedResolution.Unavailable.Reason reason) {
+		if (reason == PrivilegedResolution.Unavailable.Reason.ShizukuNotAuthorized) {
+			Analytics.$().event("setup_prism_shizuku_denied").send();
+			Dialogs.buildAlert(activity, R.string.dialog_title_warning, R.string.dialog_shizuku_permission_denied)
+					.withOkButton(null).show();
+			return;
+		}
+		Analytics.$().event("setup_prism_root_failed").withRaw("phase", "1")
+				.with(CONTENT, reason.name()).send();
+		final String message = ProvisioningFeedbackBridge.specificRootSetupFailure(activity, CreateSpaceResult.RootUnavailable.INSTANCE);
+		Dialogs.buildAlert(activity, null, message).withOkButton(null).show();
 	}
 
 	private static void showProfileAlreadyExistsDialog(final Activity activity) {
@@ -64,7 +69,7 @@ public class PrismSetup {
 			Analytics.$().event("setup_prism_root_skipped").withRaw("reason", "existing_profile").send();
 	}
 
-	private static void showRootSetupResult(final Activity activity, final ProgressDialog progress,
+	private static void showRootSetupResult(final Activity activity, final @Nullable ProgressDialog progress,
 	                                        final CreateSpaceResult result) {
 		final RootSetupPresentation presentation = RootSetupResultMapping.presentation(result);
 		if (presentation.getOutcome() == RootSetupUiOutcome.Success) {
@@ -86,7 +91,7 @@ public class PrismSetup {
 		}
 	}
 
-	private static void dismissProgressAndShowError(final Activity activity, final ProgressDialog progress,
+	private static void dismissProgressAndShowError(final Activity activity, final @Nullable ProgressDialog progress,
 	                                                final int stage, final CreateSpaceResult result) {
 		dismissProgress(progress);
 		final String specificFailure = ProvisioningFeedbackBridge.specificRootSetupFailure(activity, result);
@@ -95,8 +100,8 @@ public class PrismSetup {
 		Dialogs.buildAlert(activity, null, message).withOkButton(null).show();
 	}
 
-	private static void dismissProgress(final ProgressDialog progress) {
-		if (progress.isShowing()) progress.dismiss();
+	private static void dismissProgress(final @Nullable ProgressDialog progress) {
+		if (progress != null && progress.isShowing()) progress.dismiss();
 	}
 
 	private static void showPromptForProfileManualRemoval(final Activity activity, final @StringRes int message) {

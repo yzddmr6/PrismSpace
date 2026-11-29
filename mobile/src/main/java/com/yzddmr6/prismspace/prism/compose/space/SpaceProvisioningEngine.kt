@@ -9,53 +9,23 @@ import com.yzddmr6.prismspace.util.Hacks
 import com.yzddmr6.prismspace.util.Modules
 import com.yzddmr6.prismspace.util.UserHandles
 import com.yzddmr6.prismspace.util.Users
-import com.yzddmr6.prismspace.prism.compose.vm.CapabilityRepositoryProvider
-import com.yzddmr6.prismspace.prism.compose.vm.ShizukuUtil
 import com.yzddmr6.prismspace.prism.service.ProfileEntryLauncher
 import com.yzddmr6.prismspace.settings.PrismSettingsActivity
 import com.yzddmr6.prismspace.space.SpaceState
 import com.yzddmr6.prismspace.space.SpaceStateClassifier
-import eu.chainfire.libsuperuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Privileged-transport-gated create/delete of PrismSpace-managed profile spaces. PUBLIC APIs only;
+/** Privileged create/delete of PrismSpace-managed profile spaces. PUBLIC APIs only;
  *  pure parsing/decisions delegated to SpaceProvisioningParsers. Activity-free.
- *  The command transaction is transport-agnostic; only the shell channel differs (Shizuku or su). */
+ *  The command transaction is transport-agnostic; the caller passes the shell it resolved through
+ *  [PrivilegedExecutor], so exactly one channel is used per operation and none is chosen here. */
 object SpaceProvisioningEngine {
 
     private const val DEFAULT_MAX_USERS_SETPROP = 10  // historical fw.max_users AOSP default; used only when the real cap is Unknown
-
-    private fun probeSu(): Boolean = isRootOutput(Shell.SU.run("id"))
-
-    /** Resolves exactly one transport per operation; never falls back mid-transaction. */
-    private fun resolveShell(context: Context): PrivilegedShell? {
-        val capabilities = CapabilityRepositoryProvider.get(context)
-        val shizukuAuthorized = ShizukuUtil.isAuthorized()
-        var suAvailable: Boolean? = null  // null = not probed (Shizuku already won)
-        val transport = chooseTransport(shizukuAuthorized) { probeSu().also { suAvailable = it } }
-        DiagnosticLog.i(
-            TAG,
-            "transport resolve: shizukuAuthorized=$shizukuAuthorized suAvailable=$suAvailable chosen=${transport?.name ?: "none"}",
-        )
-        return when (transport) {
-            PrivilegedTransport.SHIZUKU -> {
-                capabilities.markShizukuReady()
-                ShizukuPrivilegedShell()
-            }
-            PrivilegedTransport.SU -> {
-                capabilities.markRootReady()
-                SuPrivilegedShell()
-            }
-            null -> {
-                capabilities.markRootUnavailable()
-                null
-            }
-        }
-    }
 
     private fun maxUsersProperty(): String? =
         (Hacks.SystemProperties_get.invoke(MAX_USERS_PROPERTY).statically() as? String)?.takeIf { it.isNotBlank() }
@@ -73,10 +43,11 @@ object SpaceProvisioningEngine {
     fun probeMaxSpaces(): SpaceCapProbe =
         computeCap(maxUsers(), if (Users.hasProfile()) 1 else 0)
 
-    @JvmStatic fun createSpaceBlocking(context: Context): CreateSpaceResult =
-        runBlocking { createSpace(context) }
+    /** Worker-thread entry for the Java setup shell; never call on the main thread. */
+    @JvmStatic fun createSpaceBlocking(context: Context, shell: PrivilegedShell): CreateSpaceResult =
+        runBlocking { createSpace(context, shell) }
 
-    suspend fun createSpace(context: Context): CreateSpaceResult = withContext(Dispatchers.IO) {
+    suspend fun createSpace(context: Context, shell: PrivilegedShell): CreateSpaceResult = withContext(Dispatchers.IO) {
         val stateRepository = SpaceStateRepository(context)
         val preflight = stateRepository.preflightCreate()
             ?: return@withContext CreateSpaceResult.StateRefreshFailed
@@ -84,7 +55,6 @@ object SpaceProvisioningEngine {
             DiagnosticLog.w(TAG, "privileged create blocked by state=$preflight")
             return@withContext CreateSpaceResult.BlockedByState(preflight)
         }
-        val shell = resolveShell(context) ?: return@withContext CreateSpaceResult.RootUnavailable
         val probe = probeMaxSpaces()
         (probe as? SpaceCapProbe.Known)
             ?.takeIf { it.current >= it.max }
@@ -167,8 +137,7 @@ object SpaceProvisioningEngine {
         return false
     }
 
-    suspend fun deleteSpace(context: Context, space: PrismSpace): DeleteSpaceResult = withContext(Dispatchers.IO) {
-        val shell = resolveShell(context) ?: return@withContext DeleteSpaceResult.RootUnavailable
+    suspend fun deleteSpace(context: Context, space: PrismSpace, shell: PrivilegedShell): DeleteSpaceResult = withContext(Dispatchers.IO) {
         val output = shell.run(buildVerifiedRootRemovalCommand(space.userId, Modules.MODULE_ENGINE))
         if (rootRemovalOwnerMismatch(output)) {
             DiagnosticLog.w(TAG, "privileged delete refused: owner mismatch user=${space.userId} transport=${shell.name}")

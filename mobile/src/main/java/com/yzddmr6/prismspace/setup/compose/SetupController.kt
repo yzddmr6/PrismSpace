@@ -17,6 +17,11 @@ import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.setup.PrismSetup
 import com.yzddmr6.prismspace.setup.SetupViewModel
 import com.yzddmr6.prismspace.util.Activities
+import com.yzddmr6.prismspace.prism.compose.space.ChannelSource
+import com.yzddmr6.prismspace.prism.compose.space.CreateSpaceResult
+import com.yzddmr6.prismspace.prism.compose.space.PrivilegedExecutorProvider
+import com.yzddmr6.prismspace.prism.compose.space.PrivilegedResolution
+import com.yzddmr6.prismspace.prism.compose.space.PrivilegedTransport
 import com.yzddmr6.prismspace.prism.compose.space.SpaceProvisioningTracker
 import com.yzddmr6.prismspace.prism.compose.space.SpaceStateRepository
 import com.yzddmr6.prismspace.space.HandoffEvidence
@@ -98,9 +103,8 @@ class SetupController(
                 stateVm.incompleteSetupAcked = true
                 stateVm.setUiState(SetupUiState.Welcome)
             }
-            R.string.button_setup_space_privileged -> {
-                PrismSetup.requestPrivilegedSetup(Activities.findActivityFrom(activity))
-            }
+            R.string.button_setup_space_shizuku -> createWithPrivilege(PrivilegedTransport.SHIZUKU)
+            R.string.button_setup_space_root -> createWithPrivilege(PrivilegedTransport.SU)
             R.string.button_setup_try_provision_anyway -> {
                 // The pre-check is heuristic; the launch itself is the truthful capability
                 // test and its ActivityNotFoundException fallback re-shows an honest error.
@@ -112,6 +116,30 @@ class SetupController(
                 activity.finish()
             }
             else -> Log.w(TAG, "Unhandled extra action: $extraActionRes")
+        }
+    }
+
+    /**
+     * Privileged creation through the channel the tapped button names. Resolving may raise the
+     * Shizuku permission dialog or the Root manager prompt — this explicit tap is that moment; a
+     * refusal is reported as such and never silently retried on the other channel.
+     */
+    private fun createWithPrivilege(transport: PrivilegedTransport) {
+        val host = Activities.findActivityFrom(activity) ?: return
+        val context = activity.applicationContext
+        activity.lifecycleScope.launch {
+            val start = startPrivilegedCreate(
+                preflight = { SpaceStateRepository(context).preflightCreate() },
+                resolve = { PrivilegedExecutorProvider.get(context).resolve(ChannelSource.Button(transport)) },
+            )
+            when (start) {
+                is PrivilegedCreateStart.Refused -> PrismSetup.showPrivilegedSetupRefused(host, start.result)
+                is PrivilegedCreateStart.Resolved -> when (val resolution = start.resolution) {
+                    is PrivilegedResolution.Ready -> PrismSetup.startPrivilegedSetup(host, resolution.shell)
+                    is PrivilegedResolution.Unavailable -> PrismSetup.showPrivilegedChannelUnavailable(host, resolution.reason)
+                    PrivilegedResolution.NotApplicable -> Unit   // unreachable: a button always names its channel
+                }
+            }
         }
     }
 
@@ -207,7 +235,8 @@ class SetupController(
                         vm.setUiState(SetupUiState.Error(
                             messageRes = R.string.setup_solution_for_cancelled_provision,
                             messageParams = null,
-                            extraActionRes = R.string.button_setup_space_privileged,
+                            extraActionRes = null,
+                            privilegedCreate = true,
                         ))
                     }
                     SetupCompletionAction.WaitForHealth -> vm.setUiState(SetupUiState.Checking)
@@ -302,6 +331,29 @@ internal fun setupConvergenceAction(snapshot: com.yzddmr6.prismspace.prism.compo
     else -> SetupConvergenceAction.Wait
 }
 
+/** Outcome of the step before the privileged create transaction. */
+internal sealed interface PrivilegedCreateStart {
+    /** The space-state precheck already refuses creation; no channel was resolved. */
+    data class Refused(val result: CreateSpaceResult) : PrivilegedCreateStart
+    data class Resolved(val resolution: PrivilegedResolution) : PrivilegedCreateStart
+}
+
+/**
+ * Cheap precondition first, prompt second: the button's channel is resolved (su / Shizuku prompt)
+ * only when the fresh space state still allows creating. The engine repeats its own checks inside
+ * the transaction; this only keeps a certain refusal from being preceded by an authorization prompt.
+ */
+internal suspend fun startPrivilegedCreate(
+    preflight: suspend () -> SpaceState?,
+    resolve: suspend () -> PrivilegedResolution,
+): PrivilegedCreateStart {
+    val state = preflight() ?: return PrivilegedCreateStart.Refused(CreateSpaceResult.StateRefreshFailed)
+    if (!SpaceStateClassifier.ownProfileAbsent(state)) {
+        return PrivilegedCreateStart.Refused(CreateSpaceResult.BlockedByState(state))
+    }
+    return PrivilegedCreateStart.Resolved(resolve())
+}
+
 /** Compose-friendly UI state derived from [SetupViewModel]. */
 sealed interface SetupUiState {
     /** Initial welcome screen — guided install pitch. */
@@ -320,6 +372,8 @@ sealed interface SetupUiState {
         @StringRes val secondaryActionRes: Int? = null,
         /** Offer "try system setup anyway" — pre-check failures are heuristic, not proof. */
         val tryProvisionAnyway: Boolean = false,
+        /** Offer privileged creation as two buttons, each naming its channel. */
+        val privilegedCreate: Boolean = false,
     ) : SetupUiState
 }
 
@@ -333,5 +387,6 @@ private fun SetupViewModel.toErrorState(): SetupUiState.Error {
         extraActionRes = action_extra.takeIf { it != 0 },
         secondaryActionRes = action_secondary.takeIf { it != 0 },
         tryProvisionAnyway = try_provision_anyway,
+        privilegedCreate = privileged_create,
     )
 }

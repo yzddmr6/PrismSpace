@@ -8,17 +8,11 @@ import android.os.UserHandle
 import com.yzddmr6.prismspace.analytics.DiagnosticLog
 import com.yzddmr6.prismspace.bridge.BridgeTargets
 import com.yzddmr6.prismspace.bridge.EnsureAppFreeToLaunch
-import com.yzddmr6.prismspace.prism.compose.space.ShizukuPrivilegedShell
-import com.yzddmr6.prismspace.prism.compose.space.SuPrivilegedShell
 import com.yzddmr6.prismspace.prism.compose.space.PrivilegedShell
-import com.yzddmr6.prismspace.prism.compose.space.PrivilegedTransport
-import com.yzddmr6.prismspace.prism.compose.space.chooseTransport
-import com.yzddmr6.prismspace.prism.compose.vm.ShizukuUtil
 import com.yzddmr6.prismspace.prism.service.ProfileBridgeResult
 import com.yzddmr6.prismspace.prism.service.runProfileBridgeOperation
 import com.yzddmr6.prismspace.shuttle.DEFAULT_SYNC_TIMEOUT_MS
 import com.yzddmr6.prismspace.util.Users.Companion.toId
-import eu.chainfire.libsuperuser.Shell
 
 /**
  * Cross-suspender suspension recovery for clones.
@@ -29,6 +23,10 @@ import eu.chainfire.libsuperuser.Shell
  * The remaining lever is a privileged shell (`pm unsuspend --user <id> <pkg>`), which the system
  * accepts regardless of the suspender. This helper verifies the outcome after every step so no
  * path can claim success without the suspended flag actually clearing.
+ *
+ * It never picks or probes a privileged channel itself: every privileged step runs through the
+ * [PrivilegedShell] the caller resolved via `PrivilegedExecutor` (null = no privileged lever, e.g.
+ * Normal mode — only the profile-owner device-policy path is used then).
  */
 object CloneSuspendRecovery {
 
@@ -46,15 +44,13 @@ object CloneSuspendRecovery {
 
     /**
      * Best-effort unsuspend: bridge first (profile-owner DPM, covers hide too), verify, then a
-     * privileged `pm unsuspend` when the suspension was imposed by someone else. [allowSuProbe]
-     * gates the su fallback — probing su may raise a root prompt, so launch/restore paths pass
-     * false and only Shizuku (already user-authorized) is used there.
+     * privileged `pm unsuspend` through [shell] when the suspension was imposed by someone else.
      */
     @JvmStatic fun ensureUnsuspended(
         context: Context,
         profile: UserHandle,
         pkg: String,
-        allowSuProbe: Boolean,
+        shell: PrivilegedShell?,
     ): Result {
         if (isSuspended(context, profile, pkg) == false) return Result.ALREADY_FREE
 
@@ -73,7 +69,7 @@ object CloneSuspendRecovery {
             return Result.BRIDGE_FREED
         }
 
-        return if (privilegedUnsuspend(context, profile, pkg, allowSuProbe)) {
+        return if (privilegedUnsuspend(context, profile, pkg, shell)) {
             DiagnosticLog.i(TAG, "clone unsuspend via privileged shell pkg=$pkg user=${profile.toId()}")
             Result.PRIVILEGED_FREED
         } else {
@@ -81,7 +77,7 @@ object CloneSuspendRecovery {
             if (finalState == true) {
                 // The suspender identity is the single most valuable clue for cross-suspender
                 // cases — surface it in diagnostics so field logs stop saying just "still suspended".
-                val diagnosis = diagnoseSuspension(context, profile, pkg, allowSuProbe)
+                val diagnosis = diagnoseSuspension(context, profile, pkg, shell)
                 DiagnosticLog.w(
                     TAG,
                     "clone unsuspend failed pkg=$pkg user=${profile.toId()} " +
@@ -91,8 +87,7 @@ object CloneSuspendRecovery {
                 DiagnosticLog.w(TAG, "clone unsuspend failed pkg=$pkg user=${profile.toId()} stillSuspended=$finalState")
             }
             if (finalState == true) {
-                if (ShizukuUtil.isAuthorized() || (allowSuProbe && suAvailable())) Result.STILL_SUSPENDED
-                else Result.NO_TRANSPORT
+                if (shell != null) Result.STILL_SUSPENDED else Result.NO_TRANSPORT
             } else {
                 // Verification query itself is unreliable here; report bridge state honestly.
                 if (bridge !is ProfileBridgeResult.Value) Result.BRIDGE_UNAVAILABLE else Result.STILL_SUSPENDED
@@ -100,62 +95,51 @@ object CloneSuspendRecovery {
         }
     }
 
-    /** Privileged-only unsuspend. @return true when the suspended flag is cleared at the end. */
+    /** Privileged-only unsuspend through [shell]. @return true when the suspended flag is cleared at the end. */
     @JvmStatic fun privilegedUnsuspend(
         context: Context,
         profile: UserHandle,
         pkg: String,
-        allowSuProbe: Boolean = false,
+        shell: PrivilegedShell?,
     ): Boolean {
         if (isSuspended(context, profile, pkg) == false) return true
-        val transport = chooseTransport(ShizukuUtil.isAuthorized()) { allowSuProbe && suAvailable() }
-            ?: return false
-        val shell = when (transport) {
-            PrivilegedTransport.SHIZUKU -> ShizukuPrivilegedShell()
-            PrivilegedTransport.SU -> SuPrivilegedShell()
-        }
+        if (shell == null) return false
         val output = shell.run("pm unsuspend --user ${profile.toId()} $pkg")
         DiagnosticLog.i(
             TAG,
             "clone unsuspend privileged attempt pkg=$pkg user=${profile.toId()} " +
-                "transport=${transport.name.lowercase()} output=${output?.joinToString("|")?.take(120)}",
+                "transport=${shell.name} output=${output?.joinToString("|")?.take(120)}",
         )
         return isSuspended(context, profile, pkg) == false
     }
 
     /**
      * Reads the suspender identity from privileged `dumpsys package` output. Purely diagnostic:
-     * null when the app is not suspended, no transport exists, or the output does not parse.
-     * [allowSuProbe] gates the su fallback (probing may raise a root prompt).
+     * null when the app is not suspended, [shell] is null, or the output does not parse.
      */
     @JvmStatic fun diagnoseSuspension(
         context: Context,
         profile: UserHandle,
         pkg: String,
-        allowSuProbe: Boolean = false,
+        shell: PrivilegedShell?,
     ): SuspensionDiagnosis? {
         if (isSuspended(context, profile, pkg) != true) return null
-        val transport = chooseTransport(ShizukuUtil.isAuthorized()) { allowSuProbe && suAvailable() }
-            ?: return null
-        val shell = when (transport) {
-            PrivilegedTransport.SHIZUKU -> ShizukuPrivilegedShell()
-            PrivilegedTransport.SU -> SuPrivilegedShell()
-        }
+        if (shell == null) return null
         val output = shell.run("dumpsys package $pkg") ?: return null
         val suspender = parseSuspendingPackage(output, profile.toId())
         DiagnosticLog.i(
             TAG,
             "clone suspension diagnosis pkg=$pkg user=${profile.toId()} " +
-                "suspender=${suspender ?: "unknown"} transport=${transport.name.lowercase()}",
+                "suspender=${suspender ?: "unknown"} transport=${shell.name}",
         )
-        return SuspensionDiagnosis(suspender, transport.name.lowercase())
+        return SuspensionDiagnosis(suspender, shell.name)
     }
 
     /**
-     * Last-resort recovery for a suspension nobody else can lift. Levers in damage order:
-     * 1. Privileged unsuspend across EVERY available transport — Shizuku first, then su when
-     *    allowed (a root-imposed suspension only yields to su; proven on-device). If any lifts
-     *    the flag, no reinstall happens and no data is lost.
+     * Last-resort recovery for a suspension nobody else can lift, through the caller's [shell]
+     * (the selected mode's channel; a root-imposed suspension only yields to su, proven on-device).
+     * Levers in damage order:
+     * 1. Privileged unsuspend. If it lifts the flag, no reinstall happens and no data is lost.
      * 2. `pm uninstall --user` + `pm install-existing --user` (source package must still exist
      *    in the main user). WARNING, verified on HyperOS: package-restrictions entries survive
      *    a per-user uninstall, so a package uninstalled WHILE SUSPENDED comes back suspended —
@@ -167,72 +151,45 @@ object CloneSuspendRecovery {
         context: Context,
         profile: UserHandle,
         pkg: String,
-        allowSuProbe: Boolean = false,
+        shell: PrivilegedShell?,
     ): Boolean {
         val userId = profile.toId()
-        val before = diagnoseSuspension(context, profile, pkg, allowSuProbe)
+        val before = diagnoseSuspension(context, profile, pkg, shell)
         DiagnosticLog.i(
             TAG,
             "clone force-recover start pkg=$pkg user=$userId suspender=${before?.suspendingPackage ?: "unknown"}",
         )
-        if (unsuspendViaAnyTransport(context, profile, pkg, allowSuProbe)) {
+        if (privilegedUnsuspend(context, profile, pkg, shell)) {
             if (before != null) {
                 DiagnosticLog.i(TAG, "clone force-recover done by unsuspend alone pkg=$pkg user=$userId")
             }
             return true
         }
-        val transport = chooseTransport(ShizukuUtil.isAuthorized()) { allowSuProbe && suAvailable() }
-        if (transport == null) {
+        if (shell == null) {
             DiagnosticLog.w(TAG, "clone force-recover aborted: no privileged transport pkg=$pkg user=$userId")
             return false
         }
-        val shell = shellFor(transport)
         // Verify by state, not by stdout: HyperOS prints "Package X installed for user: 22"
         // (no "Success") on install-existing, so output text is unreliable across ROMs.
         shell.run("pm uninstall --user $userId $pkg")
         if (isPackageInstalled(context, profile, pkg) != false) {
-            DiagnosticLog.w(TAG, "clone force-recover uninstall failed pkg=$pkg user=$userId transport=${transport.name.lowercase()}")
+            DiagnosticLog.w(TAG, "clone force-recover uninstall failed pkg=$pkg user=$userId transport=${shell.name}")
             return false
         }
         shell.run("pm install-existing --user $userId $pkg")
         if (isPackageInstalled(context, profile, pkg) != true) {
-            DiagnosticLog.w(TAG, "clone force-recover install-existing failed pkg=$pkg user=$userId transport=${transport.name.lowercase()}")
+            DiagnosticLog.w(TAG, "clone force-recover install-existing failed pkg=$pkg user=$userId transport=${shell.name}")
             return false
         }
         // Post-reinstall sweep: the resurrected suspension (HyperOS restrictions carry-over)
-        // still belongs to the original suspender, so this needs the same transport coverage.
-        val freed = unsuspendViaAnyTransport(context, profile, pkg, allowSuProbe)
+        // still belongs to the original suspender, so it is lifted the same way.
+        val freed = privilegedUnsuspend(context, profile, pkg, shell)
         if (freed) {
-            DiagnosticLog.i(TAG, "clone force-recover success pkg=$pkg user=$userId transport=${transport.name.lowercase()}")
+            DiagnosticLog.i(TAG, "clone force-recover success pkg=$pkg user=$userId transport=${shell.name}")
         } else {
             DiagnosticLog.w(TAG, "clone force-recover left pkg=$pkg user=$userId suspended (unexpected)")
         }
         return freed
-    }
-
-    /** Tries `pm unsuspend` on every available transport (Shizuku first, su when allowed and
-     *  available) until the flag actually clears. true when the clone ends up unsuspended. */
-    private fun unsuspendViaAnyTransport(
-        context: Context,
-        profile: UserHandle,
-        pkg: String,
-        allowSuProbe: Boolean,
-    ): Boolean {
-        if (isSuspended(context, profile, pkg) != true) return true
-        val transports = buildList {
-            if (ShizukuUtil.isAuthorized()) add(PrivilegedTransport.SHIZUKU)
-            if (allowSuProbe && suAvailable()) add(PrivilegedTransport.SU)
-        }
-        for (transport in transports) {
-            val output = shellFor(transport).run("pm unsuspend --user ${profile.toId()} $pkg")
-            DiagnosticLog.i(
-                TAG,
-                "clone unsuspend attempt pkg=$pkg user=${profile.toId()} " +
-                    "transport=${transport.name.lowercase()} output=${output?.joinToString("|")?.take(120)}",
-            )
-            if (isSuspended(context, profile, pkg) == false) return true
-        }
-        return false
     }
 
     /** Parent-side cross-profile install check; null when the query itself failed. */
@@ -246,11 +203,6 @@ object CloneSuspendRecovery {
         } catch (e: RuntimeException) {
             null
         }
-    }
-
-    private fun shellFor(transport: PrivilegedTransport): PrivilegedShell = when (transport) {
-        PrivilegedTransport.SHIZUKU -> ShizukuPrivilegedShell()
-        PrivilegedTransport.SU -> SuPrivilegedShell()
     }
 
     /**
@@ -271,9 +223,6 @@ object CloneSuspendRecovery {
         return dumpsysLines.subList(start, end)
             .firstNotNullOfOrNull { pattern.find(it)?.groupValues?.get(1) }
     }
-
-    private fun suAvailable(): Boolean =
-        Shell.SU.run("id")?.any { it.contains("uid=0") } == true
 
     private const val TAG = "Prism.CloneRecovery"
 }
