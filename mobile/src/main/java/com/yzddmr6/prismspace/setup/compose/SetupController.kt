@@ -243,6 +243,7 @@ class SetupController(
                             messageParams = null,
                             extraActionRes = null,
                             privilegedCreate = true,
+                            titleRes = R.string.prism_setup_cancelled_title,
                         ))
                     }
                     SetupCompletionAction.WaitForHealth -> vm.setUiState(SetupUiState.Checking)
@@ -380,6 +381,8 @@ sealed interface SetupUiState {
         val tryProvisionAnyway: Boolean = false,
         /** Offer privileged creation as two buttons, each naming its channel. */
         val privilegedCreate: Boolean = false,
+        /** A cancelled system wizard is the user's choice, not a failure: it gets its own title. */
+        @StringRes val titleRes: Int = R.string.prism_setup_error_title,
     ) : SetupUiState
 }
 

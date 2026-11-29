@@ -30,6 +30,7 @@
     <string name="prism_setup_cta_primary">Create dual space</string>
     <string name="prism_setup_cta_help">Having trouble?</string>
     <string name="prism_setup_error_title">Cannot continue</string>
+    <string name="prism_setup_cancelled_title">Dual space not created</string>
     <string name="setup_root_profile_progress">Creating the dual space…</string>
     <string name="setup_error_managed_profile_not_supported">Sorry, this device does not support the system feature a dual space needs.</string>
     <string name="setup_error_provisioning_incomplete">The dual space was not fully created; the previous attempt may not have succeeded.\n\nIf your system or a third-party tool restricts auto-start (or similar background activity) for PrismSpace, lift the restriction or allow PrismSpace, then create the dual space again.</string>
