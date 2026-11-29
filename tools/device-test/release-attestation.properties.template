@@ -1,10 +1,13 @@
-# Copy this file outside the repository, replace every placeholder, and supply it with
-# --attestation only after performing the real user-confirmed system-UI flows.
-format.version=1
-repository.revision=REPLACE_WITH_FULL_GIT_SHA
+# Copy this file outside the repository and supply the copy with --attestation.
+# Every item is performed by a person, by hand, through the system UI, on the installed
+# file to be published (published.sha256), during the release gate's operator pauses.
+# Set an item to PASS only after performing it; leave anything not performed as NOT_RUN.
+format.version=2
+repository.revision=REPLACE_WITH_FULL_GIT_SHA_OF_THE_DRAFT_TARGET
 device.serial=REPLACE_WITH_ADB_SERIAL
 device.fingerprint=REPLACE_WITH_BUILD_FINGERPRINT
-candidate.sha256=REPLACE_WITH_AUTOMATED_GATE_HASH
+published.sha256=REPLACE_WITH_SHA256_OF_THE_DRAFT_APK
+normal.self_update_system_installer=NOT_RUN
 normal.managed_provisioning=NOT_RUN
 normal.clone_package_installer=NOT_RUN
 normal.storage_access_framework=NOT_RUN

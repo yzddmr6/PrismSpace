@@ -28,23 +28,26 @@ validate_release_attestation() {
   local expected_revision="$2"
   local expected_serial="$3"
   local expected_fingerprint="$4"
-  local expected_candidate_hash="$5"
+  local expected_published_hash="$5"
   [[ -f "$path" ]] || { echo "Attestation file is missing: $path" >&2; return 1; }
 
-  local version revision serial fingerprint candidate operator completed
+  local version revision serial fingerprint published operator completed
   version="$(release_attestation_value "$path" format.version)" || return
   revision="$(release_attestation_value "$path" repository.revision)" || return
   serial="$(release_attestation_value "$path" device.serial)" || return
   fingerprint="$(release_attestation_value "$path" device.fingerprint)" || return
-  candidate="$(release_attestation_value "$path" candidate.sha256)" || return
+  published="$(release_attestation_value "$path" published.sha256)" || return
   operator="$(release_attestation_value "$path" operator)" || return
   completed="$(release_attestation_value "$path" completed.at.utc)" || return
 
-  [[ "$version" == "1" ]] || { echo "Unsupported attestation format: $version" >&2; return 1; }
+  [[ "$version" == "2" ]] || { echo "Unsupported attestation format: $version" >&2; return 1; }
   [[ "$revision" == "$expected_revision" ]] || { echo "Attestation revision mismatch" >&2; return 1; }
   [[ "$serial" == "$expected_serial" ]] || { echo "Attestation serial mismatch" >&2; return 1; }
   [[ "$fingerprint" == "$expected_fingerprint" ]] || { echo "Attestation fingerprint mismatch" >&2; return 1; }
-  [[ "$candidate" == "$expected_candidate_hash" ]] || { echo "Attestation candidate hash mismatch" >&2; return 1; }
+  [[ "$expected_published_hash" =~ ^[0-9a-f]{64}$ && "$published" == "$expected_published_hash" ]] || {
+    echo "Attestation published-file hash mismatch" >&2
+    return 1
+  }
   [[ -n "$operator" ]] || { echo "Attestation operator is empty" >&2; return 1; }
   [[ "$completed" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || {
     echo "Attestation completion time is not UTC ISO-8601" >&2
@@ -53,6 +56,7 @@ validate_release_attestation() {
 
   local item
   for item in \
+    normal.self_update_system_installer \
     normal.managed_provisioning \
     normal.clone_package_installer \
     normal.storage_access_framework \

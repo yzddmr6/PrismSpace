@@ -1,0 +1,3 @@
+# Destructive, release lineage: remove the debug install and its dual space, install the
+# previous published APK, copy the file to be published to Download. Never installs it.
+published-previous-install

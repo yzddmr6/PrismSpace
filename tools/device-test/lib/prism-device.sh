@@ -155,3 +155,134 @@ prism_wait_for_healthy_owner() {
   echo "No structurally healthy $package_name profile appeared within the bounded wait" >&2
   return 1
 }
+
+prism_root_sha256() {
+  prism_root_shell "sha256sum $1" | awk '{print $1}'
+}
+
+prism_read_verifier_setting() {
+  device_adb shell settings get global verifier_verify_adb_installs \
+    | prism_trim_cr \
+    | tr -d '\n'
+}
+
+prism_read_max_users_property() {
+  device_adb shell getprop fw.max_users | prism_trim_cr | tr -d '\n'
+}
+
+# Restores the two global values product provisioning may change to their captured
+# representations, including the unset representations ("null" and empty).
+prism_restore_provisioning_side_effects() {
+  local verifier="$1"
+  local max_users="$2"
+  if [[ "$verifier" == "null" || -z "$verifier" ]]; then
+    prism_root_shell "settings delete global verifier_verify_adb_installs" >/dev/null
+  else
+    [[ "$verifier" =~ ^-?[0-9]+$ ]] || { echo "Unsafe verifier baseline: $verifier" >&2; return 1; }
+    prism_root_shell "settings put global verifier_verify_adb_installs $verifier" >/dev/null
+  fi
+  [[ -z "$max_users" || "$max_users" =~ ^[0-9]+$ ]] || {
+    echo "Unsafe fw.max_users baseline: $max_users" >&2
+    return 1
+  }
+  prism_root_shell "setprop fw.max_users \"$max_users\"" >/dev/null
+}
+
+readonly PRISM_TEST_PACKAGE="com.yzddmr6.prismspace.test"
+
+prism_test_apk_path() {
+  prism_find_single_apk \
+    "$PRISM_DEVICE_REPOSITORY_ROOT/assembly/build/outputs/apk/androidTest/debug" \
+    "Debug AndroidTest"
+}
+
+# Installs the debug instrumentation driver in parent 0 and, for a profile id, there too.
+prism_install_test_driver() {
+  local user_id="$1"
+  local remote_apk="$2"
+  local test_apk
+  test_apk="$(prism_test_apk_path)" || return
+  prism_root_shell "rm -f $remote_apk" >/dev/null
+  device_adb push "$test_apk" "$remote_apk" >/dev/null || return
+  local install_output
+  install_output="$(prism_root_shell "pm install -r -t --user 0 $remote_apk")"
+  [[ "$install_output" == *"Success"* ]] || {
+    echo "Lifecycle test package install failed: $install_output" >&2
+    return 1
+  }
+  if [[ "$user_id" != "0" ]]; then
+    prism_root_shell "cmd package install-existing --user $user_id $PRISM_TEST_PACKAGE" >/dev/null
+    prism_package_present "$user_id" "$PRISM_TEST_PACKAGE" || {
+      echo "Lifecycle test package is absent from user $user_id" >&2
+      return 1
+    }
+  fi
+}
+
+prism_run_driver() {
+  local user_id="$1"
+  local method="$2"
+  local output_path="$3"
+  local code
+  set +e
+  device_adb shell \
+    "am instrument --user $user_id -w -r -e class $method $PRISM_TEST_PACKAGE/androidx.test.runner.AndroidJUnitRunner" \
+    | prism_trim_cr > "$output_path"
+  code=${PIPESTATUS[0]}
+  set -e
+  printf '%s\n' "$code" > "$output_path.exit-code"
+}
+
+prism_driver_has_explicit_failure() {
+  grep -E 'FAILURES!!!|INSTRUMENTATION_STATUS_CODE: -2' "$1" >/dev/null 2>&1
+}
+
+# Removes every Android user other than parent 0, but only when each one is a managed
+# profile of parent 0 owned by the given package; otherwise it removes nothing. Removed
+# ids are recorded in "$evidence_dir/removed-profile-ids.txt".
+prism_remove_owned_profiles() {
+  local package_name="$1"
+  local evidence_dir="$2"
+  local owners="$evidence_dir/owners-before-removal.txt"
+  local users_verbose="$evidence_dir/users-before-removal.txt"
+  prism_capture_owners "$owners" || return
+  prism_capture_verbose_users "$users_verbose" || return
+
+  local -a owned=() removable=()
+  local user_id
+  while IFS= read -r user_id; do owned+=("$user_id"); done < <(prism_owned_profile_ids "$owners" "$package_name")
+  while IFS= read -r user_id; do
+    [[ "$user_id" == "0" ]] && continue
+    if ! prism_user_is_managed_profile_of_parent "$users_verbose" "$user_id" 0 ||
+       [[ " ${owned[*]} " != *" $user_id "* ]]; then
+      echo "Refusing to remove Android user $user_id: not a $package_name-owned managed profile of user 0" >&2
+      return 1
+    fi
+    removable+=("$user_id")
+  done < <(prism_user_ids)
+
+  : > "$evidence_dir/removed-profile-ids.txt" || return
+  for user_id in "${removable[@]}"; do
+    printf '%s\n' "$user_id" >> "$evidence_dir/removed-profile-ids.txt"
+    prism_root_shell "pm remove-user $user_id" >/dev/null || return
+    prism_wait_for_user_absent "$user_id" 120 || return
+  done
+}
+
+# Saves the package dump to output_path and prints
+# "<versionCode> <versionName> <installerPackageName>", each "-" when absent.
+prism_package_facts() {
+  local package_name="$1"
+  local output_path="$2"
+  device_adb shell "dumpsys package $package_name" | prism_trim_cr > "$output_path"
+  require_nonempty_file "$output_path" "$package_name package dump" || return
+  awk '
+    function value(text, key) { sub("^.*" key "=", "", text); sub(/[[:space:]].*$/, "", text); return text }
+    /versionCode=/ && code == "" { code = value($0, "versionCode") }
+    /versionName=/ && name == "" { name = value($0, "versionName") }
+    /installerPackageName=/ && installer == "" { installer = value($0, "installerPackageName") }
+    END {
+      printf "%s %s %s\n", (code == "" ? "-" : code), (name == "" ? "-" : name), (installer == "" ? "-" : installer)
+    }
+  ' "$output_path"
+}

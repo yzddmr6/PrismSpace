@@ -6,7 +6,7 @@ source "$(dirname "$PRISM_DEVICE_TEST_COMMON")/prism-device.sh"
 require_device_test_environment
 
 readonly PRISM_PACKAGE="com.yzddmr6.prismspace"
-readonly TEST_PACKAGE="com.yzddmr6.prismspace.test"
+readonly TEST_PACKAGE="$PRISM_TEST_PACKAGE"
 readonly REMOTE_TEST_APK="/data/local/tmp/prismspace-release-gate-lifecycle-test.apk"
 readonly BASELINE_FILE="$PRISM_DEVICE_SCENARIO_DIR/baseline.properties"
 readonly DELETE_METHOD="com.yzddmr6.prismspace.device.ProfileLifecycleDriverTest#deleteCurrentProfileThroughProductionPath"
@@ -14,79 +14,6 @@ readonly CREATE_METHOD="com.yzddmr6.prismspace.device.ProfileLifecycleDriverTest
 
 read_baseline() {
   sed -n "s/^$1=//p" "$BASELINE_FILE" | sed -n '1p'
-}
-
-read_verifier_setting() {
-  device_adb shell settings get global verifier_verify_adb_installs \
-    | prism_trim_cr \
-    | tr -d '\n'
-}
-
-read_max_users_property() {
-  device_adb shell getprop fw.max_users | prism_trim_cr | tr -d '\n'
-}
-
-restore_side_effects() {
-  local verifier="$1"
-  local max_users="$2"
-  if [[ "$verifier" == "null" || -z "$verifier" ]]; then
-    prism_root_shell "settings delete global verifier_verify_adb_installs" >/dev/null
-  else
-    [[ "$verifier" =~ ^-?[0-9]+$ ]] || { echo "Unsafe verifier baseline: $verifier" >&2; return 1; }
-    prism_root_shell "settings put global verifier_verify_adb_installs $verifier" >/dev/null
-  fi
-  [[ -z "$max_users" || "$max_users" =~ ^[0-9]+$ ]] || {
-    echo "Unsafe fw.max_users baseline: $max_users" >&2
-    return 1
-  }
-  prism_root_shell "setprop fw.max_users \"$max_users\"" >/dev/null
-}
-
-test_apk_path() {
-  prism_find_single_apk \
-    "$PRISM_DEVICE_REPOSITORY_ROOT/assembly/build/outputs/apk/androidTest/debug" \
-    "Debug AndroidTest"
-}
-
-install_test_driver() {
-  local user_id="$1"
-  local test_apk
-  test_apk="$(test_apk_path)"
-  prism_root_shell "rm -f $REMOTE_TEST_APK" >/dev/null
-  device_adb push "$test_apk" "$REMOTE_TEST_APK"
-  local install_output
-  install_output="$(prism_root_shell "pm install -r -t --user 0 $REMOTE_TEST_APK")"
-  [[ "$install_output" == *"Success"* ]] || {
-    echo "Lifecycle test package install failed: $install_output" >&2
-    return 1
-  }
-  if [[ "$user_id" != "0" ]]; then
-    prism_root_shell "cmd package install-existing --user $user_id $TEST_PACKAGE" >/dev/null
-    prism_package_present "$user_id" "$TEST_PACKAGE" || {
-      echo "Lifecycle test package is absent from user $user_id" >&2
-      return 1
-    }
-  fi
-}
-
-run_driver() {
-  local user_id="$1"
-  local method="$2"
-  local output_path="$3"
-  local code
-  set +e
-  device_adb shell \
-    "am instrument --user $user_id -w -r -e class $method $TEST_PACKAGE/androidx.test.runner.AndroidJUnitRunner" \
-    | prism_trim_cr > "$output_path"
-  code=${PIPESTATUS[0]}
-  set -e
-  printf '%s\n' "$code" > "$output_path.exit-code"
-}
-
-driver_has_explicit_failure() {
-  local output_path="$1"
-  grep -E 'FAILURES!!!|INSTRUMENTATION_STATUS_CODE: -2' \
-    "$output_path" >/dev/null 2>&1
 }
 
 current_structural_profile() {
@@ -127,7 +54,7 @@ precondition() {
     "Debug")"
   installed_path="$(prism_package_path 0 "$PRISM_PACKAGE")"
   local_hash="$(sha256sum "$candidate" | awk '{print $1}')"
-  installed_hash="$(prism_root_shell "sha256sum $installed_path" | awk '{print $1}')"
+  installed_hash="$(prism_root_sha256 "$installed_path")"
   [[ "$local_hash" == "$installed_hash" ]] || {
     echo "Lifecycle candidate mismatch local=$local_hash installed=$installed_hash" >&2
     return 1
@@ -135,8 +62,8 @@ precondition() {
 
   {
     printf 'old_profile_id=%s\n' "$profile_id"
-    printf 'verifier=%s\n' "$(read_verifier_setting)"
-    printf 'fw_max_users=%s\n' "$(read_max_users_property)"
+    printf 'verifier=%s\n' "$(prism_read_verifier_setting)"
+    printf 'fw_max_users=%s\n' "$(prism_read_max_users_property)"
     printf 'candidate_sha256=%s\n' "$local_hash"
   } > "$BASELINE_FILE"
 }
@@ -144,12 +71,12 @@ precondition() {
 execute() {
   local old_profile_id
   old_profile_id="$(read_baseline old_profile_id)"
-  install_test_driver "$old_profile_id"
+  prism_install_test_driver "$old_profile_id" "$REMOTE_TEST_APK"
 
   local delete_output="$PRISM_DEVICE_SCENARIO_DIR/delete-driver.txt"
-  run_driver "$old_profile_id" "$DELETE_METHOD" "$delete_output"
+  prism_run_driver "$old_profile_id" "$DELETE_METHOD" "$delete_output"
   prism_wait_for_user_absent "$old_profile_id" 240
-  if driver_has_explicit_failure "$delete_output"; then
+  if prism_driver_has_explicit_failure "$delete_output"; then
     echo "Profile deletion driver reported an explicit failure" >&2
     return 1
   fi
@@ -166,7 +93,7 @@ execute() {
 
   local create_output="$PRISM_DEVICE_SCENARIO_DIR/create-driver.txt"
   printf 'production_create_started=true\n' > "$PRISM_DEVICE_SCENARIO_DIR/creation-attempted.properties"
-  run_driver 0 "$CREATE_METHOD" "$create_output"
+  prism_run_driver 0 "$CREATE_METHOD" "$create_output"
   local new_profile_id
   new_profile_id="$(prism_wait_for_healthy_owner \
     "$PRISM_PACKAGE" "$PRISM_DEVICE_SCENARIO_DIR/owners-after-create.txt" 300)"
@@ -175,22 +102,22 @@ execute() {
     return 1
   }
   printf '%s\n' "$new_profile_id" > "$PRISM_DEVICE_SCENARIO_DIR/new-profile-id.txt"
-  if driver_has_explicit_failure "$create_output"; then
+  if prism_driver_has_explicit_failure "$create_output"; then
     echo "Profile creation driver reported an explicit failure" >&2
     return 1
   fi
 
   local profile_path profile_hash
   profile_path="$(prism_package_path "$new_profile_id" "$PRISM_PACKAGE")"
-  profile_hash="$(prism_root_shell "sha256sum $profile_path" | awk '{print $1}')"
+  profile_hash="$(prism_root_sha256 "$profile_path")"
   [[ "$profile_hash" == "$(read_baseline candidate_sha256)" ]] || {
     echo "Recreated profile PrismSpace hash mismatch" >&2
     return 1
   }
 
   local verifier_after max_users_after
-  verifier_after="$(read_verifier_setting)"
-  max_users_after="$(read_max_users_property)"
+  verifier_after="$(prism_read_verifier_setting)"
+  max_users_after="$(prism_read_max_users_property)"
   {
     printf 'new_profile_id=%s\n' "$new_profile_id"
     printf 'verifier_after=%s\n' "$verifier_after"
@@ -241,8 +168,8 @@ recover_profile_if_needed() {
     prism_wait_for_user_absent "$user_id" 120 || return 1
   done < <(prism_user_ids)
 
-  install_test_driver 0 || return 1
-  run_driver 0 "$CREATE_METHOD" "$PRISM_DEVICE_SCENARIO_DIR/create-recovery-driver.txt"
+  prism_install_test_driver 0 "$REMOTE_TEST_APK" || return 1
+  prism_run_driver 0 "$CREATE_METHOD" "$PRISM_DEVICE_SCENARIO_DIR/create-recovery-driver.txt"
   current_profile="$(prism_wait_for_healthy_owner \
     "$PRISM_PACKAGE" "$PRISM_DEVICE_SCENARIO_DIR/owners-cleanup-recreated.txt" 300)" || return 1
   printf '%s\n' "$current_profile" > "$PRISM_DEVICE_SCENARIO_DIR/recovery-profile-id.txt"
@@ -261,7 +188,7 @@ cleanup() {
 
   if [[ "$old_profile_id" =~ ^[0-9]+$ ]]; then
     recover_profile_if_needed "$old_profile_id" || failed=1
-    restore_side_effects "$verifier" "$max_users" || failed=1
+    prism_restore_provisioning_side_effects "$verifier" "$max_users" || failed=1
   fi
 
   prism_root_shell "pm uninstall --user 0 $TEST_PACKAGE" >/dev/null 2>&1 || true
@@ -270,13 +197,13 @@ cleanup() {
   prism_root_shell "test ! -e $REMOTE_TEST_APK" >/dev/null || failed=1
 
   if [[ "$old_profile_id" =~ ^[0-9]+$ ]]; then
-    [[ "$(read_verifier_setting)" == "$verifier" ]] || failed=1
-    [[ "$(read_max_users_property)" == "$max_users" ]] || failed=1
+    [[ "$(prism_read_verifier_setting)" == "$verifier" ]] || failed=1
+    [[ "$(prism_read_max_users_property)" == "$max_users" ]] || failed=1
     local final_profile
     final_profile="$(current_structural_profile "$PRISM_DEVICE_SCENARIO_DIR/owners-final.txt" || true)"
     [[ "$final_profile" =~ ^[0-9]+$ ]] || failed=1
     printf 'final_profile_id=%s\nverifier=%s\nfw_max_users=%s\n' \
-      "$final_profile" "$(read_verifier_setting)" "$(read_max_users_property)" \
+      "$final_profile" "$(prism_read_verifier_setting)" "$(prism_read_max_users_property)" \
       > "$PRISM_DEVICE_SCENARIO_DIR/final-state.properties"
   fi
   return "$failed"

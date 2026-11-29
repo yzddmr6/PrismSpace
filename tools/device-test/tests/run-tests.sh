@@ -182,16 +182,23 @@ test_destructive_authorization_is_exact() {
   assert_contains "$pass_evidence/scenarios/fixture-destructive-guard/execute.stdout" "destructive-executed" || return
 }
 
+readonly FIXTURE_FINGERPRINT="fixture/device/build:15/TEST/1:userdebug/test-keys"
+
+# Writes a format-2 attestation; "omit" as the self-update status leaves that item out.
 write_attestation_fixture() {
   local path="$1"
   local revision="$2"
   local clone_status="$3"
+  local self_update_status="${4:-PASS}"
+  local version="${5:-2}"
   {
-    printf 'format.version=1\n'
+    printf 'format.version=%s\n' "$version"
     printf 'repository.revision=%s\n' "$revision"
     printf 'device.serial=fixture-device\n'
-    printf 'device.fingerprint=fixture/device/build:15/TEST/1:userdebug/test-keys\n'
-    printf 'candidate.sha256=%064d\n' 0
+    printf 'device.fingerprint=%s\n' "$FIXTURE_FINGERPRINT"
+    printf 'published.sha256=%064d\n' 0
+    [[ "$self_update_status" == "omit" ]] ||
+      printf 'normal.self_update_system_installer=%s\n' "$self_update_status"
     printf 'normal.managed_provisioning=PASS\n'
     printf 'normal.clone_package_installer=%s\n' "$clone_status"
     printf 'normal.storage_access_framework=PASS\n'
@@ -202,37 +209,62 @@ write_attestation_fixture() {
   } > "$path"
 }
 
+expect_attestation_rejected() {
+  local description="$1"
+  shift
+  validate_release_attestation "$@" >/dev/null 2>&1
+  assert_eq "1" "$?" "$description exit"
+}
+
 test_release_attestation_is_exact_and_complete() {
   local valid="$TEMP_ROOT/attestation-valid.properties"
-  local expected_hash
+  local expected_hash other_hash
   expected_hash="$(printf '%064d' 0)"
+  other_hash="$(printf '%064d' 1)"
   write_attestation_fixture "$valid" revision-a PASS
   validate_release_attestation \
-    "$valid" revision-a fixture-device \
-    fixture/device/build:15/TEST/1:userdebug/test-keys "$expected_hash" || return
+    "$valid" revision-a fixture-device "$FIXTURE_FINGERPRINT" "$expected_hash" || return
 
-  validate_release_attestation \
-    "$valid" revision-b fixture-device \
-    fixture/device/build:15/TEST/1:userdebug/test-keys "$expected_hash" >/dev/null 2>&1
-  assert_eq "1" "$?" "stale attestation revision exit" || return
+  expect_attestation_rejected "stale attestation revision" \
+    "$valid" revision-b fixture-device "$FIXTURE_FINGERPRINT" "$expected_hash" || return
+  expect_attestation_rejected "stale published-file hash" \
+    "$valid" revision-a fixture-device "$FIXTURE_FINGERPRINT" "$other_hash" || return
+  expect_attestation_rejected "missing published-file hash" \
+    "$valid" revision-a fixture-device "$FIXTURE_FINGERPRINT" "" || return
 
   local incomplete="$TEMP_ROOT/attestation-incomplete.properties"
   write_attestation_fixture "$incomplete" revision-a NOT_RUN
-  validate_release_attestation \
-    "$incomplete" revision-a fixture-device \
-    fixture/device/build:15/TEST/1:userdebug/test-keys "$expected_hash" >/dev/null 2>&1
-  assert_eq "1" "$?" "incomplete attestation exit" || return
+  expect_attestation_rejected "incomplete attestation" \
+    "$incomplete" revision-a fixture-device "$FIXTURE_FINGERPRINT" "$expected_hash" || return
+
+  local no_self_update="$TEMP_ROOT/attestation-no-self-update.properties"
+  write_attestation_fixture "$no_self_update" revision-a PASS omit
+  expect_attestation_rejected "missing self-update item" \
+    "$no_self_update" revision-a fixture-device "$FIXTURE_FINGERPRINT" "$expected_hash" || return
+
+  local self_update_failed="$TEMP_ROOT/attestation-self-update-failed.properties"
+  write_attestation_fixture "$self_update_failed" revision-a PASS FAIL
+  expect_attestation_rejected "failed self-update item" \
+    "$self_update_failed" revision-a fixture-device "$FIXTURE_FINGERPRINT" "$expected_hash" || return
+
+  local format_one="$TEMP_ROOT/attestation-format-one.properties"
+  write_attestation_fixture "$format_one" revision-a PASS PASS 1
+  expect_attestation_rejected "format 1 attestation" \
+    "$format_one" revision-a fixture-device "$FIXTURE_FINGERPRINT" "$expected_hash" || return
 
   printf 'repositoryXrevision=must-not-match-dotted-key\n' >> "$valid"
   validate_release_attestation \
-    "$valid" revision-a fixture-device \
-    fixture/device/build:15/TEST/1:userdebug/test-keys "$expected_hash" || return
+    "$valid" revision-a fixture-device "$FIXTURE_FINGERPRINT" "$expected_hash" || return
 
   printf 'repository.revision=revision-a\n' >> "$valid"
-  validate_release_attestation \
-    "$valid" revision-a fixture-device \
-    fixture/device/build:15/TEST/1:userdebug/test-keys "$expected_hash" >/dev/null 2>&1
-  assert_eq "1" "$?" "duplicate attestation binding exit" || return
+  expect_attestation_rejected "duplicate attestation binding" \
+    "$valid" revision-a fixture-device "$FIXTURE_FINGERPRINT" "$expected_hash" || return
+
+  local template="$SOURCE_HARNESS_ROOT/release-attestation.properties.template"
+  assert_contains "$template" "format.version=2" || return
+  assert_contains "$template" "published.sha256=" || return
+  assert_contains "$template" "normal.self_update_system_installer=NOT_RUN" || return
+  assert_not_contains "$template" "candidate.sha256" || return
 }
 
 test_default_adb_port_is_omitted() {
@@ -467,6 +499,236 @@ test_interruption_runs_cleanup() {
   assert_contains "$evidence/summary.properties" "status=FAIL" || return
 }
 
+readonly PINNED_RELEASE_CERT="$(sed -n '1p' "$SOURCE_HARNESS_ROOT/release-cert.sha256")"
+readonly OTHER_CERT="$(printf '%064d' 7)"
+
+# Fixture "APK": the device model and the fake apksigner read these lines.
+write_fixture_apk() {
+  local path="$1" package="$2" cert="$3" version_code="$4" version_name="$5" digest="$6"
+  mkdir -p "$(dirname "$path")"
+  printf 'package=%s\ncert=%s\nversionCode=%s\nversionName=%s\ncertdigest=%s\n' \
+    "$package" "$cert" "$version_code" "$version_name" "$digest" > "$path"
+}
+
+# A case with a no-op gradlew, debug candidate and test APKs, previous and published release
+# APKs, and a device model holding PrismSpace of the given kind with owned profile 10:
+#   debug      an older build of the debug lineage
+#   previous   the previous published release
+#   published  the file to be published
+new_device_case() {
+  local case_root
+  case_root="$(new_case "$1")"
+  local installed="$2"
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$case_root/gradlew"
+  chmod +x "$case_root/gradlew" "$case_root/tools/device-test/release-gate.sh" \
+    "$case_root/tools/device-test/tests/fake-apksigner.sh"
+  local outputs="$case_root/assembly/build/outputs/apk"
+  write_fixture_apk "$outputs/debug/assembly-debug.apk" com.yzddmr6.prismspace debug 30 0.3.0-debug "$OTHER_CERT"
+  write_fixture_apk "$outputs/androidTest/debug/assembly-debug-androidTest.apk" \
+    com.yzddmr6.prismspace.test debug 1 1 "$OTHER_CERT"
+  write_fixture_apk "$case_root/release/PrismSpace-v0.2.1.apk" com.yzddmr6.prismspace release 21 0.2.1 "$PINNED_RELEASE_CERT"
+  write_fixture_apk "$case_root/release/PrismSpace-v0.3.0.apk" com.yzddmr6.prismspace release 30 0.3.0 "$PINNED_RELEASE_CERT"
+  write_fixture_apk "$case_root/release/Unpinned-v0.3.0.apk" com.yzddmr6.prismspace other 30 0.3.0 "$OTHER_CERT"
+
+  local device="$case_root/device" hash cert=release
+  mkdir -p "$device/files"
+  printf '0\n10\n' > "$device/users"
+  printf '10\n' > "$device/owners"
+  case "$installed" in
+    debug) cert=debug; hash="$(printf '%064d' 3)" ;;
+    previous) hash="$(sha256sum "$case_root/release/PrismSpace-v0.2.1.apk" | awk '{print $1}')" ;;
+    published) hash="$(sha256sum "$case_root/release/PrismSpace-v0.3.0.apk" | awk '{print $1}')" ;;
+  esac
+  printf 'hash=%s\ncert=%s\nversionCode=30\nversionName=%s\ninstaller=com.android.packageinstaller\n' \
+    "$hash" "$cert" "$installed" > "$device/pkg-prism"
+  printf '%s' "$case_root"
+}
+
+write_suite() {
+  local case_root="$1" name="$2"
+  shift 2
+  printf '%s\n' "$@" > "$case_root/tools/device-test/suites/$name.list"
+}
+
+run_device_case() {
+  local case_root="$1" suite="$2" evidence="$3"
+  shift 3
+  FAKE_ADB_DEVICE_DIR="$case_root/device" \
+    run_case_harness "$case_root" "$suite" "$evidence" "$@" >/dev/null 2>&1
+}
+
+property_of() {
+  sed -n "s/^$2=//p" "$1" | sed -n '1p'
+}
+
+test_deploy_switches_lineage_only_with_authorization() {
+  local case_root
+  case_root="$(new_device_case lineage-switch previous)"
+  write_suite "$case_root" fixture-deploy deploy-debug-candidate
+
+  local refused="$case_root/refused-evidence"
+  run_device_case "$case_root" fixture-deploy "$refused" --expected-fingerprint "$FIXTURE_FINGERPRINT"
+  assert_eq "1" "$?" "unauthorized lineage switch exit" || return
+  assert_not_contains "$case_root/fake-adb.log" "pm uninstall" || return
+  assert_not_contains "$case_root/fake-adb.log" "pm remove-user" || return
+  assert_contains "$case_root/device/pkg-prism" "cert=release" || return
+  assert_eq "$(printf '0\n10')" "$(<"$case_root/device/users")" "unauthorized users" || return
+
+  local evidence="$case_root/evidence"
+  run_device_case "$case_root" fixture-deploy "$evidence" \
+    --allow-destructive --expected-fingerprint "$FIXTURE_FINGERPRINT" || return
+  local scenario="$evidence/scenarios/deploy-debug-candidate"
+  local candidate_hash
+  candidate_hash="$(sha256sum "$case_root/assembly/build/outputs/apk/debug/assembly-debug.apk" | awk '{print $1}')"
+  assert_eq "true" "$(property_of "$scenario/candidate.properties" lineage_switched)" "lineage_switched" || return
+  assert_eq "$candidate_hash" "$(property_of "$scenario/candidate.properties" installed_sha256)" "installed hash" || return
+  assert_eq "11" "$(property_of "$scenario/candidate.properties" profile_id)" "recreated profile" || return
+  assert_eq "10" "$(property_of "$scenario/lineage-switch.properties" removed_profile_ids)" "removed profile" || return
+  assert_contains "$scenario/lineage-switch.properties" "uninstalled=true" || return
+  assert_contains "$scenario/lineage-switch.properties" "INSTALL_FAILED_UPDATE_INCOMPATIBLE" || return
+  assert_contains "$case_root/device/pkg-prism" "cert=debug" || return
+  assert_eq "$(printf '0\n11')" "$(<"$case_root/device/users")" "users after switch" || return
+  assert_file_absent "$case_root/device/pkg-test" || return
+}
+
+test_deploy_updates_compatible_lineage_in_place() {
+  local case_root
+  case_root="$(new_device_case in-place debug)"
+  write_suite "$case_root" fixture-deploy deploy-debug-candidate
+  local evidence="$case_root/evidence"
+  run_device_case "$case_root" fixture-deploy "$evidence" \
+    --allow-destructive --expected-fingerprint "$FIXTURE_FINGERPRINT" || return
+  local scenario="$evidence/scenarios/deploy-debug-candidate"
+  assert_eq "false" "$(property_of "$scenario/candidate.properties" lineage_switched)" "lineage_switched" || return
+  assert_eq "10" "$(property_of "$scenario/candidate.properties" profile_id)" "kept profile" || return
+  assert_file_absent "$scenario/lineage-switch.properties" || return
+  assert_not_contains "$case_root/fake-adb.log" "pm uninstall com.yzddmr6.prismspace" || return
+  assert_not_contains "$case_root/fake-adb.log" "pm remove-user" || return
+}
+
+export_published_inputs() {
+  local case_root="$1"
+  export PRISM_RELEASE_PUBLISHED_APK="$case_root/release/PrismSpace-v0.3.0.apk"
+  export PRISM_RELEASE_PREVIOUS_APK="$case_root/release/PrismSpace-v0.2.1.apk"
+  PRISM_RELEASE_PUBLISHED_SHA256="$(sha256sum "$PRISM_RELEASE_PUBLISHED_APK" | awk '{print $1}')"
+  PRISM_RELEASE_PREVIOUS_SHA256="$(sha256sum "$PRISM_RELEASE_PREVIOUS_APK" | awk '{print $1}')"
+  export PRISM_RELEASE_PUBLISHED_SHA256 PRISM_RELEASE_PREVIOUS_SHA256
+  export PRISM_RELEASE_PUBLISHED_DEVICE_PATH="/sdcard/Download/PrismSpace-v0.3.0.apk"
+}
+
+test_published_prepare_installs_previous_release() {
+  local case_root
+  case_root="$(new_device_case published-prepare debug)"
+  write_suite "$case_root" fixture-prepare published-previous-install
+  (
+    export_published_inputs "$case_root"
+    refused="$case_root/refused-evidence"
+    run_device_case "$case_root" fixture-prepare "$refused" --expected-fingerprint "$FIXTURE_FINGERPRINT"
+    assert_eq "1" "$?" "unauthorized prepare exit" || exit 1
+    assert_not_contains "$case_root/fake-adb.log" "pm uninstall" || exit 1
+    assert_contains "$case_root/device/pkg-prism" "cert=debug" || exit 1
+
+    evidence="$case_root/evidence"
+    run_device_case "$case_root" fixture-prepare "$evidence" \
+      --allow-destructive --expected-fingerprint "$FIXTURE_FINGERPRINT" || exit 1
+    result="$evidence/scenarios/published-previous-install/previous-install.properties"
+    assert_eq "$PRISM_RELEASE_PREVIOUS_SHA256" "$(property_of "$result" previous_installed_sha256)" "previous hash" || exit 1
+    assert_eq "0.2.1" "$(property_of "$result" previous_version_name)" "previous version" || exit 1
+    assert_eq "10" "$(property_of "$result" removed_profile_ids)" "removed profile" || exit 1
+    assert_eq "$PRISM_RELEASE_PUBLISHED_SHA256" "$(property_of "$result" published_device_sha256)" "Download copy" || exit 1
+    assert_contains "$case_root/device/pkg-prism" "cert=release" || exit 1
+    assert_eq "0" "$(<"$case_root/device/users")" "users after prepare" || exit 1
+    assert_file_exists "$case_root/device/files/_sdcard_Download_PrismSpace-v0.3.0.apk" || exit 1
+    assert_file_absent "$case_root/device/files/_data_local_tmp_prismspace-release-gate-previous.apk" || exit 1
+    # The prepare stage never installs the file to be published.
+    assert_not_contains "$case_root/fake-adb.log" "pm install /sdcard" || exit 1
+  )
+}
+
+test_published_artifact_requires_hash_in_both_users() {
+  local case_root
+  case_root="$(new_device_case published-proof published)"
+  write_suite "$case_root" fixture-published published-artifact
+  (
+    export_published_inputs "$case_root"
+    evidence="$case_root/evidence"
+    run_device_case "$case_root" fixture-published "$evidence" || exit 1
+    proof="$evidence/scenarios/published-artifact/published-artifact.properties"
+    assert_eq "$PRISM_RELEASE_PUBLISHED_SHA256" "$(property_of "$proof" parent_sha256)" "parent hash" || exit 1
+    assert_eq "$PRISM_RELEASE_PUBLISHED_SHA256" "$(property_of "$proof" profile_sha256)" "profile hash" || exit 1
+    assert_eq "com.android.packageinstaller" "$(property_of "$proof" installer_package)" "installer" || exit 1
+    assert_eq "com.yzddmr6.prismspace" "$(property_of "$proof" profile_owner)" "owner" || exit 1
+
+    printf '%064d\n' 5 > "$case_root/device/profile-stale"
+    stale="$case_root/stale-evidence"
+    run_device_case "$case_root" fixture-published "$stale"
+    assert_eq "1" "$?" "dual-space hash mismatch exit" || exit 1
+    assert_contains "$stale/scenarios/published-artifact/execute.stderr" \
+      "Dual-space base APK is not the published file" || exit 1
+    rm -f "$case_root/device/profile-stale"
+
+    sed -i "s/^hash=.*/hash=$(printf '%064d' 6)/" "$case_root/device/pkg-prism"
+    other="$case_root/other-evidence"
+    run_device_case "$case_root" fixture-published "$other"
+    assert_eq "1" "$?" "main-user hash mismatch exit" || exit 1
+    assert_contains "$other/scenarios/published-artifact/execute.stderr" \
+      "Main-user base APK is not the published file" || exit 1
+  )
+}
+
+run_gate_inputs_case() {
+  local case_root="$1" published="$2" evidence="$3"
+  local log="$case_root/fake-adb.log"
+  : > "$log"
+  write_attestation_fixture "$case_root/attestation.properties" revision-a PASS
+  FAKE_ADB_LOG="$log" PRISM_DEVICE_TEST_LOCK_ROOT="$case_root/locks" \
+    "$case_root/tools/device-test/release-gate.sh" \
+      --serial fixture-device \
+      --adb "$case_root/tools/device-test/tests/fake-adb.sh" \
+      --expected-fingerprint "$FIXTURE_FINGERPRINT" \
+      --allow-destructive \
+      --published-apk "$published" \
+      --previous-apk "$case_root/release/PrismSpace-v0.2.1.apk" \
+      --attestation "$case_root/attestation.properties" \
+      --apksigner "$case_root/tools/device-test/tests/fake-apksigner.sh" \
+      --artifacts "$evidence" >/dev/null 2>&1
+}
+
+test_gate_rejects_unpinned_certificate_before_device() {
+  local case_root
+  case_root="$(new_device_case gate-certificate previous)"
+
+  local evidence="$case_root/evidence"
+  run_gate_inputs_case "$case_root" "$case_root/release/Unpinned-v0.3.0.apk" "$evidence"
+  assert_eq "1" "$?" "unpinned certificate exit" || return
+  assert_contains "$evidence/summary.properties" "status=FAIL" || return
+  assert_contains "$evidence/summary.properties" "reason=published_certificate_mismatch" || return
+  assert_contains "$evidence/summary.properties" "release.ready=false" || return
+  assert_contains "$evidence/junit.xml" 'name="published-inputs"><failure' || return
+  assert_file_absent "$evidence/local.stdout" || return
+  assert_eq "" "$(<"$case_root/fake-adb.log")" "ADB contact before the certificate check" || return
+
+  # With the pinned certificate the inputs pass; the fixture has no git checkout, so the
+  # local gate is the stage that stops this run.
+  local pinned="$case_root/pinned-evidence"
+  run_gate_inputs_case "$case_root" "$case_root/release/PrismSpace-v0.3.0.apk" "$pinned"
+  assert_eq "1" "$?" "pinned certificate run exit" || return
+  assert_contains "$pinned/summary.properties" "published_inputs.status=PASS" || return
+  assert_contains "$pinned/summary.properties" "published.certificate.sha256=$PINNED_RELEASE_CERT" || return
+  assert_contains "$pinned/summary.properties" "reason=local_gate_failed" || return
+  assert_contains "$pinned/published-inputs/published-inputs.properties" \
+    "published_device_path=/sdcard/Download/PrismSpace-v0.3.0.apk" || return
+
+  "$case_root/tools/device-test/release-gate.sh" --serial fixture-device \
+    --expected-fingerprint "$FIXTURE_FINGERPRINT" --allow-destructive \
+    --attestation "$case_root/attestation.properties" >/dev/null 2>&1
+  assert_eq "2" "$?" "readiness mode without published APK exit" || return
+  "$case_root/tools/device-test/release-gate.sh" --serial fixture-device \
+    --expected-fingerprint "$FIXTURE_FINGERPRINT" --allow-destructive --automated-only \
+    --published-apk "$case_root/release/PrismSpace-v0.3.0.apk" >/dev/null 2>&1
+  assert_eq "2" "$?" "automated-only with published APK exit" || return
+}
+
 test_help_and_shell_syntax() {
   bash -n \
     "$SOURCE_HARNESS_ROOT/run.sh" \
@@ -474,11 +736,16 @@ test_help_and_shell_syntax() {
     "$SOURCE_HARNESS_ROOT/lib/"*.sh \
     "$SOURCE_HARNESS_ROOT/scenarios/"*.sh \
     "$TESTS_ROOT/fake-adb.sh" \
+    "$TESTS_ROOT/device-model.sh" \
+    "$TESTS_ROOT/fake-apksigner.sh" \
     "$TESTS_ROOT/fixtures/scenarios/"*.sh || return
   local output
   output="$($SOURCE_HARNESS_ROOT/run.sh --help)" || return
   [[ "$output" == *"--serial SERIAL"* ]] || fail "help omits required serial"
   [[ "$output" == *"never inferred"* ]] || fail "help omits explicit selection guarantee"
+  output="$($SOURCE_HARNESS_ROOT/release-gate.sh --help)" || return
+  [[ "$output" == *"--published-apk PATH"* ]] || fail "gate help omits the published APK"
+  [[ "$output" == *"--previous-apk PATH"* ]] || fail "gate help omits the previous APK"
 }
 
 run_test() {
@@ -509,6 +776,11 @@ run_test "scenario failure cleanup" test_scenario_failure_runs_cleanup
 run_test "scenario timeout cleanup" test_action_timeout_runs_cleanup
 run_test "cleanup failure precedence" test_cleanup_failure_has_failure_precedence
 run_test "interruption cleanup" test_interruption_runs_cleanup
+run_test "lineage switch authorization" test_deploy_switches_lineage_only_with_authorization
+run_test "in-place candidate update" test_deploy_updates_compatible_lineage_in_place
+run_test "published prepare" test_published_prepare_installs_previous_release
+run_test "published hash in both users" test_published_artifact_requires_hash_in_both_users
+run_test "published certificate pin" test_gate_rejects_unpinned_certificate_before_device
 run_test "help and shell syntax" test_help_and_shell_syntax
 
 printf 'RESULT passed=%s failed=%s\n' "$PASSED" "$FAILED"
