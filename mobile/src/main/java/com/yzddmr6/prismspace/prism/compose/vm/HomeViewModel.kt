@@ -326,11 +326,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         onNavigate(PrismRoutes.SETTINGS)
     }
 
-    // Action for non-route primary buttons — kept for backward compat.
-    fun onPrimary(onNavigate: (String) -> Unit) {
-        onNavigate(PrismRoutes.SETTINGS)
-    }
-
     // -----------------------------------------------------------------------
     // Private helpers
     // -----------------------------------------------------------------------

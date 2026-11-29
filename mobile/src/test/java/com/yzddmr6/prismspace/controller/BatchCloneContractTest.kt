@@ -46,11 +46,11 @@ class BatchCloneContractTest {
         val ready = CloneRuntimeReadiness(shizukuReady = true, rootReady = true)
         for (preferred in PrismMode.values()) {
             val mode = batchCloneMode(preferred, forceNormalPreparation = true)
-            assertEquals(PrismAppClones.MODE_INSTALLER, mode)
-            assertEquals(CloneRoute.FILE_SYNC, planCloneRoute(false, false, mode, { true }, ready).route)
+            assertEquals(PrismMode.Normal, mode)
+            assertEquals(CloneRoute.FILE_SYNC, planCloneRoute(false, mode, ready).route)
         }
-        assertEquals(CloneRoute.ROOT, planCloneRoute(false, false, batchCloneMode(PrismMode.Root, false), { true }, ready).route)
-        assertEquals(CloneRoute.SHIZUKU, planCloneRoute(false, false, batchCloneMode(PrismMode.Shizuku, false), { true }, ready).route)
+        assertEquals(CloneRoute.ROOT, planCloneRoute(false, batchCloneMode(PrismMode.Root, false), ready).route)
+        assertEquals(CloneRoute.SHIZUKU, planCloneRoute(false, batchCloneMode(PrismMode.Shizuku, false), ready).route)
 
         val batch = requestForBatchSource()
         assertTrue(batch.contains("batchCloneMode(runtime.preferredMode, forceNormalPreparation)"))

@@ -21,7 +21,6 @@ import com.yzddmr6.prismspace.bridge.ProfileCommand
 import com.yzddmr6.prismspace.bridge.SetAppFrozen
 import com.yzddmr6.prismspace.bridge.SetPackageSuspended
 import com.yzddmr6.prismspace.bridge.SetPackagesFrozen
-import com.yzddmr6.prismspace.bridge.SetPackagesSuspended
 import com.yzddmr6.prismspace.data.PrismAppInfo
 import com.yzddmr6.prismspace.engine.PrismManager
 import com.yzddmr6.prismspace.engine.LaunchResult
@@ -202,20 +201,6 @@ object PrismAppControl {
 	}
 	fun setPackagesSuspended(context: Context, pkgs: Array<String>, suspended: Boolean): Array<String>
 			= DevicePolicies(context).invoke(DevicePolicyManager::setPackagesSuspended, pkgs, suspended)
-
-	/** Bulk suspend/restore every app of one dual space, routed through the profile bridge so the
-	 * DPM call runs as profile owner inside the work profile. The low-level
-	 * [setPackagesSuspended] helper requires a profile context.
-	 * @return packages that could not be updated, or null if the profile is not ready. */
-	@JvmStatic fun setSpaceSuspended(apps: List<PrismAppInfo>, suspended: Boolean): Array<String>? {
-		if (apps.isEmpty()) return emptyArray()
-		val pkgs = apps.map { it.packageName }.toTypedArray()
-		return runAppControl(
-			apps.first().context(), apps.first().user,
-			"set space suspended count=${pkgs.size} suspended=$suspended",
-			SetPackagesSuspended(pkgs.toList(), suspended),
-		)
-	}
 
 	/** Whole-space freeze: hide every user clone of one dual space, routed through
 	 * the profile bridge so the DPM call runs as profile owner inside the work profile. It uses the same

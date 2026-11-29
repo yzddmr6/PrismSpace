@@ -6,24 +6,6 @@ import com.yzddmr6.prismspace.space.SpaceState
  *  (CE-unlock-aware — not just profile-owner/running). */
 enum class SpaceUsability { NotProvisioned, Suspended, LockedNeedsUnlock, BridgeNotReady, Unknown, Usable }
 
-/** Pure, unit-tested. Precedence: NotProvisioned > Suspended(not running) >
- *  Suspended(quiet mode) > LockedNeedsUnlock(running but CE-locked) > BridgeNotReady/Unknown > Usable. */
-fun spaceUsability(
-    provisioned: Boolean,
-    running: Boolean,
-    unlocked: Boolean,
-    bridgeReady: Boolean? = true,
-    quietMode: Boolean = false,
-): SpaceUsability =
-    when {
-        !provisioned -> SpaceUsability.NotProvisioned
-        !running || quietMode -> SpaceUsability.Suspended
-        !unlocked    -> SpaceUsability.LockedNeedsUnlock
-        bridgeReady == null -> SpaceUsability.Unknown
-        !bridgeReady -> SpaceUsability.BridgeNotReady
-        else         -> SpaceUsability.Usable
-    }
-
 /** Maps the process-wide classified snapshot to action availability without sampling a second,
  * independently expiring set of Android/bridge facts. */
 fun spaceUsabilityFromState(state: SpaceState?, userId: Int): SpaceUsability {

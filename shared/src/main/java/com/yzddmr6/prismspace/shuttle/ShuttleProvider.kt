@@ -1,6 +1,5 @@
 package com.yzddmr6.prismspace.shuttle
 
-import android.app.Activity
 import android.content.*
 import android.content.ContentResolver.SCHEME_CONTENT
 import android.content.pm.LauncherApps
@@ -305,15 +304,6 @@ class ShuttleProvider: ContentProvider() {
 	override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
 
 	val context: Context; @JvmName("context") get() = getContext()!!
-
-	class ReceiverActivity: Activity() {
-
-		override fun onCreate(savedInstanceState: Bundle?) {
-			super.onCreate(savedInstanceState)
-			finish()
-			intent.data?.also { takeUriGranted(this, it) }
-		}
-	}
 }
 
 private const val TAG = "Prism.SP"

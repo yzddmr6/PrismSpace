@@ -4,8 +4,8 @@ import com.yzddmr6.prismspace.prism.compose.component.PrismLevel
 import com.yzddmr6.prismspace.prism.compose.vm.PrismMode
 import com.yzddmr6.prismspace.prism.compose.vm.mapSettingsUiModel
 import com.yzddmr6.prismspace.prism.compose.vm.testZhResolver
-import com.yzddmr6.prismspace.prism.model.CapabilityAvailability
-import com.yzddmr6.prismspace.prism.model.CapabilityState
+import com.yzddmr6.prismspace.prism.compose.vm.RootReadiness
+import com.yzddmr6.prismspace.prism.compose.vm.RuntimeCapabilitySnapshot
 import com.yzddmr6.prismspace.prism.model.PrismRootStatus
 import com.yzddmr6.prismspace.prism.model.PrismSettingsModeState
 import com.yzddmr6.prismspace.prism.model.PrismShizukuAdbStatus
@@ -25,19 +25,14 @@ class SettingsMapTest {
         res = testZhResolver,
     )
 
+    /** Runtime facts as Settings reads them from CapabilityRepository; root counts only when chosen. */
     private fun capabilityState(
-        profileOwner: Boolean = true,
         shizukuReady: Boolean = false,
         rootEnabled: Boolean = false,
-    ) = CapabilityState(
-        normal = CapabilityAvailability.Available,
-        shizuku = if (shizukuReady) CapabilityAvailability.Available else CapabilityAvailability.NeedsSetup,
-        root = when {
-            rootEnabled -> CapabilityAvailability.Available
-            else -> CapabilityAvailability.Unsupported
-        },
-        profileOwner = if (profileOwner) CapabilityAvailability.Available
-        else CapabilityAvailability.NeedsSetup,
+    ) = RuntimeCapabilitySnapshot(
+        preferredMode = if (rootEnabled) PrismMode.Root else PrismMode.Normal,
+        shizukuReady = shizukuReady,
+        rootReadiness = if (rootEnabled) RootReadiness.ReadyUntil(Long.MAX_VALUE) else RootReadiness.Unknown,
     )
 
     // -----------------------------------------------------------------------
@@ -49,7 +44,7 @@ class SettingsMapTest {
             profileOwner = true,
             shizukuAuthorized = false,
             modeState = modeState(PrismShizukuAdbStatus.NotRunning),
-            capabilityState = capabilityState(),
+            runtime = capabilityState(),
             selectedMode = PrismMode.Normal,
         )
         assertEquals("当前模式", model.modeTitle)
@@ -64,7 +59,7 @@ class SettingsMapTest {
             profileOwner = false,
             shizukuAuthorized = false,
             modeState = modeState(PrismShizukuAdbStatus.NotRunning),
-            capabilityState = capabilityState(profileOwner = false),
+            runtime = capabilityState(),
             selectedMode = PrismMode.Normal,
         )
         assertEquals(PrismLevel.Error, model.level)
@@ -81,7 +76,7 @@ class SettingsMapTest {
             profileOwner = true,
             shizukuAuthorized = true,
             modeState = modeState(PrismShizukuAdbStatus.Ready),
-            capabilityState = capabilityState(profileOwner = true, shizukuReady = true),
+            runtime = capabilityState(shizukuReady = true),
             selectedMode = PrismMode.Shizuku,
         )
         assertEquals(PrismLevel.Ok, model.level)
@@ -98,7 +93,7 @@ class SettingsMapTest {
             profileOwner = true,
             shizukuAuthorized = false,
             modeState = modeState(PrismShizukuAdbStatus.NotRunning),
-            capabilityState = capabilityState(),
+            runtime = capabilityState(),
             selectedMode = PrismMode.Normal,
         )
         assertTrue("Normal mode should be active when selectedMode=Normal", model.normalMode.isActive)
@@ -114,7 +109,7 @@ class SettingsMapTest {
             profileOwner = true,
             shizukuAuthorized = true,
             modeState = modeState(PrismShizukuAdbStatus.Ready),
-            capabilityState = capabilityState(shizukuReady = true),
+            runtime = capabilityState(shizukuReady = true),
             selectedMode = PrismMode.Shizuku,
         )
         assertTrue(active.shizukuAdbMode.isActive)
@@ -123,7 +118,7 @@ class SettingsMapTest {
             profileOwner = true,
             shizukuAuthorized = false,
             modeState = modeState(PrismShizukuAdbStatus.NotRunning),
-            capabilityState = capabilityState(shizukuReady = false),
+            runtime = capabilityState(shizukuReady = false),
             selectedMode = PrismMode.Normal,
         )
         assertFalse(inactive.shizukuAdbMode.isActive)
@@ -134,14 +129,12 @@ class SettingsMapTest {
     // -----------------------------------------------------------------------
     @Test
     fun `root mode isActive when root Available`() {
-        val withRoot = capabilityState(rootEnabled = true).copy(
-            root = CapabilityAvailability.Available,
-        )
+        val withRoot = capabilityState(rootEnabled = true)
         val active = mapSettingsUiModel(
             profileOwner = true,
             shizukuAuthorized = false,
             modeState = modeState(PrismShizukuAdbStatus.NotRunning),
-            capabilityState = withRoot,
+            runtime = withRoot,
             selectedMode = PrismMode.Root,
         )
         assertTrue(active.rootMode.isActive)
@@ -150,7 +143,7 @@ class SettingsMapTest {
             profileOwner = true,
             shizukuAuthorized = false,
             modeState = modeState(PrismShizukuAdbStatus.NotRunning),
-            capabilityState = capabilityState(rootEnabled = false),
+            runtime = capabilityState(rootEnabled = false),
             selectedMode = PrismMode.Normal,
         )
         assertFalse(inactive.rootMode.isActive)
@@ -166,7 +159,7 @@ class SettingsMapTest {
             profileOwner = true,
             shizukuAuthorized = false,
             modeState = modeState(PrismShizukuAdbStatus.WaitingAuthorization),
-            capabilityState = capabilityState(shizukuReady = false),
+            runtime = capabilityState(shizukuReady = false),
             selectedMode = PrismMode.Normal,
         )
         assertEquals("等待授权", waitingModel.shizukuAdbMode.statusLabel)
@@ -175,7 +168,7 @@ class SettingsMapTest {
             profileOwner = true,
             shizukuAuthorized = true,
             modeState = modeState(PrismShizukuAdbStatus.Ready),
-            capabilityState = capabilityState(shizukuReady = true),
+            runtime = capabilityState(shizukuReady = true),
             selectedMode = PrismMode.Shizuku,
         )
         assertEquals("可用", readyModel.shizukuAdbMode.statusLabel)

@@ -39,7 +39,6 @@ import com.yzddmr6.prismspace.util.Users
 import com.yzddmr6.prismspace.util.Users.Companion.isParentProfile
 import com.yzddmr6.prismspace.util.Users.Companion.toId
 import java.util.concurrent.ConcurrentHashMap
-import java.util.function.Predicate
 
 /**
  * PrismSpace-specific [AppListProvider]
@@ -62,39 +61,10 @@ class PrismAppListProvider : AppListProvider<PrismAppInfo>() {
 		return if (profile.isParentProfile()) super.get(pkg) else loadAppsInProfileIfNotYet(profile)[pkg]
 	}
 
-	fun addPlaceholder(pkg: String, profile: UserHandle) {
-		if (get(pkg, profile) != null) return
-		val info = getApplicationInfoIncludingUninstalled(pkg, profile) ?: return
-
-		Log.i(TAG, "Add placeholder for $pkg in profile ${profile.toId()}")
-		val app = PrismAppInfo(this, profile, info, null)
-		mPrismAppMap[profile]!![pkg] = app
-		notifyUpdate(setOf(app))
-	}
-
-	fun removePlaceholder(pkg: String, profile: UserHandle) {
-		val appsInProfile = mPrismAppMap[profile] ?: return
-		val app = appsInProfile[pkg] ?: return
-		if (! app.isPlaceHolder) return
-		Log.i(TAG, "Remove placeholder for $pkg in profile ${profile.toId()}")
-		appsInProfile.remove(pkg)
-		notifyUpdate(setOf(app))
-	}
-
 	fun isInstalled(pkg: String, profile: UserHandle) = get(pkg, profile)?.run { installed && shouldShowAsEnabled() } == true
-
-	fun isExclusive(app: PrismAppInfo): Boolean {
-		if (app.user.isParentProfile() && ! Users.hasProfile()) return true
-		return listOfNotNull(Users.profile, Users.parentProfile).minus(app.user).all { profile ->
-			! isInstalled(app.packageName, profile) }
-	}
 
 	override fun createEntry(current: ApplicationInfo, last: PrismAppInfo?): PrismAppInfo {
 		return PrismAppInfo(this, UserHandles.getUserHandleForUid(current.uid), current, last)
-	}
-
-	fun createEntryWithLabel(current: ApplicationInfo, last: PrismAppInfo?, label: CharSequence): PrismAppInfo {
-		return PrismAppInfo(this, UserHandles.getUserHandleForUid(current.uid), current, last, label)
 	}
 
 	override fun onAppLabelUpdate(pkg: String, label: String) {
@@ -312,8 +282,6 @@ class PrismAppListProvider : AppListProvider<PrismAppInfo>() {
 
 	companion object {
 		@JvmStatic fun getInstance(context: Context): PrismAppListProvider = AppListProvider.getInstance(context)
-		@JvmStatic fun excludeSelf(context: Context) = exclude(context.packageName)
-		private fun exclude(pkg: String) = Predicate { app: PrismAppInfo -> pkg != app.packageName }
 		private const val MAX_PROFILE_APP_PAGES = 1_000
 	}
 }
