@@ -104,12 +104,12 @@ internal object CoreBridgeOperations {
         }
 
     fun readDiagnosticsChunk(context: Context, token: String, offset: Long): DiagnosticsChunkResultDto =
-        DiagnosticLog.readChunkedSnapshot(context, token, offset, DIAGNOSTICS_CHUNK_BYTES)
+        DiagnosticLog.readChunkedSnapshot(token, offset, DIAGNOSTICS_CHUNK_BYTES)
             ?.let { DiagnosticsChunkDto(it.bytes, it.eof) }
             ?: DiagnosticsSnapshotInvalid
 
     fun closeDiagnosticsSnapshot(context: Context, token: String) =
-        DiagnosticLog.closeChunkedSnapshot(context, token)
+        DiagnosticLog.closeChunkedSnapshot(token)
 
     private fun LaunchResult.toDto() = when (this) {
         LaunchResult.Ok -> LaunchOutcomeDto(LaunchOutcomeKind.Ok)
