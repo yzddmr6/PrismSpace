@@ -256,4 +256,41 @@ class SpaceStateStoreTest {
         assertEquals(1, timeoutCount)
         assertFalse(machine.isActive())
     }
+
+    // U10: the provisioning deadline has a timer of its own; nothing else needs to happen for it to expire.
+    @Test fun provisioningTimeoutFiresFromItsOwnTimer() {
+        var now = 0L
+        var timedOut = 0
+        val timers = mutableListOf<Pair<Long, () -> Unit>>()
+        val machine = ProvisioningStateMachine(
+            nowMs = { now }, timeoutMs = 100L, onTimeout = { timedOut++ },
+            schedule = { delay, action -> timers += delay to action },
+        )
+        machine.start()
+        assertEquals(listOf(100L), timers.map { it.first })
+        now = 100L
+        timers.single().second()   // the timer fires; no fact collection, no other event
+        assertEquals(1, timedOut)
+        assertFalse(machine.isActive())
+    }
+
+    @Test fun anEarlierTimerOfARestartedProvisioningDoesNotExpireTheNewOne() {
+        var now = 0L
+        var timedOut = 0
+        val timers = mutableListOf<() -> Unit>()
+        val machine = ProvisioningStateMachine({ now }, 100L, { timedOut++ }, { _, action -> timers += action })
+        machine.start()
+        now = 50L
+        machine.start()
+        now = 100L
+        timers.first()()
+        assertEquals(0, timedOut)
+        assertTrue(machine.isActive())
+    }
+
+    // U14: a destructive request never reaches a confirmation unless the shell itself issued it.
+    @Test fun deleteAndRecreateFromAnotherHostOnlyOpensSettings() {
+        assertEquals(DeletionHandoff.PlanInShell, deletionHandoff(issuedByShell = true))
+        assertEquals(DeletionHandoff.OpenSettingsOnly, deletionHandoff(issuedByShell = false))
+    }
 }

@@ -219,6 +219,7 @@ fun PrismProfileEntryScreen() {
                     TransferHistoryList(
                         records = transfers,
                         currentIsParent = false,
+                        installFactsVersion = installedLabel,
                         onClear = {
                             scope.launch {
                                 withContext(Dispatchers.IO) { TransferLedger.clear(context) }

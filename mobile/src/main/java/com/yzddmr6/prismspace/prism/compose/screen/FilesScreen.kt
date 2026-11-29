@@ -79,6 +79,7 @@ fun FilesScreen() {
     val history by vm.history.collectAsState()
     val vendorCloneNotice by vm.vendorCloneNotice.collectAsState()
     val dualUnavailable by vm.dualUnavailable.collectAsState()
+    val installFactsVersion by vm.installFactsVersion.collectAsState()
     val transferVm: TransferSheetViewModel = viewModel()
     var showReturnGuide by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -231,6 +232,7 @@ fun FilesScreen() {
             TransferHistoryList(
                 records = history,
                 currentIsParent = true,
+                installFactsVersion = installFactsVersion,
                 onClear = vm::clearHistory,
                 onRemove = vm::removeRecord,
                 onApkAction = {

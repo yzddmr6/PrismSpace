@@ -37,6 +37,8 @@ data class RuntimeCapabilitySnapshot(
     val preferredMode: PrismMode,
     val shizukuReady: Boolean,
     val rootReadiness: RootReadiness,
+    /** Time left until a [RootReadiness.ReadyUntil] lapses into Unknown; null when nothing lapses. */
+    val rootReadinessLapsesInMs: Long? = null,
 )
 
 /**
@@ -94,6 +96,7 @@ class DefaultCapabilityRepository(
             preferredMode = _selectedMode.value,
             shizukuReady = !shizukuInvalidated && runCatching(shizukuAuthorized).getOrDefault(false),
             rootReadiness = root,
+            rootReadinessLapsesInMs = (root as? RootReadiness.ReadyUntil)?.let { it.expiresAtElapsedMs - now },
         )
     }
 

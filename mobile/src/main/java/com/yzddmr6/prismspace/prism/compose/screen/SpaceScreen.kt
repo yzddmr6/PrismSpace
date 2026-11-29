@@ -55,6 +55,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -153,7 +154,16 @@ fun SpaceScreen() {
     val systemSearchQuery = uiState.systemQuery
     val listStates = rememberSaveableStateHolder()
     var systemAppsOpen by rememberSaveable { mutableStateOf(false) }
-    var selectedRow by remember { mutableStateOf<SpaceRow?>(null) }
+    // The action sheet holds the package, not a row snapshot: its row is resolved from the rows now shown,
+    // so a freeze, an unfreeze or a space change while it is open is reflected in it. A package that left
+    // the shown rows closes the sheet; while no rows are shown (a reload) the last resolution stays.
+    var selectedPkg by remember { mutableStateOf<String?>(null) }
+    var lastSelectedRow by remember { mutableStateOf<SpaceRow?>(null) }
+    val selectedRow = resolveSelectedRow(selectedPkg, if (systemAppsOpen) uiState.systemApps else uiState.current, lastSelectedRow)
+    SideEffect {
+        lastSelectedRow = selectedRow
+        if (selectedRow == null) selectedPkg = null
+    }
     var viewPanelExpanded by remember { mutableStateOf(false) }
 
     // Entry-time filtered result set: snapshotted as the multi-select domain on entry, so
@@ -161,27 +171,20 @@ fun SpaceScreen() {
     val entryDomainRows = (uiState.current as? SpaceSegmentState.Content)?.rows.orEmpty()
 
     // Cross-tab entries: 首页「添加分身」直达主空间分段；设置「系统应用」直达双开系统应用视图。
-    // Nonce signals: each collector acts once per nonce (acknowledged via lastHandled).
+    // One-shot entry requests of the shell session: each is delivered once and never replayed.
     // 结构性防呆：信号到达时若仍在多选态，先退出多选再切分段（快照域不被跨分段沿用）。
-    var lastMainSegmentNonce by rememberSaveable { mutableStateOf(0) }
-    var lastSystemAppsNonce by rememberSaveable { mutableStateOf(0) }
     LaunchedEffect(Unit) {
-        AppLaunchSignals.openSpaceMainSegment.collect { nonce ->
-            if (nonce > 0 && nonce != lastMainSegmentNonce) {
-                lastMainSegmentNonce = nonce
-                vm.exitMultiSelect()
-                systemAppsOpen = false
-                vm.selectSegment(SpaceSegment.Main)
-            }
-        }
-    }
-    LaunchedEffect(Unit) {
-        AppLaunchSignals.openSpaceSystemApps.collect { nonce ->
-            if (nonce > 0 && nonce != lastSystemAppsNonce) {
-                lastSystemAppsNonce = nonce
-                vm.exitMultiSelect()
-                vm.selectSegment(SpaceSegment.Dual)
-                systemAppsOpen = true
+        AppLaunchSignals.openSpaceEntry.collect { entry ->
+            vm.exitMultiSelect()
+            when (entry) {
+                AppLaunchSignals.SpaceEntry.MainSegment -> {
+                    systemAppsOpen = false
+                    vm.selectSegment(SpaceSegment.Main)
+                }
+                AppLaunchSignals.SpaceEntry.DualSystemApps -> {
+                    vm.selectSegment(SpaceSegment.Dual)
+                    systemAppsOpen = true
+                }
             }
         }
     }
@@ -190,8 +193,8 @@ fun SpaceScreen() {
     var pendingBatch by remember { mutableStateOf<BatchAction?>(null) }
 
     // If entering multi-select, dismiss any open sheet
-    if (uiState.isMultiSelect && selectedRow != null) {
-        selectedRow = null
+    if (uiState.isMultiSelect && selectedPkg != null) {
+        selectedPkg = null
     }
 
     // Hide the global 4-tab bottom nav while multi-selecting; always restore it on leave so a user
@@ -331,7 +334,7 @@ fun SpaceScreen() {
                     dualUnavailable = uiState.dualUnavailable,
                     onToggleSelect = { vm.toggleSelect(it) },
                     onEnterMultiSelect = { vm.enterMultiSelect(it, entryDomainRows) },
-                    onRowSelected = { selectedRow = it },
+                    onRowSelected = { selectedPkg = it.pkg },
                     onRowPrimaryAction = { row, action ->
                         when (action) {
                             SpaceRowAction.Open -> vm.launch(context, row.pkg, SpaceSegment.Dual)
@@ -367,7 +370,7 @@ fun SpaceScreen() {
                 uninstallEntry = uninstallEntry,
                 installEntry = installEntry,
                 freezeEntry = freezeEntry,
-                onDismiss = { selectedRow = null },
+                onDismiss = { selectedPkg = null },
                 onJumpDual = {
                     vm.selectSegment(SpaceSegment.Dual)
                 },
@@ -1305,4 +1308,15 @@ private fun EmptyPlaceholder(
             )
         }
     }
+}
+
+/**
+ * The action sheet's row for [pkg], resolved from the rows shown now: a row that left them closes the
+ * sheet (null), and while the view is reloading ([SpaceSegmentState.Loading]) the last resolution stays.
+ */
+internal fun resolveSelectedRow(pkg: String?, shown: SpaceSegmentState, last: SpaceRow?): SpaceRow? = when {
+    pkg == null -> null
+    shown is SpaceSegmentState.Content -> shown.rows.firstOrNull { it.pkg == pkg }
+    shown is SpaceSegmentState.Loading -> last?.takeIf { it.pkg == pkg }
+    else -> null
 }

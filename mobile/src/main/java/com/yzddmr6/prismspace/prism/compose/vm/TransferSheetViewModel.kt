@@ -28,7 +28,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
+import com.yzddmr6.prismspace.prism.compose.space.SpaceRepositoryProvider
+import com.yzddmr6.prismspace.prism.compose.space.SpaceSnapshot
+import com.yzddmr6.prismspace.prism.compose.space.SpaceStateRepository
+import com.yzddmr6.prismspace.prism.compose.space.SpaceUsability
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -46,6 +51,7 @@ class TransferSheetViewModel(app: Application) : AndroidViewModel(app) {
     private var request: TransferRequest? = null
     private var cancellation: TransferCancellationSignal? = null
     private var job: Job? = null
+    private var gateJob: Job? = null
     private var externalStarted = false
 
     /** Share-sheet entry. Idempotent across configuration changes. */
@@ -67,6 +73,7 @@ class TransferSheetViewModel(app: Application) : AndroidViewModel(app) {
         if (confirm.gateFailure != null) return
         val pending = request ?: return
         DiagnosticLog.i(TAG, "xfer.batch.confirm result=send batch=${pending.batchId}")
+        gateJob?.cancel()
         dispatch(SheetEvent.SendConfirmed)
         execute(pending)
     }
@@ -92,6 +99,7 @@ class TransferSheetViewModel(app: Application) : AndroidViewModel(app) {
 
     fun close() {
         request = null
+        gateJob?.cancel()
         dispatch(SheetEvent.Closed)
     }
 
@@ -110,9 +118,36 @@ class TransferSheetViewModel(app: Application) : AndroidViewModel(app) {
             if (plan is BatchPlan.Ready) {
                 request = plan.request
                 if (!external) execute(plan.request)
+                else if (gated(external, plan)) followGate()
             }
         }
     }
+
+    /**
+     * While Confirm shows, the space gate follows the state source: a space resumed (or paused) with the
+     * sheet open enables (or disables) 「发送」 at once, without closing and reopening the sheet.
+     */
+    private fun followGate() {
+        gateJob?.cancel()
+        val app = getApplication<Application>()
+        val states = SpaceStateRepository(app)
+        val spaces = SpaceRepositoryProvider.get(app)
+        gateJob = viewModelScope.launch {
+            states.state.drop(1).collect { snapshot ->
+                if (mutableState.value !is TransferSheetState.Confirm) return@collect
+                val usability = when (snapshot) {
+                    is SpaceSnapshot.Loaded -> spaces.dualSpace()?.let { spaces.usabilityOf(it) } ?: SpaceUsability.NotProvisioned
+                    else -> SpaceUsability.Unknown
+                }
+                dispatch(SheetEvent.GateChanged(spaceActionGate(usability, "xfer.send").failure))
+            }
+        }
+    }
+
+    /** The gate applies to an external batch sent from the main space to the dual space. */
+    private fun gated(external: Boolean, plan: BatchPlan): Boolean =
+        external && runCatching { Users.isParentProfile() }.getOrDefault(true) &&
+            plan is BatchPlan.Ready && plan.request.destination.target == SpaceRole.Dual
 
     private fun plan(uris: List<Uri>, intentType: String?, entry: TransferEntry, external: Boolean): Pair<BatchPlan, com.yzddmr6.prismspace.failure.Failure?> {
         val app = getApplication<Application>()
@@ -142,7 +177,7 @@ class TransferSheetViewModel(app: Application) : AndroidViewModel(app) {
         }
         // SpaceRepository is @OwnerUser: the gate is only computable in the main space. Inside the
         // dual space the main space is necessarily running; failures are classified by the executor.
-        val gate = if (external && currentIsParent && plan is BatchPlan.Ready && plan.request.destination.target == SpaceRole.Dual) {
+        val gate = if (gated(external, plan)) {
             spaceActionGate(currentDualUsability(app), "xfer.send").failure
         } else {
             null

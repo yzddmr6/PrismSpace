@@ -22,6 +22,8 @@ import com.yzddmr6.prismspace.controller.LegacyClonePrefs;
 import com.yzddmr6.prismspace.mobile.BuildConfig;
 import com.yzddmr6.prismspace.mobile.R;
 import com.yzddmr6.prismspace.prism.compose.host.PrismComposeHostFragment;
+import com.yzddmr6.prismspace.prism.compose.nav.OneShotSignalKt;
+import com.yzddmr6.prismspace.prism.compose.nav.ShellEntryKt;
 import com.yzddmr6.prismspace.prism.compose.space.SpaceStateRepository;
 import com.yzddmr6.prismspace.setup.SetupActivity;
 import com.yzddmr6.prismspace.space.SpaceState;
@@ -58,6 +60,10 @@ public class MainActivity extends FragmentActivity {
 				} else startSetupWizard();
 			return;
 		}
+		// The shell's session: cross-page requests issued from now on belong to it and end with it.
+		OneShotSignalKt.getShellSession().begin();
+		mSessionBegun = true;
+		if (savedInstanceState == null) ShellEntryKt.consumeShellIntent(getIntent());
 		mIsDeviceOwner = new DevicePolicies(this).isProfileOrDeviceOwnerOnCallingUser();
 		// Restored fragments attach during onStart. Their container must exist before asynchronous
 		// profile discovery returns, otherwise a theme/language recreation leaves an unattached view.
@@ -105,9 +111,18 @@ public class MainActivity extends FragmentActivity {
 	@Override protected void onNewIntent(final Intent intent) {
 		super.onNewIntent(intent);
 		setIntent(intent);
+		if (mSessionBegun) ShellEntryKt.consumeShellIntent(intent);
 		// Launcher taps on a running task land here. Do NOT signal reset-to-Home — that would
 		// override the last visited tab. The signal only fires on fresh MainActivity creation
 		// (see startMainUi below, gated on savedInstanceState == null).
+	}
+
+	@Override protected void onDestroy() {
+		if (mSessionBegun) {
+			mSessionBegun = false;
+			OneShotSignalKt.getShellSession().end(isChangingConfigurations());
+		}
+		super.onDestroy();
 	}
 
 	@Override protected void onPostResume() {
@@ -179,6 +194,7 @@ public class MainActivity extends FragmentActivity {
 
 	private boolean mIsDeviceOwner;
 	private boolean mMainUiStarted;
+	private boolean mSessionBegun;
 	private boolean mMainUiPending;
 	private Bundle mPendingMainUiState;
 

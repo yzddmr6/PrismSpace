@@ -8,7 +8,10 @@ import com.yzddmr6.prismspace.prism.compose.space.SpaceUnavailable
 import com.yzddmr6.prismspace.prism.compose.space.SpaceUsability
 import com.yzddmr6.prismspace.prism.compose.space.currentSpaceUnavailable
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.scan
+import com.yzddmr6.prismspace.prism.compose.space.SpaceRepositoryProvider
 import kotlinx.coroutines.flow.stateIn
 import com.yzddmr6.prismspace.prism.transfer.TransferLedger
 import com.yzddmr6.prismspace.prism.transfer.TransferLedgerRecord
@@ -47,11 +50,20 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         .map { currentSpaceUnavailable(getApplication()) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, currentSpaceUnavailable(app))
 
+    /**
+     * Changes whenever the dual space's state or package lists change: the history rows' "still to
+     * install" facts are re-read on it, not only when the record list itself changes.
+     */
+    val installFactsVersion: StateFlow<Int> = combine(
+        SpaceStateRepository(app).state, packageChanges(SpaceRepositoryProvider.get(app)),
+    ) { _, _ -> }.scan(0) { version, _ -> version + 1 }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
     init { refresh() }
 
     fun refresh() {
-        // Fresh space facts on show / resume, so the send card's notice follows a space resumed elsewhere.
-        viewModelScope.launch { SpaceStateRepository(getApplication()).refresh("files_resumed") }
+        // Shown / back in front: one invalidation request; the send card's notice follows the state source.
+        SpaceStateRepository(getApplication()).requestFromScreen("files")
         viewModelScope.launch {
             _history.value = withContext(Dispatchers.IO) { TransferLedger.load(getApplication()) }
             _vendorCloneNotice.value = withContext(Dispatchers.IO) { VendorCloneNotice.show(getApplication()) }

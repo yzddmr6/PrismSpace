@@ -84,4 +84,16 @@ class CapabilityRepositoryTest {
         assertEquals(RootReadiness.Unavailable, snapshot.rootReadiness)
         assertEquals(false, snapshot.shizukuReady)
     }
+
+    // U16: a screen showing "Root enabled" is told when that stops being known.
+    @Test fun rootReadinessSaysWhenItLapses() {
+        var now = 0L
+        val repo = DefaultCapabilityRepository(shizukuAuthorized = { false }, elapsedRealtime = { now }, rootReadyTtlMs = 100L)
+        assertEquals(null, repo.runtimeSnapshot().rootReadinessLapsesInMs)
+        repo.markRootReady()
+        now = 30L
+        assertEquals(70L, repo.runtimeSnapshot().rootReadinessLapsesInMs)
+        now = 100L
+        assertEquals(null, repo.runtimeSnapshot().rootReadinessLapsesInMs)
+    }
 }

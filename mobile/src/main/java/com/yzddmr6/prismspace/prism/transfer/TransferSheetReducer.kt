@@ -68,6 +68,8 @@ internal sealed interface SheetEvent {
     data object Started : SheetEvent
     data class Planned(val plan: BatchPlan, val external: Boolean, val gateFailure: Failure? = null) : SheetEvent
     data object SendConfirmed : SheetEvent
+    /** The space gate re-evaluated from the state source while Confirm shows (null = sending is allowed). */
+    data class GateChanged(val gateFailure: Failure?) : SheetEvent
     data object Closed : SheetEvent
     data class ItemStarted(val index: Int, val total: Int, val name: String, val declaredSize: Long?) : SheetEvent
     data class ItemProgress(val index: Int, val written: Long) : SheetEvent
@@ -87,6 +89,7 @@ internal object TransferSheetReducer {
                 TransferSheetState.Progress(confirm.target, 1, confirm.items.size, first.name, null, first.sizeBytes)
             } ?: state
         SheetEvent.Closed -> null
+        is SheetEvent.GateChanged -> (state as? TransferSheetState.Confirm)?.copy(gateFailure = event.gateFailure) ?: state
         is SheetEvent.ItemStarted -> {
             val target = targetOf(state) ?: SpaceRole.Dual
             TransferSheetState.Progress(target, event.index + 1, event.total, event.name, null, event.declaredSize)

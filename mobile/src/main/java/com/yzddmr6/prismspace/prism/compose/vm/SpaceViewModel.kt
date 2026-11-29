@@ -34,6 +34,7 @@ import com.yzddmr6.prismspace.failure.RouteResult
 import com.yzddmr6.prismspace.prism.launch.AppOpening
 import com.yzddmr6.prismspace.prism.launch.OpenResult
 import com.yzddmr6.prismspace.prism.failure.FailureCenter
+import com.yzddmr6.prismspace.prism.failure.FailureRetry
 import com.yzddmr6.prismspace.data.PrismAppListProvider
 import com.yzddmr6.prismspace.prism.compose.space.ChannelSource
 import com.yzddmr6.prismspace.prism.compose.space.PrismSpace
@@ -68,6 +69,7 @@ import com.yzddmr6.prismspace.prism.service.SpaceIconLoader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -358,8 +360,6 @@ data class SpaceUiState(
     val calculating: Boolean = false,
     val refreshError: String? = null,
     val spaces: List<PrismSpace> = emptyList(),
-    val feedbackMessage: String? = null,
-    val feedbackIsError: Boolean = false,
     val dualUsability: SpaceUsability = SpaceUsability.Unknown,
     /** Why the dual space cannot be used and its primary action, for the dual segment's empty / cached states. */
     val dualUnavailable: SpaceUnavailable? = null,
@@ -474,13 +474,11 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
     }
 
     private fun setFeedback(message: String, isError: Boolean) {
-        _uiState.value = _uiState.value.copy(feedbackMessage = message, feedbackIsError = isError)
         AppFeedbackBus.emit(ActionFeedback(message, isError))
     }
 
-    fun clearFeedback() {
-        _uiState.value = _uiState.value.copy(feedbackMessage = null, feedbackIsError = false)
-    }
+    /** A failure card's retry that runs on this view model, and leaves the card when it is cleared. */
+    private fun ownedRetry(run: () -> Unit) = FailureRetry(viewModelScope.coroutineContext.job, run)
 
     /** The one way this screen reports a failure: through the failure presenter and its carrier. */
     fun reportFailure(failure: Failure, subject: String? = null) {
@@ -726,11 +724,21 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
         val context: Context = getApplication()
         val res: StringResolver = prismResolver(context)
         val frozen = action == BatchAction.Freeze
+        // The batch owns the entry from the tap on: the guard above holds before the first suspension,
+        // so a second tap during the usability check cannot start the batch again.
+        _uiState.value = _uiState.value.copy(batchProgress = res(R.string.lz_vm_batch_progress, arrayOf(0, total)))
         viewModelScope.launch {
-            // Gated like batch uninstall: an unusable space gets its reason and no request at all.
-            spaceActionGate(selectedDualUsability(), "app.set_frozen").failure?.let { return@launch reportFailure(it) }
-            withContext(Dispatchers.Main) {
-                _uiState.value = _uiState.value.copy(batchProgress = res(R.string.lz_vm_batch_progress, arrayOf(0, total)))
+            // Gated like batch uninstall: an unusable space gets its reason and no request at all
+            // (the selection stays, so the user can retry once the space is usable).
+            val gate = try {
+                spaceActionGate(selectedDualUsability(), "app.set_frozen").failure
+            } catch (error: Throwable) {
+                _uiState.value = _uiState.value.copy(batchProgress = null)
+                throw error
+            }
+            if (gate != null) {
+                _uiState.value = _uiState.value.copy(batchProgress = null)
+                return@launch reportFailure(gate)
             }
             val results = mutableListOf<Pair<String, Failure?>>()
             try {
@@ -814,7 +822,7 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
                     is CloneResult.Failed -> {
                         _cloneSheet.value = null
                         FailureCenter.report(context, step.failure, source.label,
-                            retry = if (step.failure.retryable()) ({ startClone(source) }) else null)
+                            retry = if (step.failure.retryable()) ownedRetry { startClone(source) } else null)
                     }
                     is CloneResult -> {
                         _cloneSheet.value = CloneSheetState.Finished(source, step)
@@ -870,7 +878,7 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
                     val failure = failed.first().second
                     val apps = failed.map { it.first }
                     FailureCenter.report(context, failure, apps.joinToString(", ") { it.label },
-                        retry = if (failure.retryable()) ({ retryCloneBatch(apps) }) else null)
+                        retry = if (failure.retryable()) ownedRetry { retryCloneBatch(apps) } else null)
                 }
             } finally {
                 _uiState.value = _uiState.value.copy(selectedPkgs = null, multiSelectDomain = null, batchProgress = null)
@@ -1058,9 +1066,10 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
             labelLocale = locale
             reloads.request(SpaceReloadRequest())
         }
-        viewModelScope.launch { stateRepo.refresh("space_resumed") }
+        stateRepo.requestFromScreen("space")
         // Space facts are a data class StateFlow: an unchanged state never re-emits, so launchability
-        // (an app may toggle its own launcher entry while away) must be re-read explicitly.
+        // (an app may toggle its own launcher entry while away) must be re-read explicitly. Through the
+        // serial reload queue, which never writes an interaction field.
         val dualUsers = _uiState.value.spaces.filter { it.kind == PrismSpaceKind.Dual }.mapTo(HashSet()) { it.userId }
         if (dualUsers.isNotEmpty()) reloads.request(SpaceReloadRequest(dualUsers, reason = "resume"))
     }

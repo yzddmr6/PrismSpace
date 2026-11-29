@@ -5,17 +5,19 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import androidx.activity.ComponentActivity
-import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import com.yzddmr6.prismspace.failure.Failure
 import com.yzddmr6.prismspace.failure.FailureAction
 import com.yzddmr6.prismspace.failure.FailureReason
 import com.yzddmr6.prismspace.failure.failureDetail
 import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.prism.compose.nav.AppLaunchSignals
-import com.yzddmr6.prismspace.prism.compose.vm.SettingsViewModel
+import com.yzddmr6.prismspace.prism.compose.nav.startShell
+import com.yzddmr6.prismspace.prism.compose.vm.openShizukuEntry
+import com.yzddmr6.prismspace.prism.compose.vm.shareDiagnostics
 import com.yzddmr6.prismspace.prism.compose.vm.prismResolver
-import com.yzddmr6.prismspace.MainActivity
 import com.yzddmr6.prismspace.prism.compose.space.SpaceActionRunner
 import com.yzddmr6.prismspace.prism.compose.space.SpaceLifecycleSignals
 import com.yzddmr6.prismspace.prism.compose.space.systemProfileSettingsIntent
@@ -40,11 +42,14 @@ enum class FailureHostKind {
  * on this host returns null and is not offered as a button.
  */
 fun failureDispatch(activity: Activity, host: FailureHostKind): (PendingFailure, FailureAction) -> (() -> Unit)? = { _, action ->
-    fun settings() = (activity as? ComponentActivity)?.let { ViewModelProvider(it)[SettingsViewModel::class.java] }
+    // App-level entries on the host's own lifecycle: a card never creates or keeps a screen's view model.
+    val scope = (activity as? LifecycleOwner)?.lifecycleScope
     val main = host != FailureHostKind.DualSpace
     when (action) {
         FailureAction.None, FailureAction.Retry, FailureAction.UnfreezeApp -> null
-        FailureAction.ExportDiagnostics -> if (main) settings()?.let { vm -> { vm.exportLogs(activity) } } else null
+        FailureAction.ExportDiagnostics -> if (main && scope != null) ({
+            scope.launch { shareDiagnostics(activity)?.let { FailureCenter.report(activity, it) } }
+        }) else null
         // The space's own next step: the primary action of its fresh state (one executor).
         FailureAction.CreateSpace, FailureAction.ReconnectSpace, FailureAction.RepairSpace,
         FailureAction.ResumeSpace, FailureAction.UnlockSpace ->
@@ -53,14 +58,13 @@ fun failureDispatch(activity: Activity, host: FailureHostKind): (PendingFailure,
             SpaceLifecycleSignals.requestDeletion(userId = null, recreateAfter = false)
             AppLaunchSignals.signalOpenRunMode()
         }) else null
-        FailureAction.OpenShizuku -> if (main) settings()?.let { vm -> { vm.handleShizukuAction() } } else null
-        // The Settings tab opens on its space section; from a standalone screen, back into the app shell first.
+        FailureAction.OpenShizuku -> if (main) ({ openShizukuEntry(activity); Unit }) else null
+        // The Settings tab opens on its space section; from a standalone screen, back into the app shell
+        // first, which asks for the tab in its own session.
         FailureAction.OpenSpaceSettings -> when (host) {
-            FailureHostKind.MainShell -> ({ AppLaunchSignals.signalOpenRunMode() })
+            FailureHostKind.MainShell -> ({ AppLaunchSignals.signalOpenRunMode(); Unit })
             FailureHostKind.MainStandalone -> ({
-                AppLaunchSignals.signalOpenRunMode()
-                activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-                activity.finish()
+                if (startShell(activity, openSettings = true)) activity.finish()
             })
             FailureHostKind.DualSpace -> null
         }

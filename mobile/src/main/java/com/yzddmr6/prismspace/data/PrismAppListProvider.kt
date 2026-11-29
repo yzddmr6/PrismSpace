@@ -3,11 +3,8 @@ package com.yzddmr6.prismspace.data
 import com.yzddmr6.prismspace.failure.Failure
 import com.yzddmr6.prismspace.failure.FailureReason
 import com.yzddmr6.prismspace.failure.record
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.Intent.EXTRA_USER
-import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES
@@ -110,14 +107,21 @@ class PrismAppListProvider : AppListProvider<PrismAppInfo>() {
 		Log.d(TAG, "Initializing monitor...")
 
 		mLauncherApps.registerCallback(mCallback, Handler(Looper.getMainLooper()))
+	}
 
-		context().registerReceiver(object : BroadcastReceiver() {
-			override fun onReceive(context: Context, intent: Intent) { @Suppress("DEPRECATION")
-				val profile = intent.getParcelableExtra<UserHandle>(EXTRA_USER) ?: return
-				Log.i(TAG, "Profile removed: ${profile.toId()}")
-				mPrismAppMap[profile]?.clear()
-			}
-		}, IntentFilter(Intent.ACTION_MANAGED_PROFILE_REMOVED))
+	/**
+	 * Drops everything cached for [userId]: its package list and the facts of its last snapshot. Called by
+	 * the space state source only (the space went away, or became usable again), never by a screen; the
+	 * next read loads the profile afresh.
+	 */
+	fun forgetProfile(userId: Int) {
+		val profile = UserHandles.of(userId)
+		Log.i(TAG, "Forget cached apps of profile $userId")
+		mPrismAppMap.remove(profile)
+		mPolicyHidden.remove(profile)
+		mPolicyEnabled.remove(profile)
+		mLauncherEntries.remove(profile)
+		mEntryActions.remove(profile)
 	}
 
 	private fun refresh(profile: UserHandle): LoadedProfileApps {

@@ -206,4 +206,21 @@ class TransferSheetReducerTest {
         assertEquals(1, result.sent)
         assertTrue(result.shareItems.isEmpty())
     }
+
+    // U8: the gate follows the space state while Confirm shows.
+    @Test fun gateFollowsTheSpaceWhileConfirmShows() {
+        val paused = Failure(FailureReason.SpacePaused, "xfer.send")
+        val blocked = reduce(SheetEvent.Started, SheetEvent.Planned(BatchPlan.Ready(request(1)), external = true, gateFailure = paused))
+        assertEquals(paused, (blocked as TransferSheetState.Confirm).gateFailure)
+        val resumed = TransferSheetReducer.reduce(blocked, SheetEvent.GateChanged(null)) as TransferSheetState.Confirm
+        assertNull(resumed.gateFailure)
+        // Send is accepted now.
+        assertTrue(TransferSheetReducer.reduce(resumed, SheetEvent.SendConfirmed) is TransferSheetState.Progress)
+    }
+
+    @Test fun gateChangesOutsideConfirmChangeNothing() {
+        val progress = reduce(SheetEvent.Started, SheetEvent.Planned(BatchPlan.Ready(request(2)), external = false))
+        assertEquals(progress, TransferSheetReducer.reduce(progress, SheetEvent.GateChanged(null)))
+        assertNull(TransferSheetReducer.reduce(null, SheetEvent.GateChanged(null)))
+    }
 }

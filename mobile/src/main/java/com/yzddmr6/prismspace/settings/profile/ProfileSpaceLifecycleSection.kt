@@ -131,7 +131,13 @@ private fun ProfileSelfDelete() {
     var showFinal by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var cloneCount by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(Unit) { cloneCount = withContext(Dispatchers.IO) { localCloneCount(context) } }
+    // Counted when the warning opens, the moment the number is shown: an install finished on this same
+    // page since it was composed is included (not a count read once at composition).
+    LaunchedEffect(showWarning) {
+        if (!showWarning) return@LaunchedEffect
+        cloneCount = null
+        cloneCount = withContext(Dispatchers.IO) { localCloneCount(context) }
+    }
     GroupCard(title = stringResource(R.string.lz_set_group_danger)) {
         ActionRow(
             title = stringResource(R.string.lz_pf_delete_title),

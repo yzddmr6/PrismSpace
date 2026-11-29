@@ -68,10 +68,15 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.update
+import com.yzddmr6.prismspace.prism.failure.FailureRetry
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import rikka.shizuku.Shizuku
 
 // ---------------------------------------------------------------------------
 // Pure UI model — Android-free, fully unit-testable
@@ -96,9 +101,6 @@ data class SettingsUiModel(
     val normalMode: SettingsModeRow,
     val shizukuAdbMode: SettingsModeRow,
     val rootMode: SettingsModeRow,
-    // Feedback message shown below the screen (e.g. snapshot result)
-    val feedbackMessage: String? = null,
-    val feedbackIsError: Boolean = false,
     val spaceFreezeState: SpaceFreezeState = SpaceFreezeState.Unknown,
     // Real aggregated dual-space usability (locked / bridge-down drive the 暂停所有分身 switch's
     // disabled reason) and the clone count used by the danger-zone delete confirmation.
@@ -128,6 +130,18 @@ data class SettingsUiModel(
 ) {
     val spaceSuspended: Boolean get() = spaceFreezeState == SpaceFreezeState.Frozen
 }
+
+/**
+ * The user's selected mode is persisted intent with one source of its own: it is overlaid on every
+ * render, so a facts build that read the previous choice can never show the old mode as selected.
+ */
+internal fun SettingsUiModel.withSelectedMode(mode: PrismMode): SettingsUiModel = copy(
+    selectedMode = mode,
+    normalMode = normalMode.copy(isActive = mode == PrismMode.Normal),
+    shizukuAdbMode = shizukuAdbMode.copy(isActive = mode == PrismMode.Shizuku),
+    rootMode = rootMode.copy(isActive = mode == PrismMode.Root),
+    inventoryOffered = mode != PrismMode.Normal,
+)
 
 // ---------------------------------------------------------------------------
 // Pure mapper — maps raw flags + PrismSettingsModeState to SettingsUiModel.
@@ -288,11 +302,8 @@ private fun spaceKindLabel(kind: UserKind): Int = when (kind) {
 // ViewModel backing the Settings screen.
 // ---------------------------------------------------------------------------
 
-private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
-private const val SHIZUKU_PERMISSION_REQUEST = 1601
 private const val PRISM_PROBE_PACKAGE = "com.yzddmr6.prismprobe"
 private const val PRISM_PROBE_NAME = "PrismProbe"
-private const val SHIZUKU_NAME = "Shizuku"
 private const val SUSPEND_OPERATION = "space.set_all_frozen"
 private const val DELETE_OPERATION = "space.delete"
 
@@ -305,51 +316,67 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val stateRepo: SpaceStateRepository by lazy { SpaceStateRepository(getApplication()) }
     private val capRepo: CapabilityRepository by lazy { CapabilityRepositoryProvider.get(getApplication()) }
 
-    /** Rebuilt from fact snapshots; never carries user-interaction state (see [deletion], [inventoryRunning]). */
-    private val _uiState = MutableStateFlow<SettingsUiModel?>(null)
-    /** Written only by the user-action methods, so an overlapping snapshot rebuild cannot restore an old value. */
+    // Selected mode is owned by CapabilityRepository and shared with Home: the one source of the user's choice.
+    val selectedMode: StateFlow<PrismMode> get() = capRepo.selectedMode
+
+    /**
+     * The fact part: derived from the space state source, the dual space's package changes, the
+     * selected mode and capability re-checks, built off-main by mapLatest (an older, slower build can
+     * never land after a newer one). It never carries an interaction field.
+     */
+    private val capabilityChecks = MutableStateFlow(0)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val facts: StateFlow<SettingsUiModel?> = combine(
+        stateRepo.state, capRepo.selectedMode, packageChanges(spaceRepo), capabilityChecks,
+    ) { snapshot, _, _, _ -> snapshot }
+        .transformLatest { snapshot ->
+            suspend fun build() = when (snapshot) {
+                SpaceSnapshot.Loading -> null
+                is SpaceSnapshot.Failed -> withContext(Dispatchers.IO) { buildUnavailableUiModel(snapshot) }
+                is SpaceSnapshot.Loaded -> withContext(Dispatchers.IO) { buildUiModel(snapshot.state) }
+            }
+            emit(build())
+            // A Root check is valid only until it lapses: at that moment the facts are rebuilt (shown
+            // as not checked), not left saying "enabled" until the next unrelated refresh.
+            capRepo.runtimeSnapshot().rootReadinessLapsesInMs?.let { lapse ->
+                delay(lapse.coerceAtLeast(0) + 50)
+                emit(build())
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The interaction part: each written only by the user-action methods and their direct follow-ups. */
     private val deletion = MutableStateFlow(DeletionFlow.Idle)
     private val inventoryRunning = MutableStateFlow(false)
-    val uiState: StateFlow<SettingsUiModel?> = combine(_uiState, deletion, inventoryRunning) { model, flow, inventory ->
-        model?.copy(deletionPrompt = flow.prompt, deleteFinalStep = flow.finalStep, deleting = flow.deleting, inventoryRunning = inventory)
+    private val updateInfo = MutableStateFlow<UpdateInfo?>(null)
+    private var deletionPlanning: Job? = null
+    private var deletionRequests = 0L
+    private var updateCheck: Job? = null
+    private var spaceFreezing: Job? = null
+
+    val uiState: StateFlow<SettingsUiModel?> = combine(facts, capRepo.selectedMode, deletion, inventoryRunning, updateInfo) {
+            model, mode, flow, inventory, update ->
+        model?.withSelectedMode(mode)?.copy(
+            deletionPrompt = flow.prompt, deleteFinalStep = flow.finalStep, deleting = flow.deleting,
+            inventoryRunning = inventory, updateInfo = update,
+        )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private fun onDeletion(event: DeletionEvent) {
         val before = deletion.value
         val after = before.reduce(event)
         deletion.value = after
-        if (before != after) DiagnosticLog.i(TAG, "delete flow event=${event.javaClass.simpleName} prompt=${after.prompt?.route} final=${after.finalStep} deleting=${after.deleting}")
-    }
-
-    // Selected mode is owned by CapabilityRepository and shared with Home.
-    val selectedMode: StateFlow<PrismMode> get() = capRepo.selectedMode
-
-    init {
-        viewModelScope.launch {
-            stateRepo.state.collectLatest { snapshot ->
-                when (snapshot) {
-                    SpaceSnapshot.Loading -> _uiState.value = null
-                    is SpaceSnapshot.Failed -> {
-                        _uiState.value = withContext(Dispatchers.IO) { buildUnavailableUiModel(snapshot) }
-                    }
-                    is SpaceSnapshot.Loaded -> {
-                        _uiState.value = withContext(Dispatchers.IO) { buildUiModel(snapshot.state) }
-                    }
-                }
-            }
-        }
+        if (before != after) DiagnosticLog.i(TAG, "delete flow event=${event.javaClass.simpleName} prompt=${after.prompt?.route} final=${after.finalStep} deleting=${after.deleting} planning=${after.planning}")
     }
 
     // ---------------------------------------------------------------------------
     // Capability refresh
     // ---------------------------------------------------------------------------
 
+    /** Re-check capabilities and ask the state source for fresh facts; the facts flow re-renders. */
     fun refreshCapabilities() {
-        viewModelScope.launch {
-            stateRepo.refresh("settings_explicit")
-            val state = (stateRepo.state.value as? SpaceSnapshot.Loaded)?.state ?: return@launch
-            _uiState.value = withContext(Dispatchers.IO) { buildUiModel(state) }
-        }
+        capabilityChecks.update { it + 1 }
+        stateRepo.requestFromScreen("settings")
     }
 
     // ---------------------------------------------------------------------------
@@ -363,14 +390,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
      *   Refresh → refreshCapabilities()
      */
     fun handleShizukuAction() {
-        val available = isShizukuAvailable()
-        val authorized = isShizukuAuthorized()
-        val action = SettingsActionPlanner.shizukuAction(available, authorized)
-        when (action) {
-            com.yzddmr6.prismspace.prism.model.ShizukuSettingsAction.OpenManager -> openShizukuManager()
-            com.yzddmr6.prismspace.prism.model.ShizukuSettingsAction.RequestPermission -> requestShizukuPermission()
-            com.yzddmr6.prismspace.prism.model.ShizukuSettingsAction.Refresh -> refreshCapabilities()
-        }
+        if (openShizukuEntry(getApplication()) == com.yzddmr6.prismspace.prism.model.ShizukuSettingsAction.Refresh) refreshCapabilities()
     }
 
     // ---------------------------------------------------------------------------
@@ -393,11 +413,12 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
      * The manual check always runs; the automatic home-page check shares the same UpdateChecker.
      */
     fun checkForUpdate() {
+        if (updateCheck?.isActive == true) return
         setFeedback(str(R.string.lz_setvm_update_checking), isError = false)
-        viewModelScope.launch {
+        updateCheck = viewModelScope.launch {
             when (val decision = UpdateChecker.check(getApplication(), force = true)) {
-                is UpdateDecision.Prompt ->
-                    _uiState.value = _uiState.value?.copy(updateInfo = decision.info)
+                // An interaction field of its own: a facts rebuild can neither drop nor bring it back.
+                is UpdateDecision.Prompt -> updateInfo.value = decision.info
                 UpdateDecision.NoPrompt ->
                     setFeedback(str(R.string.lz_setvm_update_latest, UpdateChecker.currentVersion(getApplication())), isError = false)
                 UpdateDecision.Unavailable ->
@@ -408,8 +429,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Dismiss the update dialog (用户点「稍后」): the same version never prompts again automatically. */
     fun dismissUpdate() {
-        _uiState.value?.updateInfo?.let { UpdateChecker.markDismissed(getApplication(), it.version) }
-        _uiState.value = _uiState.value?.copy(updateInfo = null)
+        updateInfo.value?.let { UpdateChecker.markDismissed(getApplication(), it.version) }
+        updateInfo.value = null
     }
 
     fun checkShizuku(): Boolean {
@@ -469,7 +490,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     // The package list is sourced via SpaceRepository.
     // ---------------------------------------------------------------------------
     fun suspendSpace(suspend: Boolean) {
-        viewModelScope.launch {
+        // Not re-entrant: a second toggle while one runs does nothing (it would act on every clone twice).
+        if (spaceFreezing?.isActive == true) return
+        spaceFreezing = viewModelScope.launch {
             val context: Context = getApplication()
             val result: SuspendResult = withContext(Dispatchers.IO) {
                 try {
@@ -545,33 +568,36 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     // The space section: the primary action, the inventory and the deletion ladder.
     // ---------------------------------------------------------------------------
 
+
     /** The "my dual space" row: the shared executor runs the primary action of the fresh state. */
     fun runPrimaryAction(context: Context) {
-        SpaceActionRunner.run(context, _uiState.value?.spaceAction)
+        SpaceActionRunner.run(context, facts.value?.spaceAction)
     }
 
     /** 「检查全部空间」: only on this tap, in Root / Shizuku mode, through the selected mode's channel. */
     fun checkAllSpaces() {
-        val current = _uiState.value ?: return
+        val current = facts.value ?: return
         if (inventoryRunning.value || !current.inventoryOffered) return
         inventoryRunning.value = true
         viewModelScope.launch {
-            when (val result = SpaceInventoryReader.read(getApplication())) {
-                is InventoryResult.Read -> {
-                    // New owner facts may change the primary's action (e.g. a half-created space).
-                    stateRepo.refresh("inventory")
-                    val catalog = withContext(Dispatchers.IO) { currentSpaceCatalog(getApplication()) }
-                    setFeedback(
-                        str(R.string.lz_set_inventory_done,
-                            catalog.count { it.category == SpaceCategory.Leftover },
-                            catalog.count { it.category == SpaceCategory.Other }),
-                        isError = false,
-                    )
+            try {
+                when (val result = SpaceInventoryReader.read(getApplication())) {
+                    is InventoryResult.Read -> {
+                        // The summary counts the catalogue of a classification that includes the new owner facts.
+                        stateRepo.refresh("inventory")
+                        val catalog = withContext(Dispatchers.IO) { currentSpaceCatalog(getApplication()) }
+                        setFeedback(
+                            str(R.string.lz_set_inventory_done,
+                                catalog.count { it.category == SpaceCategory.Leftover },
+                                catalog.count { it.category == SpaceCategory.Other }),
+                            isError = false,
+                        )
+                    }
+                    is InventoryResult.Failed -> reportFailure(result.failure)
                 }
-                is InventoryResult.Failed -> reportFailure(result.failure)
+            } finally {
+                inventoryRunning.value = false
             }
-            inventoryRunning.value = false
-            refreshCapabilities()
         }
     }
 
@@ -579,45 +605,55 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
      * Starts deleting a space ([userId] null = the dual space): fresh facts, then the plan, and only
      * then the route's own presentation — the destructive two-step confirmation for routes that
      * delete on confirmation, the in-space sheet, or the system-settings failure. Out-of-scope
-     * targets get nothing.
+     * targets get nothing. The planning belongs to this request: dismissing (or leaving the screen)
+     * cancels it, and a plan that still arrives for it is dropped by the flow.
      */
     fun requestDeletion(userId: Int?, recreateAfter: Boolean = false) {
         if (deletion.value.deleting) return
-        viewModelScope.launch {
+        deletionPlanning?.cancel()
+        val request = ++deletionRequests
+        onDeletion(DeletionEvent.Requested(request))
+        deletionPlanning = viewModelScope.launch {
+            fun stillPlanning() = deletion.value.planning == request
             if (!stateRepo.refresh("settings_delete_plan")) {
-                reportFailure(Failure(FailureReason.SpaceStateUnknown, DELETE_OPERATION, "refresh failed"))
+                if (stillPlanning()) {
+                    onDeletion(DeletionEvent.Dismiss)
+                    reportFailure(Failure(FailureReason.SpaceStateUnknown, DELETE_OPERATION, "refresh failed"))
+                }
                 return@launch
             }
             val catalog = withContext(Dispatchers.IO) { currentSpaceCatalog(getApplication()) }
+            if (!stillPlanning()) return@launch
             val target = catalog.firstOrNull { if (userId == null) it.category == SpaceCategory.Mine else it.userId == userId }
             if (target == null) {
+                onDeletion(DeletionEvent.Dismiss)
                 reportFailure(Failure(FailureReason.SpaceMissing, DELETE_OPERATION, "no target user=$userId"))
                 return@launch
             }
             val plan = planDeletion(target, capRepo.selectedMode.value)
             DiagnosticLog.i(TAG, "delete plan user=${target.userId} category=${target.category} scope=${target.scope} plan=$plan")
             when (plan) {
-                DeletionPlan.NotOffered -> Unit
-                is DeletionPlan.Use -> presentDeletion(target, plan.route, recreateAfter, previous = null)
+                DeletionPlan.NotOffered -> onDeletion(DeletionEvent.Dismiss)
+                is DeletionPlan.Use -> if (plan.route == DeletionRoute.SystemSettings) {
+                    onDeletion(DeletionEvent.Dismiss)
+                    reportSystemSettingsRoute(target)
+                } else onDeletion(DeletionEvent.Planned(request, DeletionPrompt(target, plan.route, recreateAfter)))
             }
         }
     }
 
-    private fun presentDeletion(target: KnownSpace, route: DeletionRoute, recreateAfter: Boolean, previous: Failure?) {
-        previous?.let { reportFailure(it) }
-        if (route == DeletionRoute.SystemSettings) {
-            onDeletion(DeletionEvent.Dismiss)
-            reportFailure(Failure(FailureReason.DeleteNeedsSystemSettings, DELETE_OPERATION, "route=system_settings scope=${target.scope}", target.userId))
-            return
-        }
-        onDeletion(DeletionEvent.Planned(DeletionPrompt(target, route, recreateAfter)))
-    }
+    private fun reportSystemSettingsRoute(target: KnownSpace) =
+        reportFailure(Failure(FailureReason.DeleteNeedsSystemSettings, DELETE_OPERATION, "route=system_settings scope=${target.scope}", target.userId))
 
     /** First confirmation accepted: show the final one. */
     fun continueDeletion() = onDeletion(DeletionEvent.Continue)
 
-    /** Cancelled, dismissed, or the Settings screen left: the prompt is gone for good. */
-    fun dismissDeletion() = onDeletion(DeletionEvent.Dismiss)
+    /** Cancelled, dismissed, or the Settings screen left: the prompt (or the plan being computed) is gone for good. */
+    fun dismissDeletion() {
+        deletionPlanning?.cancel()
+        deletionPlanning = null
+        onDeletion(DeletionEvent.Dismiss)
+    }
 
     /** Route 3: open PrismSpace inside the target space, where the user confirms the deletion. */
     fun openDeletionInSpace() {
@@ -639,20 +675,27 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val outcome = try {
                 SpaceDeletionCoordinator.delete(getApplication(), prompt.target, capRepo.selectedMode.value)
-            } finally {
-                onDeletion(DeletionEvent.Finished)
+            } catch (error: Throwable) {
+                onDeletion(DeletionEvent.Finished())
+                throw error
             }
+            (outcome as? DeletionOutcome.InsideSpace)?.previous?.let { reportFailure(it) }
+            (outcome as? DeletionOutcome.SystemSettings)?.previous?.let { reportFailure(it) }
+            // A route that removed nothing hands over to the next route's own presentation.
+            val next = (outcome as? DeletionOutcome.InsideSpace)?.let { prompt.copy(route = DeletionRoute.InsideSpace) }
+            onDeletion(DeletionEvent.Finished(next))
             when (outcome) {
                 DeletionOutcome.Deleted -> {
                     // Pending-install markers target a space that no longer exists — clear them so the
                     // home todo card and the main-space rows stop offering 待安装 for a deleted space.
+                    // (A space deleted outside the app is handled by the entries' space identity.)
                     if (prompt.target.category == SpaceCategory.Mine) ClonePreparationStore.clear(getApplication())
                     setFeedback(str(R.string.lz_vm_delete_success), isError = false)
                     if (prompt.recreateAfter) SetupFlow.open(activity ?: getApplication())
                 }
                 is DeletionOutcome.Failed -> reportFailure(outcome.failure)
-                is DeletionOutcome.InsideSpace -> presentDeletion(prompt.target, DeletionRoute.InsideSpace, prompt.recreateAfter, outcome.previous)
-                is DeletionOutcome.SystemSettings -> presentDeletion(prompt.target, DeletionRoute.SystemSettings, prompt.recreateAfter, outcome.previous)
+                is DeletionOutcome.InsideSpace -> Unit
+                is DeletionOutcome.SystemSettings -> reportSystemSettingsRoute(prompt.target)
             }
             refreshCapabilities()
         }
@@ -660,18 +703,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun exportLogs(context: Context) {
         viewModelScope.launch {
-            setFeedback(str(R.string.lz_setvm_sharing_report), isError = false)
-            try {
-                val (fileName, intent) = DiagnosticsExporter.buildShare(
-                    context,
-                    subject = str(R.string.lz_setvm_report_subject),
-                    attachedText = { name -> str(R.string.lz_setvm_report_attached, name) },
-                )
-                DiagnosticsExporter.launchShare(context, str(R.string.lz_setvm_report_subject), intent)
-                DiagnosticLog.i(TAG, "diagnostic export share sheet opened file=$fileName")
-            } catch (e: Exception) {
-                reportFailure(Failure(FailureReason.DiagnosticsUnavailable, "diagnostics.export", e.failureDetail()), retry = { exportLogs(context) })
-            }
+            shareDiagnostics(context)?.let { reportFailure(it, retry = { exportLogs(getApplication()) }) }
         }
     }
 
@@ -727,7 +759,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             res = prismResolver(context),
         )
 
-        val current = _uiState.value
         // Pass the configured mode so isActive always reflects the user's choice.
         val result = mapSettingsUiModel(
             profileOwner = profileOwner,
@@ -759,8 +790,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             spaceRepo.appsSnapshot(dual).takeIf { it.complete }?.apps?.count { it.isCountedClone(context.packageName) }
         }.getOrNull()
         return result.copy(
-            feedbackMessage = current?.feedbackMessage,
-            feedbackIsError = current?.feedbackIsError ?: false,
             spaceFreezeState = freezeState,
             spaceUsability = usability,
             cloneCount = cloneCount,
@@ -807,65 +836,21 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    // Launch the Shizuku manager if installed.
-    private fun openShizukuManager() {
-        val context: Context = getApplication()
-        val intent = context.packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE)
-        if (intent == null) {
-            reportFailure(Failure(FailureReason.ExternalAppUnavailable, "settings.open_shizuku", "not installed"), subject = SHIZUKU_NAME)
-            return
-        }
-        try {
-            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (e: android.content.ActivityNotFoundException) {
-            reportFailure(Failure(FailureReason.ExternalAppUnavailable, "settings.open_shizuku", e.failureDetail()), subject = SHIZUKU_NAME)
-        }
-    }
-
-    // Request Shizuku permission in-process.
-    private fun requestShizukuPermission() {
-        try {
-            Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST)
-            setFeedback(str(R.string.lz_setvm_shizuku_permission_requested), isError = false)
-        } catch (e: RuntimeException) {
-            // The request itself did not reach Shizuku's service.
-            reportFailure(Failure(FailureReason.ShizukuNoResponse, "settings.request_shizuku_permission", e.failureDetail()))
-        }
-    }
-
-    /** Clears the feedback message after it has been shown (called by the UI layer). */
-    fun clearFeedback() {
-        val current = _uiState.value ?: return
-        _uiState.value = current.copy(feedbackMessage = null, feedbackIsError = false)
-    }
-
     /** Locale-aware string resolution following the user's in-app language override. */
     private fun str(resId: Int, vararg args: Any): String =
         PrismLocale.wrap(getApplication()).getString(resId, *args)
 
-    /** Failures go through the one presenter and its persistent carrier; [setFeedback] is for progress and success. */
+    /**
+     * Failures go through the one presenter and its persistent carrier; [setFeedback] is for progress
+     * and success. A retry runs on this view model and leaves the card when the view model ends.
+     */
     private fun reportFailure(failure: Failure, subject: String? = null, retry: (() -> Unit)? = null) {
-        FailureCenter.report(getApplication(), failure, subject, retry = retry)
+        FailureCenter.report(getApplication(), failure, subject,
+            retry = retry?.let { FailureRetry(viewModelScope.coroutineContext.job, it) })
     }
 
+    /** Progress and success sentences: the app's one feedback channel (no copy kept in the screen state). */
     private fun setFeedback(message: String, isError: Boolean) {
-        val current = _uiState.value
-        if (current != null) {
-            _uiState.value = current.copy(feedbackMessage = message, feedbackIsError = isError)
-        } else {
-            // state not yet loaded; create a minimal placeholder — level Neutral, never green
-            // for an unknown state.
-            _uiState.value = SettingsUiModel(
-                modeTitle = "", modeBody = "", level = PrismLevel.Neutral,
-                profileOwnerReady = false,
-                normalMode = SettingsModeRow("", null, "", false),
-                shizukuAdbMode = SettingsModeRow("", null, "", false),
-                rootMode = SettingsModeRow("", null, "", false),
-                feedbackMessage = message,
-                feedbackIsError = isError,
-                selectedMode = capRepo.selectedMode.value,
-            )
-        }
         AppFeedbackBus.emit(ActionFeedback(message, isError))
     }
 
