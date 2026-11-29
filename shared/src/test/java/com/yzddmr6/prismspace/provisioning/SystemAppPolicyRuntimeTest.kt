@@ -20,9 +20,14 @@ class SystemAppPolicyRuntimeTest {
         private val enableable: Set<String>,
         /** Packages the platform refuses to suspend (HyperOS contacts). */
         private val unsuspendable: Set<String> = emptySet(),
+        /** Packages whose state read is refused (SecurityException). */
+        val unreadable: MutableSet<String> = mutableSetOf(),
     ) : SystemAppStatePort {
         var writes = 0
-        override fun state(pkg: String) = device[pkg]
+        override fun state(pkg: String): PackageState? {
+            if (pkg in unreadable) throw SecurityException("state of $pkg refused")
+            return device[pkg]
+        }
         override fun enable(pkg: String): Boolean {
             writes++
             if (pkg !in enableable) return false
@@ -43,6 +48,7 @@ class SystemAppPolicyRuntimeTest {
     private val system = setOf(CAMERA, CONTACTS, BROWSER, MMS, SETTINGS, IME, PROVIDER, GMS)
     private val logs = ArrayList<String>()
     private var entryActions: Map<String, String> = emptyMap()
+    private var exempt: Set<String>? = setOf(IME)
 
     private fun engine(port: FakePort, persistence: SystemAppPolicyPersistence) = SystemAppPolicyEngine(
         persistence = persistence,
@@ -53,7 +59,7 @@ class SystemAppPolicyRuntimeTest {
                     PackageFact(pkg, isSystem = true, hasLauncherEntry = pkg in launcher, installed = port.device[pkg]?.installed == true)
                 },
                 critical = setOf(SETTINGS, GMS),
-                exempt = setOf(IME),
+                exempt = exempt,
                 enabledLauncherPackages = launcher,
                 entryActions = entryActions,
             )
@@ -207,6 +213,39 @@ class SystemAppPolicyRuntimeTest {
         assertEquals(visible(), device[GMS])
         assertEquals(1, port.writes)     // The GMS unsuspend.
         assertTrue(logs.any { it == "policy_seed u=22 enabled=3 disabled=1" })
+    }
+
+    /** F8: an unreadable input method list hides nothing (the keyboard stays) and forgets no decision. */
+    @Test fun anUnreadableInputMethodListHidesNothing() {
+        val port = FakePort(freshDevice(), system)
+        val store = InMemorySystemAppPolicyPersistence()
+        exempt = null
+        engine(port, store).converge(ConvergeReason.Provision, provisionState = 0)
+        assertEquals(visible(), port.device[IME])
+        assertEquals(visible(), port.device[CAMERA])
+        assertEquals(visible(), port.device[GMS])     // critical packages still converge to available
+
+        exempt = setOf(IME)
+        engine(port, store).converge(ConvergeReason.Incremental, provisionState = 15)
+        assertEquals(visible(), port.device[IME])      // exempt once known
+        assertEquals(removed(), port.device[CAMERA])   // and the withheld target applies now
+    }
+
+    /** F9: seeding an existing space never hides a package whose current state could not be read. */
+    @Test fun seedingLeavesAnUnreadablePackageAloneUntilItCanBeRead() {
+        val port = FakePort(mutableMapOf(CAMERA to visible(), MMS to visible(), SETTINGS to visible(), IME to visible()), system)
+        port.unreadable += CAMERA
+        val store = InMemorySystemAppPolicyPersistence()
+        engine(port, store).converge(ConvergeReason.Incremental, provisionState = 13)
+        assertEquals(visible(), port.device[CAMERA])
+        assertNull("seeding is unfinished while a state is unreadable", store.read().status)
+        assertEquals(SystemAppOverride.Enabled, store.read().overrides[MMS])
+
+        port.unreadable.clear()
+        engine(port, store).converge(ConvergeReason.Incremental, provisionState = 13)
+        assertEquals(visible(), port.device[CAMERA])   // seeded as the user had it: visible stays visible
+        assertEquals(SelectionStatus.Deferred, store.read().status)
+        assertEquals(SystemAppOverride.Enabled, store.read().overrides[CAMERA])
     }
 
     @Test fun deferOnlyEndsAPendingPrompt() {

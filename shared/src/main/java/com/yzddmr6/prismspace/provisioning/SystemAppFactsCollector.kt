@@ -11,13 +11,15 @@ import android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS
 import android.content.pm.PackageManager.MATCH_SYSTEM_ONLY
 import android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES
 import android.view.inputmethod.InputMethodManager
+import com.yzddmr6.prismspace.analytics.DiagnosticLog
 import com.yzddmr6.prismspace.util.ProfileUser
 
 /** Everything the policy needs to know about the platform, collected once per pass. */
 data class SystemAppFacts(
     val facts: List<PackageFact>,
     val critical: Set<String>,
-    val exempt: Set<String>,
+    /** System input method packages; null when the input method list could not be read. */
+    val exempt: Set<String>?,
     /** Packages with an *enabled* launcher entry (launchability scope, hidden packages included). */
     val enabledLauncherPackages: Set<String>,
     /**
@@ -62,12 +64,13 @@ val SYSTEM_ENTRY_ACTIONS: List<String> = listOf(android.provider.Settings.ACTION
             } catch (e: PackageManager.NameNotFoundException) { null }
             if (info != null) facts += info.toFact(policyLauncher)
         }
-        // 4. System input methods are exempt, same scope as the retired AOSP-derived task.
+        // 4. System input methods are exempt, same scope as the retired AOSP-derived task. An
+        //    unreadable list is unknown (null), never "no input methods": that would hide the keyboard.
         val exempt = runCatching {
-            context.getSystemService(InputMethodManager::class.java)?.inputMethodList.orEmpty()
+            context.getSystemService(InputMethodManager::class.java)!!.inputMethodList
                 .filter { it.serviceInfo.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0 }
                 .mapTo(HashSet()) { it.packageName }
-        }.getOrDefault(emptySet())
+        }.onFailure { DiagnosticLog.w(TAG, "input method list unavailable; nothing is hidden this pass", it) }.getOrNull()
         val critical = SystemAppsManager.detectCriticalSystemPackages(pm)
         return SystemAppFacts(
             facts = facts,
@@ -99,6 +102,8 @@ val SYSTEM_ENTRY_ACTIONS: List<String> = listOf(android.provider.Settings.ACTION
         }
         return entryActions
     }
+
+    private const val TAG = "Prism.SysAppFacts"
 
     private fun ApplicationInfo.toFact(launcherPackages: Set<String>) = PackageFact(
         pkg = packageName,

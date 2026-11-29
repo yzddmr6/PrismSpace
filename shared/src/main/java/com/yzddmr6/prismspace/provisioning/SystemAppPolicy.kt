@@ -22,10 +22,14 @@ data class PolicyInputs(
     val defaultSet: Set<String>,
     /** Critical packages (PR-A invariant): always enabled, unhidden and unsuspended. */
     val criticalSet: Set<String>,
-    /** System input methods: never hidden or suspended by the policy, and never forced on. */
-    val exemptSet: Set<String>,
+    /** System input methods: never hidden or suspended by the policy, and never forced on. Null when
+     *  the input method list could not be read: then no package may be made unavailable this pass. */
+    val exemptSet: Set<String>?,
     val overrides: Map<String, SystemAppOverride>,
     val facts: List<PackageFact>,
+    /** Packages whose current state could not be read while seeding an existing space: never made
+     *  unavailable until a later pass can read them. */
+    val undecided: Set<String>,
 )
 
 data class TargetState(val enabled: Boolean, val hidden: Boolean, val suspended: Boolean) {
@@ -48,7 +52,12 @@ fun TargetState.kind(): SystemAppTarget =
  */
 object SystemAppPolicy {
 
-    /** Only packages the policy manages are returned; an absent package means "do not touch". */
+    /**
+     * Only packages the policy manages are returned; an absent package means "do not touch".
+     * An unavailable target is withheld (not returned) while an input it depends on is unknown
+     * ([PolicyInputs.exemptSet] null, or the package in [PolicyInputs.undecided]): hiding is the one
+     * destructive direction, so it is only ever taken on definite facts.
+     */
     fun evaluate(inputs: PolicyInputs): Map<String, TargetState> {
         val facts = inputs.facts.associateBy(PackageFact::pkg)
         val candidates = LinkedHashSet<String>().apply {
@@ -63,7 +72,7 @@ object SystemAppPolicy {
             val target = when {
                 pkg in inputs.criticalSet -> TargetState.AVAILABLE                                      // R1
                 fact != null && !fact.isSystem -> null                                                  // R2
-                pkg in inputs.exemptSet -> null                                                         // R3
+                inputs.exemptSet?.contains(pkg) == true -> null                                         // R3
                 inputs.overrides[pkg] == SystemAppOverride.Disabled ->                                  // R4
                     if (fact?.installed == true) TargetState.UNAVAILABLE else null
                 inputs.overrides[pkg] == SystemAppOverride.Enabled -> TargetState.AVAILABLE             // R5
@@ -72,7 +81,8 @@ object SystemAppPolicy {
                     TargetState.UNAVAILABLE
                 else -> null                                                                            // R8
             }
-            if (target != null) result[pkg] = target
+            val withheld = target == TargetState.UNAVAILABLE && (inputs.exemptSet == null || pkg in inputs.undecided)
+            if (target != null && !withheld) result[pkg] = target
         }
         return result
     }
