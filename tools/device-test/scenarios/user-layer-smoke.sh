@@ -253,18 +253,27 @@ record_user_facts() {
 
 # --- UI helpers ----------------------------------------------------------------------------
 
+prism_navigation_shown() { ui_has "$1" "last:text=$(L nav_settings)"; }
+
+# Waits for PrismSpace's bottom navigation, answering a notification-permission prompt
+# (the dual-space PrismSpace may raise one over the main space) the way a user would.
+wait_prism_navigation() {
+  ui_drive_until "$1" "$2" prism_navigation_shown \
+    "text~=$(L notification_prompt) -> text=$(L notification_deny)"
+}
+
 # Starts PrismSpace in the main space from a clean task (as after swiping it away) and
 # waits for the bottom navigation.
 open_prism_fresh() {
   device_adb shell "am force-stop --user 0 $PRISM_PACKAGE" >/dev/null || return 1
   device_adb shell "am start --user 0 -W -n $MAIN_COMPONENT" >/dev/null || return 1
-  ui_wait_for 30 "last:text=$(L nav_settings)" launched
+  wait_prism_navigation 30 launched
 }
 
 # Brings the existing PrismSpace task of the main space back to the front (recents).
 return_to_prism() {
   device_adb shell "am start --user 0 -n $MAIN_COMPONENT" >/dev/null 2>&1
-  ui_wait_for 20 "last:text=$(L nav_settings)" returned
+  wait_prism_navigation 20 returned
 }
 
 focus_is() {
