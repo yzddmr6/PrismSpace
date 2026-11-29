@@ -111,29 +111,7 @@ class ProvisioningPathConsolidationTest {
         )
     }
 
-    @Test fun `all deletion entrances use the same pure route decision`() {
-        fun facts(
-            current: Int = 0,
-            owned: Boolean = true,
-            healthy: Boolean = true,
-            mode: com.yzddmr6.prismspace.prism.compose.vm.PrismMode = com.yzddmr6.prismspace.prism.compose.vm.PrismMode.Normal,
-            rootReady: Boolean = false,
-        ) = SpaceDeletionFacts(current, 22, owned, healthy, mode, rootReady)
-
-        assertEquals(SpaceDeletionRoute.Self, deletionRoute(facts(current = 22)))
-        assertEquals(SpaceDeletionRoute.Root, deletionRoute(facts(
-            mode = com.yzddmr6.prismspace.prism.compose.vm.PrismMode.Root,
-            rootReady = true,
-        )))
-        assertEquals(SpaceDeletionRoute.Bridge, deletionRoute(facts(
-            mode = com.yzddmr6.prismspace.prism.compose.vm.PrismMode.Root,
-            rootReady = false,
-        )))
-        assertEquals(SpaceDeletionRoute.Refuse, deletionRoute(facts(owned = false)))
-        assertEquals(SpaceDeletionRoute.Refuse, deletionRoute(facts(healthy = false)))
-        assertEquals(SpaceDeletionRoute.Bridge, deletionRetryRoute(DeleteSpaceResult.RootUnavailable, facts()))
-        assertEquals(SpaceDeletionRoute.Refuse, deletionRetryRoute(DeleteSpaceResult.Failed("ambiguous"), facts()))
-
+    @Test fun `all deletion entrances use the same coordinator`() {
         listOf(
             File("src/main/java/com/yzddmr6/prismspace/prism/compose/vm/SettingsViewModel.kt"),
         ).forEach { source ->

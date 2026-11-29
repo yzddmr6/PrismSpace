@@ -44,7 +44,6 @@
 
     <!-- ProvisioningFeedback: delete -->
     <string name="lz_vm_delete_success">The dual space has been deleted</string>
-    <string name="lz_vm_delete_root_unavailable">Normal mode cannot directly delete the dual space. Remove the work profile in system Settings, or enable Shizuku / Sui or Root for one-tap deletion.</string>
     <string name="lz_vm_delete_failed">Failed to delete space: %1$s. The space was not destroyed; you can retry</string>
 
     <!-- Shared fallback for unknown reasons -->

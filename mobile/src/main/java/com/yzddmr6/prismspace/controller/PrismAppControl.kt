@@ -120,7 +120,9 @@ object PrismAppControl {
 		// system-imposed suspension stays set — verify the flag either way, then fall back
 		// to the privileged shell before declaring the launch impossible.
 		if (ready.isNotEmpty() || CloneSuspendRecovery.isSuspended(context, app.user, pkg) == true) {
-			if (!CloneSuspendRecovery.privilegedUnsuspend(context, app.user, pkg))
+			// No privileged channel on the launch path: it runs on the main thread, where a live
+			// resolution (PrivilegedExecutor) is not allowed; the opener rewrite wires it in.
+			if (!CloneSuspendRecovery.privilegedUnsuspend(context, app.user, pkg, shell = null))
 				return toastLaunch(
 					context,
 					LaunchResult.Unknown(ready.ifEmpty { "still_suspended" }),
@@ -170,7 +172,7 @@ object PrismAppControl {
 		// and worse, DPM can report success while the flag stays set (proven on-device). Never
 		// trust the call result; verify the flag. Bridge-down stays null for honest reporting.
 		if (viaBridge == true && CloneSuspendRecovery.isSuspended(context, profile, pkg) == false) return true
-		if (CloneSuspendRecovery.privilegedUnsuspend(context, profile, pkg)) {
+		if (CloneSuspendRecovery.privilegedUnsuspend(context, profile, pkg, shell = null)) {
 			DiagnosticLog.i(TAG, "unfreeze pkg=$pkg recovered via privileged unsuspend")
 			return true
 		}
@@ -197,7 +199,7 @@ object PrismAppControl {
 		if (suspended) return viaBridge
 		// Same cross-suspender gap as unfreeze, including the false-success case: verify the flag.
 		if (viaBridge && CloneSuspendRecovery.isSuspended(app.context(), app.user, pkg) == false) return true
-		return CloneSuspendRecovery.privilegedUnsuspend(app.context(), app.user, pkg)
+		return CloneSuspendRecovery.privilegedUnsuspend(app.context(), app.user, pkg, shell = null)
 	}
 	fun setPackagesSuspended(context: Context, pkgs: Array<String>, suspended: Boolean): Array<String>
 			= DevicePolicies(context).invoke(DevicePolicyManager::setPackagesSuspended, pkgs, suspended)

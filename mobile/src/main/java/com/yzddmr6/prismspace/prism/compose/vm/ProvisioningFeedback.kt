@@ -42,8 +42,6 @@ fun provisioningFeedback(result: CreateSpaceResult, res: StringResolver): Destro
 fun provisioningFeedback(result: DeleteSpaceResult, res: StringResolver): DestroyFeedback = when (result) {
     DeleteSpaceResult.Success ->
         DestroyFeedback(res(R.string.lz_vm_delete_success, emptyArray()), isError = false, routeToSystemRemoval = false)
-    DeleteSpaceResult.RootUnavailable ->
-        DestroyFeedback(res(R.string.lz_vm_delete_root_unavailable, emptyArray()), isError = true, routeToSystemRemoval = true)
     is DeleteSpaceResult.ManualRemovalRequired ->
         DestroyFeedback(res(R.string.lz_vm_delete_manual_required, emptyArray()), isError = true, routeToSystemRemoval = true)
     is DeleteSpaceResult.Failed ->

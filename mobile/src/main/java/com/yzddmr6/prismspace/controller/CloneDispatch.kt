@@ -1,5 +1,7 @@
 package com.yzddmr6.prismspace.controller
 
+import com.yzddmr6.prismspace.prism.compose.space.PrivilegedResolution
+import com.yzddmr6.prismspace.prism.compose.space.PrivilegedTransport
 import com.yzddmr6.prismspace.prism.compose.vm.PrismMode
 
 /**
@@ -9,6 +11,15 @@ import com.yzddmr6.prismspace.prism.compose.vm.PrismMode
 enum class CloneRoute { SYSTEM_ENABLE, SHIZUKU, ROOT, FILE_SYNC }
 
 data class CloneRuntimeReadiness(val shizukuReady: Boolean, val rootReady: Boolean)
+
+/** Route-decision readiness from the live resolution (never from the rendering cache). */
+fun cloneReadiness(resolution: PrivilegedResolution): CloneRuntimeReadiness {
+	val transport = (resolution as? PrivilegedResolution.Ready)?.shell?.transport
+	return CloneRuntimeReadiness(
+		shizukuReady = transport == PrivilegedTransport.SHIZUKU,
+		rootReady = transport == PrivilegedTransport.SU,
+	)
+}
 
 data class CloneRoutePlan(
 	val route: CloneRoute,

@@ -25,12 +25,8 @@ class ProvisioningFeedbackTest {
         assertEquals("创建空间失败：boom，可重试", provisioningFeedback(CreateSpaceResult.Failed("boom")).message)
         assertEquals("创建空间失败：未知错误，可重试", provisioningFeedback(CreateSpaceResult.Failed(null)).message)
     }
-    @Test fun `delete success and root-unavailable and failed`() {
+    @Test fun `delete success and failed`() {
         assertEquals("已删除该双开空间", provisioningFeedback(DeleteSpaceResult.Success).message)
-        val rootUnavailable = provisioningFeedback(DeleteSpaceResult.RootUnavailable)
-        assertEquals("普通模式无法直接删除双开空间，请在系统设置中移除工作资料；启用 Shizuku / Sui 或 Root 后可一键删除。", rootUnavailable.message)
-        assertTrue(rootUnavailable.isError)
-        assertTrue(rootUnavailable.routeToSystemRemoval)
         assertEquals("删除空间失败：x，空间未被破坏，可重试",
             provisioningFeedback(DeleteSpaceResult.Failed("x")).message)
     }

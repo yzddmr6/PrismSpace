@@ -22,6 +22,7 @@ import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.prism.compose.nav.SYSTEM_APP_PICKER_ORIGIN_SETUP
 import com.yzddmr6.prismspace.prism.compose.nav.SYSTEM_APP_PICKER_ORIGIN_SPACE
 import com.yzddmr6.prismspace.prism.compose.nav.SystemAppPickerPrompt
+import com.yzddmr6.prismspace.prism.compose.space.PrivilegedResolution
 import com.yzddmr6.prismspace.prism.compose.space.SpaceStateRepository
 import com.yzddmr6.prismspace.prism.compose.space.SpaceUsability
 import com.yzddmr6.prismspace.prism.compose.space.spaceUsabilityFromState
@@ -115,7 +116,7 @@ class SystemAppPickerViewModel(app: Application, savedState: SavedStateHandle) :
                 BatchClonePort { pkg ->
                     val app = PrismAppListProvider.getInstance(context)[pkg, Users.parentProfile]
                         ?: return@BatchClonePort BatchCloneResult.Failed()
-                    PrismAppClones(activity, this@SystemAppPickerViewModel, app).requestForBatch(forceNormalPreparation = true)
+                    PrismAppClones(activity, this@SystemAppPickerViewModel, app).requestForBatch(PrivilegedResolution.NotApplicable, forceNormalPreparation = true)
                 },
                 activate = {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) runCatching {

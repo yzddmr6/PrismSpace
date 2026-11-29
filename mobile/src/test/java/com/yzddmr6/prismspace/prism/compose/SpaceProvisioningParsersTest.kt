@@ -4,7 +4,6 @@ import com.yzddmr6.prismspace.prism.compose.space.SpaceCapProbe
 import com.yzddmr6.prismspace.prism.compose.space.computeCap
 import com.yzddmr6.prismspace.prism.compose.space.buildVerifiedRootRemovalCommand
 import com.yzddmr6.prismspace.prism.compose.space.effectiveMaxUsers
-import com.yzddmr6.prismspace.prism.compose.space.isRootOutput
 import com.yzddmr6.prismspace.prism.compose.space.parsePmCreateOutput
 import com.yzddmr6.prismspace.prism.compose.space.parsePmRemoveOutput
 import com.yzddmr6.prismspace.prism.compose.space.rootRemovalOwnerMismatch
@@ -17,11 +16,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SpaceProvisioningParsersTest {
-    @Test fun `isRootOutput - null or empty is no root`() {
-        assertFalse(isRootOutput(null)); assertFalse(isRootOutput(emptyList()))
-        assertFalse(isRootOutput(listOf("", "   ")))
-        assertTrue(isRootOutput(listOf("uid=0(root) gid=0(root)")))
-    }
     @Test fun `parsePmCreateOutput - success extracts new user id`() {
         assertEquals(PmCreateOutcome.Created(12),
             parsePmCreateOutput(listOf("Success: created user id 12", "END")))

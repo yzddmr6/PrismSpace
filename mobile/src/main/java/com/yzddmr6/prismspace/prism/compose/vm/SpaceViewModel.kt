@@ -22,8 +22,11 @@ import com.yzddmr6.prismspace.prism.service.ProfileBridgeResult
 import com.yzddmr6.prismspace.prism.service.profileBridgeFailureMessage
 import com.yzddmr6.prismspace.data.PrismAppListProvider
 import com.yzddmr6.prismspace.engine.LaunchResult
+import com.yzddmr6.prismspace.prism.compose.space.ChannelSource
 import com.yzddmr6.prismspace.prism.compose.space.PrismSpace
 import com.yzddmr6.prismspace.prism.compose.space.PrismSpaceKind
+import com.yzddmr6.prismspace.prism.compose.space.PrivilegedExecutorProvider
+import com.yzddmr6.prismspace.prism.compose.space.PrivilegedResolution
 import com.yzddmr6.prismspace.prism.compose.space.isUserClone
 import com.yzddmr6.prismspace.prism.compose.space.DUAL_SPACE_ID
 import com.yzddmr6.prismspace.prism.compose.space.MAIN_SPACE_ID
@@ -701,12 +704,14 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
                         // batch is confirmed once up front; no fixed-delay success guessing.
                         // Quiet-mode activation is asked at most once per run (driver-owned budget):
                         // a refused/timed-out prompt fails the remaining packages without each of
-                        // them showing the system dialog.
+                        // them showing the system dialog. The privileged channel is resolved live
+                        // once per run (at most one su / Shizuku prompt), never per package.
+                        val privileged = PrivilegedExecutorProvider.get(getApplication()).resolve(ChannelSource.SelectedMode)
                         val counts = runBatchClone(
                             pkgs,
                             BatchClonePort { pkg ->
                                 val app = appFor(pkg, SpaceSegment.Main) ?: return@BatchClonePort BatchCloneResult.Failed()
-                                PrismAppClones(activity, prismAppsVm, app).requestForBatch()
+                                PrismAppClones(activity, prismAppsVm, app).requestForBatch(privileged)
                             },
                             activate = {
                                 val context: Context = getApplication()
@@ -790,7 +795,7 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
                     // reinstall path instead of leaving the user with a silently dead button.
                     if (CloneSuspendRecovery.isSuspended(app.context(), app.user, pkg) == true) {
                         val suspender = CloneSuspendRecovery
-                            .diagnoseSuspension(app.context(), app.user, pkg, allowSuProbe = false)
+                            .diagnoseSuspension(app.context(), app.user, pkg, shell = null)
                             ?.suspendingPackage
                         DiagnosticLog.w(TAG, "unfreeze dead end pkg=$pkg suspender=${suspender ?: "unknown"}")
                         _uiState.value = _uiState.value.copy(
@@ -807,8 +812,8 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
         }
     }
 
-    /** User-confirmed forced recovery: privileged unsuspend across transports first (no data
-     *  loss), reinstall as the last resort. Explicit user action, so probing su is fair. */
+    /** User-confirmed forced recovery: privileged unsuspend first (no data loss), reinstall as the
+     *  last resort. Explicit user action, so the selected mode's channel is resolved live here. */
     fun forceRecoverSuspendedClone() {
         val prompt = _uiState.value.suspendRecovery ?: return
         val app = appFor(prompt.pkg, SpaceSegment.Dual)
@@ -816,9 +821,10 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
         if (app == null) return
         val res = prismResolver(getApplication())
         viewModelScope.launch {
+            val privileged = PrivilegedExecutorProvider.get(getApplication()).resolve(ChannelSource.SelectedMode)
             val ok = withContext(Dispatchers.IO) {
                 CloneSuspendRecovery.forceRecoverViaPrivileged(
-                    app.context(), app.user, prompt.pkg, allowSuProbe = true,
+                    app.context(), app.user, prompt.pkg, (privileged as? PrivilegedResolution.Ready)?.shell,
                 )
             }
             if (ok) {

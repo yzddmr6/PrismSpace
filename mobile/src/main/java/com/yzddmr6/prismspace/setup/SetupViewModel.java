@@ -54,6 +54,9 @@ public class SetupViewModel {
 	/** True when the error state should offer "try system setup anyway" — the resolveActivity
 	 *  pre-check is a heuristic and must never hard-block the one truthful test: attempting. */
 	public boolean try_provision_anyway;
+	/** True when the error state should offer privileged creation: two buttons, each naming its
+	 *  channel (「用 Shizuku 创建」「用 Root 创建」); the app never picks the channel for the user. */
+	public boolean privileged_create;
 
 	/** @return null if all prerequisites are met. */
 	public static @CheckResult SetupViewModel checkManagedProvisioningPrerequisites(final Context context, final boolean ignore_incomplete_setup) {
@@ -128,12 +131,12 @@ public class SetupViewModel {
 		final @StringRes int message = ProvisioningProbe.errorMessageFor(probe.classify(), profile_count, probe.managed_users_feature);
 		final SetupViewModel error = buildErrorVM(message, null);
 		if (ProvisioningProbe.shouldOfferPrivilegedFallback(probe.managed_users_feature))
-			error.withExtraAction(R.string.button_setup_space_privileged);
+			error.withPrivilegedCreate();
 		error.withTryProvisionAnyway();
 		com.yzddmr6.prismspace.analytics.DiagnosticLog.INSTANCE.i(TAG,
 				"setup error offered: message=" + context.getResources().getResourceEntryName(message)
 						+ " extra=" + (error.action_extra != 0 ? context.getResources().getResourceEntryName(error.action_extra) : "none")
-						+ " tryAnyway=" + error.try_provision_anyway);
+						+ " tryAnyway=" + error.try_provision_anyway + " privilegedCreate=" + error.privileged_create);
 		return error;
 	}
 
@@ -162,12 +165,12 @@ public class SetupViewModel {
 				probe.foreign_profile_count, probe.foreign_managed_profile_count);
 		final SetupViewModel error = buildErrorVM(message, null);
 		if (ProvisioningProbe.shouldOfferPrivilegedFallback(probe.managed_users_feature))
-			error.withExtraAction(R.string.button_setup_space_privileged);
+			error.withPrivilegedCreate();
 		error.withTryProvisionAnyway();
 		com.yzddmr6.prismspace.analytics.DiagnosticLog.INSTANCE.i(TAG,
 				"setup error offered: message=" + context.getResources().getResourceEntryName(message)
 						+ " extra=" + (error.action_extra != 0 ? context.getResources().getResourceEntryName(error.action_extra) : "none")
-						+ " tryAnyway=" + error.try_provision_anyway);
+						+ " tryAnyway=" + error.try_provision_anyway + " privilegedCreate=" + error.privileged_create);
 		return error;
 	}
 
@@ -204,6 +207,8 @@ public class SetupViewModel {
 	}
 
 	private SetupViewModel withTryProvisionAnyway() { try_provision_anyway = true; return this; }
+
+	private SetupViewModel withPrivilegedCreate() { privileged_create = true; return this; }
 
 	/** Public accessor for the Compose {@link com.yzddmr6.prismspace.setup.compose.SetupController}.
 	 *  Same intent the Java state machine launched; do not modify. */

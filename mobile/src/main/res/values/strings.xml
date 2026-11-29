@@ -50,7 +50,8 @@
 
     <string name="button_setup_help">Setup help</string>
     <string name="button_have_checked">I\'ve checked</string>
-    <string name="button_setup_space_privileged">Create with Shizuku / ROOT</string>
+    <string name="button_setup_space_shizuku">Create with Shizuku</string>
+    <string name="button_setup_space_root">Create with Root</string>
     <string name="button_setup_try_provision_anyway">Try system setup anyway</string>
     <string name="prism_help_setup_title">Setup help</string>
     <string name="prism_help_setup_body">PrismSpace creates a managed clone space through Android work profile setup.\n\nIf setup fails, check these items first:\n· Keep PrismSpace allowed to run in the background.\n· Do not close the system provisioning screen while it is working.\n· Disable aggressive security or battery restrictions for PrismSpace, then retry.\n· Use root setup only as an advanced fallback when normal setup is blocked.</string>

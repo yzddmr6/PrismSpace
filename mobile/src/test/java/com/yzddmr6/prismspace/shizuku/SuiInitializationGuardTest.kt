@@ -18,10 +18,10 @@ class SuiInitializationGuardTest {
 
     @Test fun cloneReadinessUsesCentralizedDetection() {
         val source = File("src/main/java/com/yzddmr6/prismspace/controller/PrismAppClones.kt").readText()
-        // Readiness flows from the centralized capability snapshot (run-mode source of truth);
-        // authorization checks go through ShizukuUtil — never raw Shizuku version probes.
+        // The selected mode comes from the centralized capability snapshot; route readiness comes
+        // from the single privileged executor's live resolution — never raw Shizuku version probes.
         assertTrue(source.contains("runtimeSnapshot()"))
-        assertTrue(source.contains("ShizukuUtil.isAuthorized()"))
+        assertTrue(source.contains("PrivilegedExecutorProvider.get(context).resolve(ChannelSource.SelectedMode)"))
         assertFalse(source.contains("Shizuku.getVersion() >= 11"))
     }
 }

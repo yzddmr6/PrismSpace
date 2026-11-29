@@ -247,6 +247,17 @@ private fun SetupErrorDialog(
                         Text(stringResource(R.string.button_setup_try_provision_anyway))
                     }
                 }
+                if (state.privilegedCreate) {
+                    // Two buttons, each naming its channel: the app never chooses for the user.
+                    listOf(R.string.button_setup_space_shizuku, R.string.button_setup_space_root).forEach { action ->
+                        PrismTextButton(onClick = {
+                            onExtraAction(action)
+                            onDismiss()
+                        }) {
+                            Text(stringResource(action))
+                        }
+                    }
+                }
                 val extra = state.extraActionRes
                 if (extra != null) {
                     PrismTextButton(onClick = {

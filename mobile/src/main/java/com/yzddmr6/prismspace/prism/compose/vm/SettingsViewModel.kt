@@ -23,6 +23,10 @@ import com.yzddmr6.prismspace.prism.compose.space.SpaceDeletionCoordinator
 import com.yzddmr6.prismspace.prism.compose.space.DUAL_SPACE_ID
 import com.yzddmr6.prismspace.prism.compose.space.PrismSpace
 import com.yzddmr6.prismspace.prism.compose.space.PrismSpaceKind
+import com.yzddmr6.prismspace.prism.compose.space.ChannelSource
+import com.yzddmr6.prismspace.prism.compose.space.PrivilegedExecutorProvider
+import com.yzddmr6.prismspace.prism.compose.space.PrivilegedResolution
+import com.yzddmr6.prismspace.prism.compose.space.PrivilegedTransport
 import com.yzddmr6.prismspace.prism.compose.space.SpaceRepository
 import com.yzddmr6.prismspace.prism.compose.space.SpaceRepositoryProvider
 import com.yzddmr6.prismspace.prism.compose.space.SpaceUsability
@@ -47,7 +51,6 @@ import com.yzddmr6.prismspace.util.Users
 import com.yzddmr6.prismspace.util.Users.Companion.toId
 import com.yzddmr6.prismspace.util.UserHandles
 import com.yzddmr6.prismspace.space.SpaceState
-import eu.chainfire.libsuperuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -328,31 +331,20 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------------------------------------------------------------------------
-    // Root detection/request flow.
-    // For detection: runs Shell.SU.run("id") — same libsuperuser Shell pattern.
-    // If root grant succeeds, reports availability; if not, reports unavailable.
-    // (The codebase has no stored root-enable toggle; this detects/requests root.)
+    // Root detection/request flow: the 「授权 Root」 button names its channel, so it resolves su
+    // through the single privileged entry (the one Root criterion; readiness is updated there).
     // ---------------------------------------------------------------------------
     // If root is granted, set selected mode to Root via CapabilityRepository + success feedback;
     // otherwise keeps current mode + error feedback. Never marks Root active unless granted.
     fun requestRoot() {
         viewModelScope.launch {
             setFeedback(str(R.string.lz_setvm_root_requesting), isError = false)
-            val result = withContext(Dispatchers.IO) {
-                try {
-                    // libsuperuser returns stdout only when su execution was granted.
-                    val out = Shell.SU.run("id")
-                    out != null && out.isNotEmpty()
-                } catch (e: Exception) {
-                    false
-                }
-            }
-            if (result) {
-                capRepo.markRootReady()
+            val resolution = PrivilegedExecutorProvider.get(getApplication())
+                .resolve(ChannelSource.Button(PrivilegedTransport.SU))
+            if (resolution is PrivilegedResolution.Ready) {
                 capRepo.setSelectedMode(PrismMode.Root)
                 setFeedback(str(R.string.lz_setvm_root_granted), isError = false)
             } else {
-                capRepo.markRootUnavailable()
                 // Keep current mode unchanged — do NOT switch to Root on failure
                 setFeedback(str(R.string.lz_setvm_root_denied), isError = true)
             }
@@ -615,7 +607,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             val result = SpaceDeletionCoordinator.delete(
                 getApplication(),
                 space,
-                capabilities = capRepo,
             )
             val fb = provisioningFeedback(result, res)
             if (result == DeleteSpaceResult.Success) {

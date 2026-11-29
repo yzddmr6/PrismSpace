@@ -32,7 +32,6 @@ import com.yzddmr6.prismspace.prism.compose.vm.BatchCloneResult
 import com.yzddmr6.prismspace.prism.compose.vm.CapabilityRepositoryProvider
 import com.yzddmr6.prismspace.prism.compose.vm.PrismMode
 import com.yzddmr6.prismspace.prism.compose.vm.prismModeLabelRes
-import com.yzddmr6.prismspace.prism.compose.vm.ShizukuUtil
 import com.yzddmr6.prismspace.controller.PrismAppControl.launchSystemAppSettings
 import com.yzddmr6.prismspace.data.PrismAppInfo
 import com.yzddmr6.prismspace.data.PrismAppListProvider
@@ -44,6 +43,10 @@ import com.yzddmr6.prismspace.engine.PrismManager
 import com.yzddmr6.prismspace.help.PrismHelp
 import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.model.interactive
+import com.yzddmr6.prismspace.prism.compose.space.ChannelSource
+import com.yzddmr6.prismspace.prism.compose.space.PrivilegedExecutorProvider
+import com.yzddmr6.prismspace.prism.compose.space.PrivilegedResolution
+import com.yzddmr6.prismspace.prism.compose.space.PrivilegedShell
 import com.yzddmr6.prismspace.ui.ModelBottomSheetFragment
 import com.yzddmr6.prismspace.util.Activities
 import com.yzddmr6.prismspace.util.*
@@ -57,7 +60,6 @@ import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import eu.chainfire.libsuperuser.Shell
 import com.yzddmr6.prismspace.prism.service.FileBridgeService
 import com.yzddmr6.prismspace.prism.service.FileTransferFailureReason
 import com.yzddmr6.prismspace.prism.service.FileTransferResult
@@ -95,19 +97,17 @@ class PrismAppClones(
 		}
 
 		// The install method is a global preference (Settings → 添加分身方式), NOT asked per add.
-		// The confirm sheet shows the EFFECTIVE route (capability fallback included) so the CTA
-		// copy always matches what will actually happen.
-		// Stale-window note: this snapshot is taken at sheet-open; if capabilities change while the
-		// sheet is up, the displayed route can lag — but execution is unaffected because cloneApp
-		// re-reads runtimeSnapshot() and re-plans the route at run time (the display never drives
-		// the actual route).
+		// The confirm sheet shows the route the selected mode will attempt: rendering never probes,
+		// and cloneApp resolves the channel live on confirm, so a cached "not confirmed" must not
+		// show a file-sync route that the operation then does not take. If the live resolution
+		// fails, cloneApp reports that and the normal route it actually used.
 		val capabilityRepo = CapabilityRepositoryProvider.get(context)
 		val runtime = capabilityRepo.runtimeSnapshot()
 		val configuredMode = runtime.preferredMode
 		val effectiveRoute = planCloneRoute(
 			app.isSystem,
 			configuredMode,
-			CloneRuntimeReadiness(runtime.shizukuReady, runtime.rootReady),
+			CloneRuntimeReadiness(shizukuReady = true, rootReady = true),
 		).route
 		val loc = PrismLocale.wrap(context)
 		val (methodTitle, methodSummary) = when (effectiveRoute) {
@@ -146,17 +146,18 @@ class PrismAppClones(
 	 * space's system installer); a ready enhanced route reports [BatchCloneResult.Installed] only
 	 * after the install actually completes. Emits no UI; the batch caller summarizes once.
 	 *
+	 * @param privileged the selected mode's channel, resolved live once per batch run by the driver.
 	 * @param forceNormalPreparation always stage for a user-confirmed install (the selection page's
 	 *        preinstalled group), even when Root/Shizuku is the configured method: never a silent install.
 	 */
-	suspend internal fun requestForBatch(forceNormalPreparation: Boolean = false): BatchCloneResult {
+	suspend internal fun requestForBatch(privileged: PrivilegedResolution, forceNormalPreparation: Boolean = false): BatchCloneResult {
 		val target = Users.profile ?: return BatchCloneResult.Failed()
 		val runtime = CapabilityRepositoryProvider.get(context).runtimeSnapshot()
 		val mode = batchCloneMode(runtime.preferredMode, forceNormalPreparation)   // 普通模式 → 文件同步
 		val plan = planCloneRoute(
 			app.isSystem,
 			mode,
-			CloneRuntimeReadiness(runtime.shizukuReady, runtime.rootReady),
+			cloneReadiness(privileged),
 		)
 		DiagnosticLog.i(
 			TAG,
@@ -182,7 +183,7 @@ class PrismAppClones(
 				}
 			}
 			CloneRoute.ROOT ->
-				if (installExistingViaRoot(context, target).installed) BatchCloneResult.Installed else BatchCloneResult.Failed()
+				if (installExistingViaRoot(target, readyShell(privileged)).installed) BatchCloneResult.Installed else BatchCloneResult.Failed()
 			CloneRoute.SHIZUKU ->
 				if (awaitShizukuClone(context, target).resultCode == 1) BatchCloneResult.Installed else BatchCloneResult.Failed()
 			// System-app and parent-installer routes are unreachable from the batch domain
@@ -250,17 +251,20 @@ class PrismAppClones(
 
 	private data class RootInstallResult(val installed: Boolean, val rootAvailable: Boolean)
 
-	/** @return [RootInstallResult.installed] only when `pm install-existing` actually reported
+	/** The shell of a route the plan only reaches on [PrivilegedResolution.Ready]. */
+	private fun readyShell(privileged: PrivilegedResolution): PrivilegedShell =
+		checkNotNull((privileged as? PrivilegedResolution.Ready)?.shell) { "privileged route planned without a ready channel" }
+
+	/** Runs through the su [shell] the live resolution returned.
+	 *  @return [RootInstallResult.installed] only when `pm install-existing` actually reported
 	 *  success for the target user; [RootInstallResult.rootAvailable] distinguishes "su missing"
 	 *  from "install failed". */
-	private suspend fun installExistingViaRoot(context: Context, target: UserHandle): RootInstallResult {
+	private suspend fun installExistingViaRoot(target: UserHandle, shell: PrivilegedShell): RootInstallResult {
 		analytics().event("clone_root").with(Analytics.Param.ITEM_ID, pkg).send()
 		val output = withContext(Dispatchers.IO) {
-			Shell.SU.run("pm install-existing --user ${target.toId()} $pkg")
+			shell.run("pm install-existing --user ${target.toId()} $pkg")
 		}
 		val rootAvailable = !output.isNullOrEmpty()
-		val capabilityRepo = CapabilityRepositoryProvider.get(context)
-		if (rootAvailable) capabilityRepo.markRootReady() else capabilityRepo.markRootUnavailable()
 		return RootInstallResult(
 			installed = output?.any { it.contains("installed for user", ignoreCase = true) } == true,
 			rootAvailable = rootAvailable,
@@ -291,7 +295,6 @@ class PrismAppClones(
 			val component = ComponentName(context, PrivilegedRemoteWorker::class.java)
 			val shizukuServiceTag = "batch-clone-$pkg-${SystemClock.uptimeMillis()}"
 			val args = UserServiceArgs(component).daemon(false).processNameSuffix(pkg).tag(shizukuServiceTag)
-			val capabilityRepo = CapabilityRepositoryProvider.get(context)
 			suspendCancellableCoroutine { cont ->
 				val main = Handler(Looper.getMainLooper())
 				val done = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -312,20 +315,16 @@ class PrismAppClones(
 								"Shizuku batch clone result pkg=$pkg targetUser=${target.toId()} code=${result.resultCode} " +
 									"exceptionClass=${result.exceptionClass} message=${result.message}",
 							)
-							if (result.resultCode == 1) capabilityRepo.markShizukuReady()
-							else if (!ShizukuUtil.isAuthorized()) capabilityRepo.markShizukuUnavailable()
 							finish(result)
 						}
 					}
 
 					override fun onServiceDisconnected(name: ComponentName?) {
 						DiagnosticLog.w(TAG, "Shizuku batch service disconnected before completion pkg=$pkg")
-						capabilityRepo.markShizukuUnavailable()
 						finish(PrivilegedCloneReply(-1, "ServiceDisconnected", "service_disconnected"))
 					}
 				}
 				main.postDelayed({
-					capabilityRepo.markShizukuUnavailable()
 					finish(PrivilegedCloneReply(-1, "Timeout", "service_timeout"))
 				}, 20_000)
 				cont.invokeOnCancellation { finish(PrivilegedCloneReply(-1, "Cancelled", "cancelled")) }
@@ -334,7 +333,6 @@ class PrismAppClones(
 					Shizuku.bindUserService(args, conn)
 				} catch (e: Throwable) {
 					DiagnosticLog.e(TAG, "Shizuku batch bindUserService failed for $pkg", e)
-					capabilityRepo.markShizukuUnavailable()
 					finish(PrivilegedCloneReply(-1, e.javaClass.simpleName, e.message))
 				}
 			}
@@ -374,12 +372,15 @@ class PrismAppClones(
 	private suspend fun cloneApp(source: PrismAppInfo, target: UserHandle, mode: PrismMode) {
 		val context = source.context(); val pkg = source.packageName
 		DiagnosticLog.i(TAG, "cloneApp start pkg=$pkg targetUser=${target.toId()} mode=$mode system=${source.isSystem}")
-		val capabilityRepo = CapabilityRepositoryProvider.get(context)
-		val runtime = capabilityRepo.runtimeSnapshot()
+		// The user just confirmed: resolve the selected mode's channel live (may prompt). System apps
+		// go through the profile's app policy and need no privilege, so they never trigger a probe.
+		val privileged = if (!source.isSystem && mode != PrismMode.Normal)
+			PrivilegedExecutorProvider.get(context).resolve(ChannelSource.SelectedMode)
+		else PrivilegedResolution.NotApplicable
 		val plan = planCloneRoute(
 			source.isSystem,
 			mode,
-			CloneRuntimeReadiness(runtime.shizukuReady, runtime.rootReady),
+			cloneReadiness(privileged),
 		)
 		DiagnosticLog.i(
 			TAG,
@@ -388,13 +389,14 @@ class PrismAppClones(
 		)
 			when (plan.route) {
 				CloneRoute.ROOT -> {
-					val result = installExistingViaRoot(context, target)
+					val shell = readyShell(privileged)
+					val result = installExistingViaRoot(target, shell)
 					if (result.installed) {
 						// install-existing restores nothing else: a system/policy-imposed suspend or
 						// hide on the fresh clone would leave it instantly unlaunchable. Clear it now,
-						// while the clone flow is still on the call stack. Best-effort; su was just
-						// used, so probing it here raises no new prompt.
-						CloneSuspendRecovery.ensureUnsuspended(context, target, pkg, allowSuProbe = true)
+						// while the clone flow is still on the call stack. Best-effort, through the
+						// same su shell that was just used, so no new prompt.
+						CloneSuspendRecovery.ensureUnsuspended(context, target, pkg, shell)
 						PrismAppListProvider.getInstance(context).refreshPackage(pkg, target, true)
 						onCloneStateChanged()
 						feedback(PrismLocale.wrap(context).getString(R.string.toast_successfully_cloned, source.label))
@@ -453,12 +455,10 @@ class PrismAppClones(
 										"exceptionClass=${result.exceptionClass} message=${result.message}",
 								)
 								if (result.resultCode == 1) {
-									capabilityRepo.markShizukuReady()
 									PrismAppListProvider.getInstance(context).refreshPackage(pkg, target, true)
 									onCloneStateChanged()
 									feedback(PrismLocale.wrap(context).getString(R.string.toast_successfully_cloned, source.label))
 								} else {
-									if (!ShizukuUtil.isAuthorized()) capabilityRepo.markShizukuUnavailable()
 									fail(result.userFacingReason())
 								}
 							}
@@ -467,7 +467,6 @@ class PrismAppClones(
 						override fun onServiceDisconnected(name: ComponentName?) {
 							DiagnosticLog.i(TAG, "Shizuku service disconnected before completion pkg=$pkg targetUser=${target.toId()} name=$name")
 							if (done.compareAndSet(false, true)) {
-								capabilityRepo.markShizukuUnavailable()
 								main.removeCallbacksAndMessages(null)
 								fail("service_disconnected")
 							}
@@ -475,7 +474,6 @@ class PrismAppClones(
 					}
 					main.postDelayed({
 						if (done.compareAndSet(false, true)) {
-							capabilityRepo.markShizukuUnavailable()
 							runCatching { Shizuku.unbindUserService(args, conn, true) }
 							fail("service_timeout")
 						}
@@ -486,7 +484,6 @@ class PrismAppClones(
 					} catch (e: Throwable) {
 						DiagnosticLog.e(TAG, "Shizuku bindUserService failed for $pkg", e)
 						if (done.compareAndSet(false, true)) {
-							capabilityRepo.markShizukuUnavailable()
 							main.removeCallbacksAndMessages(null)
 							fail(e.javaClass.simpleName.ifBlank { "bind_failed" })
 						}
