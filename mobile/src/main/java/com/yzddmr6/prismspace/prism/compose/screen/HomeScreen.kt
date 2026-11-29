@@ -253,9 +253,12 @@ fun HomeScreen(nav: NavHostController) {
                                 state.overviewClonePkgs.forEach { pkg -> HomeCloneIcon(pkg) }
                             }
                             Column(Modifier.weight(1f)) {
-                                Text(stringResource(R.string.lz_home_overview_clones, state.cloneCount),
-                                    style = MaterialTheme.typography.titleSmall)
-                                if (state.overviewCloneLabels.isNotEmpty()) Text(
+                                // No number while the count is unknown (state not confirmed, list incomplete).
+                                state.cloneCount?.let { count ->
+                                    Text(stringResource(R.string.lz_home_overview_clones, count),
+                                        style = MaterialTheme.typography.titleSmall)
+                                }
+                                if (state.cloneCount != null && state.overviewCloneLabels.isNotEmpty()) Text(
                                     overviewLabelsLine(state.overviewCloneLabels, state.cloneCount, stringResource(R.string.lz_home_overview_separator)),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,

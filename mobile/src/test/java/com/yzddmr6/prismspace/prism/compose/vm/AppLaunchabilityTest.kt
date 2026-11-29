@@ -19,7 +19,7 @@ class AppLaunchabilityTest {
             Row(false, true, false, NoLauncherEntry),       // Never thaw a package that cannot be opened.
             Row(false, false, true, NoLauncherEntry),
             Row(false, true, true, NoLauncherEntry),
-            Row(null, false, false, NoLauncherEntry),
+            Row(null, false, false, Launchable),            // F5: unknown is not "no entry"; the launch settles it.
             Row(null, true, false, Paused),                 // Unknown entry: resume, then re-evaluate.
             Row(null, false, true, Paused),
             Row(null, true, true, Paused),

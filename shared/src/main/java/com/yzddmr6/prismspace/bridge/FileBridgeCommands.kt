@@ -69,7 +69,8 @@ data class ProfileAppEntry(
     val packageName: String,
     val uid: Int,
     val flags: Int,
-    val hidden: Boolean,
+    /** Frozen (hidden) in the profile; null when neither the flag nor the enabled state could be read. */
+    val hidden: Boolean?,
     val enabled: Boolean,
     val targetSdkVersion: Int,
     val label: String,
@@ -79,14 +80,16 @@ data class ProfileAppEntry(
     val splitSourceDirs: List<String>,
     /** Has an enabled launcher activity in the profile; null when the profile side cannot tell
      *  (a hidden package, which the platform leaves out of launcher resolution). */
-    val launcherEntry: Boolean? = null,
-    /** The system app policy targets this package as unavailable ("not in this space"). */
-    val policyHidden: Boolean = false,
+    val launcherEntry: Boolean?,
+    /** The system app policy targets this package as unavailable ("not in this space"); null when the
+     *  policy snapshot could not be computed. */
+    val policyHidden: Boolean?,
     /** Action that opens the package's UI inside the profile when it has no launcher entry. */
-    val entryAction: String? = null,
+    val entryAction: String?,
     /** The system app policy makes this package available by the user's selection or the confirmed
-     *  default set; critical packages are excluded. Third-party packages are always false. */
-    val policyEnabled: Boolean = false,
+     *  default set; critical packages are excluded. Third-party packages are always false. Null when
+     *  the policy snapshot could not be computed. */
+    val policyEnabled: Boolean?,
 ) : Parcelable
 
 @Parcelize

@@ -17,8 +17,9 @@ enum class AppLaunchability { Launchable, Paused, NoLauncherEntry }
 fun resolveLaunchability(hasEnabledLauncherEntry: Boolean?, hidden: Boolean, suspended: Boolean): AppLaunchability = when {
     hasEnabledLauncherEntry == false -> AppLaunchability.NoLauncherEntry
     hidden || suspended -> AppLaunchability.Paused         // Entry true or unknown: offer resume, re-evaluate afterwards.
-    hasEnabledLauncherEntry == true -> AppLaunchability.Launchable
-    else -> AppLaunchability.NoLauncherEntry
+    // True or unknown: offer "open". Only a definite "no entry" hides it; an unknown fact is settled
+    // by the launch itself, which reports a missing entry as its own failure.
+    else -> AppLaunchability.Launchable
 }
 
 /**

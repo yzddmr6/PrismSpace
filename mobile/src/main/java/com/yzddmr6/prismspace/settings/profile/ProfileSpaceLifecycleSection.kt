@@ -40,6 +40,7 @@ import com.yzddmr6.prismspace.prism.compose.space.SpaceDeletionCoordinator
 import com.yzddmr6.prismspace.prism.compose.space.isCountedClone
 import com.yzddmr6.prismspace.bridge.MAX_PROFILE_APP_PAGE_SIZE
 import com.yzddmr6.prismspace.data.MobileAppListPort
+import com.yzddmr6.prismspace.data.profileEntriesComplete
 import com.yzddmr6.prismspace.prism.compose.space.systemProfileSettingsIntent
 import com.yzddmr6.prismspace.prism.failure.FailureCenter
 import com.yzddmr6.prismspace.prism.failure.openSystemSettingsScreen
@@ -193,14 +194,16 @@ private fun localCloneCount(context: Context): Int? = runCatching {
     var count = 0
     do {
         val entries = MobileAppListPort.queryProfileApps(context, page++, MAX_PROFILE_APP_PAGE_SIZE)
+        // A system package without its policy facts makes the count unknown, never a smaller number.
+        if (!profileEntriesComplete(entries.entries)) return@runCatching null
         count += entries.entries.count { entry ->
             isCountedClone(
                 installed = (entry.flags and ApplicationInfo.FLAG_INSTALLED) != 0,
                 isSelf = entry.packageName == context.packageName,
                 isSystem = (entry.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
                 enabled = entry.enabled,
-                policyEnabled = entry.policyEnabled,
-                policyHidden = entry.policyHidden,
+                policyEnabled = entry.policyEnabled == true,
+                policyHidden = entry.policyHidden == true,
             )
         }
     } while (entries.hasMore && page < MAX_COUNT_PAGES)

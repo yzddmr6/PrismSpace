@@ -482,7 +482,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                     val self = context.packageName
                     // Operate on the user's 分身 only — same definition as the Space tab / count:
                     // third-party clones plus system apps the profile policy enables by choice.
-                    val apps = spaceRepo.installedApps(dual)
+                    // Only a complete list defines the scope: a fallback would leave clones out and still report success.
+                    val snapshot = spaceRepo.appsSnapshot(dual)
+                    if (!snapshot.complete) return@withContext SuspendResult.ListIncomplete
+                    val apps = snapshot.apps
                         .filter { it.countsAsUserClone(self) }
                         .toList()
                     if (apps.isEmpty()) return@withContext SuspendResult.NoApps
@@ -507,6 +510,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 SuspendResult.NoSpace -> reportFailure(Failure(FailureReason.SpaceMissing, SUSPEND_OPERATION))
                 SuspendResult.Reported -> Unit
+                SuspendResult.ListIncomplete -> reportFailure(Failure(FailureReason.SpaceStateUnknown, SUSPEND_OPERATION, "clone list incomplete suspend=$suspend"))
                 // Nothing to act on is not a failure.
                 SuspendResult.NoApps -> setFeedback(
                     if (suspend) str(R.string.lz_setvm_no_apps_to_suspend)
@@ -530,6 +534,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         object NoSpace : SuspendResult()
         object Reported : SuspendResult()
         object NoApps : SuspendResult()
+        /** The space's list could not be read completely: nothing was performed. */
+        object ListIncomplete : SuspendResult()
         object AllFail : SuspendResult()
         data class PartialFail(val count: Int) : SuspendResult()
         data class Error(val detail: String) : SuspendResult()
@@ -750,7 +756,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         // The same 分身 rule as Home; known only while the space's package list can be read (usable),
         // otherwise the list is empty for lack of access, not for lack of clones.
         val cloneCount = if (dual == null || usability != SpaceUsability.Usable) null else runCatching {
-            spaceRepo.installedApps(dual).count { it.isCountedClone(context.packageName) }
+            spaceRepo.appsSnapshot(dual).takeIf { it.complete }?.apps?.count { it.isCountedClone(context.packageName) }
         }.getOrNull()
         return result.copy(
             feedbackMessage = current?.feedbackMessage,
@@ -773,7 +779,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         return runCatching {
             val dual = spaceRepo.dualSpace() ?: return@runCatching SpaceFreezeState.Unknown
             val self = context.packageName
-            val facts = spaceRepo.installedApps(dual)
+            val snapshot = spaceRepo.appsSnapshot(dual)
+            if (!snapshot.complete) return@runCatching SpaceFreezeState.Unknown
+            val facts = snapshot.apps
                 .filter { it.countsAsUserClone(self) }
                 .map { AppFreezeFact(it.isHidden, it.isSuspended) }
             aggregateSpaceFreeze(facts)

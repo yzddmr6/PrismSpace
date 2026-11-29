@@ -239,5 +239,9 @@ class BridgeCommandParcelTest {
         sourceDir = "/base.apk",
         publicSourceDir = "/base.apk",
         splitSourceDirs = listOf("/split.apk"),
+        launcherEntry = null,
+        policyHidden = null,
+        entryAction = null,
+        policyEnabled = null,
     )
 }
