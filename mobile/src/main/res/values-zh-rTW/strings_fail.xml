@@ -111,8 +111,8 @@
     <string name="fail_action_unfreeze_app">解凍</string>
     <string name="fail_action_open_install_entry">去安裝</string>
     <string name="fail_action_allow_unknown_sources">去允許</string>
-    <string name="fail_action_change_clone_mode">變更新增方式</string>
-    <string name="fail_action_open_root_manager_hint">查看執行模式</string>
+    <string name="fail_action_change_clone_mode">變更新增分身方式</string>
+    <string name="fail_action_open_root_manager_hint">查看新增分身方式</string>
     <string name="fail_action_open_shizuku">開啟 Shizuku</string>
     <string name="fail_action_open_system_profile_settings">開啟系統設定</string>
     <string name="fail_action_delete_space">刪除雙開空間</string>

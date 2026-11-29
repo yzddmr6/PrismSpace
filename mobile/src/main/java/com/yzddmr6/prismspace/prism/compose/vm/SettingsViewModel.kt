@@ -74,7 +74,8 @@ import rikka.shizuku.Shizuku
  */
 data class SettingsModeRow(
     val title: String,
-    val summary: String,
+    /** Why the mode cannot be selected now and how to get it; null when a tap selects it. */
+    val unavailable: String?,
     val statusLabel: String,
     val isActive: Boolean,
 )
@@ -167,19 +168,19 @@ internal fun mapSettingsUiModel(
         profileOwnerReady = profileOwner,
         normalMode = SettingsModeRow(
             title = modeState.normal.title,
-            summary = modeState.normal.summary,
+            unavailable = modeState.normal.unavailable,
             statusLabel = modeState.normal.status,
             isActive = selectedMode == PrismMode.Normal,
         ),
         shizukuAdbMode = SettingsModeRow(
             title = modeState.shizukuAdb.title,
-            summary = modeState.shizukuAdb.summary,
+            unavailable = modeState.shizukuAdb.unavailable,
             statusLabel = modeState.shizukuAdb.status,
             isActive = selectedMode == PrismMode.Shizuku,
         ),
         rootMode = SettingsModeRow(
             title = modeState.root.title,
-            summary = modeState.root.summary,
+            unavailable = modeState.root.unavailable,
             statusLabel = modeState.root.status,
             isActive = selectedMode == PrismMode.Root,
         ),
@@ -811,9 +812,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             _uiState.value = SettingsUiModel(
                 modeTitle = "", modeBody = "", level = PrismLevel.Neutral,
                 profileOwnerReady = false,
-                normalMode = SettingsModeRow("", "", "", false),
-                shizukuAdbMode = SettingsModeRow("", "", "", false),
-                rootMode = SettingsModeRow("", "", "", false),
+                normalMode = SettingsModeRow("", null, "", false),
+                shizukuAdbMode = SettingsModeRow("", null, "", false),
+                rootMode = SettingsModeRow("", null, "", false),
                 feedbackMessage = message,
                 feedbackIsError = isError,
                 selectedMode = capRepo.selectedMode.value,

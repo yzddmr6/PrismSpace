@@ -47,7 +47,6 @@
     <string name="lz_set_cancel">Cancel</string>
 
     <!-- ModeGuideSheet.kt -->
-    <string name="lz_set_mode_normal_title">Normal mode</string>
     <string name="lz_set_mode_normal_summary">Adding a clone copies the install package into the dual space and you confirm it in the system installer. No privilege is used.</string>
     <string name="lz_set_mode_shizuku_summary">Adding a clone installs it directly via Shizuku; when a space is in trouble, Shizuku can delete it and check all spaces; when an app does not open normally, Shizuku starts it.</string>
     <string name="lz_set_mode_root_summary">Adding a clone installs it directly via Root; when a space is in trouble, Root can delete it and check all spaces; when an app does not open normally, Root starts it.</string>

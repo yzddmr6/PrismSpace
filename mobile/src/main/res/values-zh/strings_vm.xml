@@ -40,14 +40,11 @@
     <!-- PrismSettingsModeState: mode cards -->
     <string name="lz_vm_mode_normal_title">普通模式</string>
     <string name="lz_vm_mode_normal_status">可用</string>
-    <string name="lz_vm_mode_normal_summary">随时可用，不需要授权。</string>
     <string name="lz_vm_mode_shizuku_title">Shizuku 模式</string>
-    <string name="lz_vm_mode_shizuku_summary_ready">Shizuku 已授权，可以使用。</string>
     <string name="lz_vm_mode_shizuku_summary_waiting">Shizuku 正在运行，但还没有允许 PrismSpace 使用。点这里在 Shizuku 中授权。</string>
     <string name="lz_vm_mode_shizuku_summary_not_running">Shizuku 没有运行。点这里打开 Shizuku 启动服务，启动后再点一次。</string>
     <string name="lz_vm_mode_shizuku_summary_not_installed">没有检测到 Shizuku。安装并启动 Shizuku 后才能使用这个模式。</string>
     <string name="lz_vm_mode_root_title">Root 模式</string>
-    <string name="lz_vm_mode_root_summary">点这里向 Root 管理器申请授权。</string>
 
     <!-- PrismShizukuAdbStatus labels -->
     <string name="lz_vm_shizuku_status_not_installed">未安装</string>
@@ -60,4 +57,5 @@
     <string name="lz_vm_root_status_unavailable">当前不可用</string>
     <string name="lz_vm_root_status_available_disabled">可用，未选用</string>
     <string name="lz_vm_root_status_enabled">已选用</string>
+    <string name="lz_vm_mode_root_summary_unavailable">没有获得 Root 授权。请在 Root 管理器中允许 PrismSpace，再点这里重试。</string>
 </resources>

@@ -111,8 +111,8 @@
     <string name="fail_action_unfreeze_app">Unfreeze</string>
     <string name="fail_action_open_install_entry">Install</string>
     <string name="fail_action_allow_unknown_sources">Allow</string>
-    <string name="fail_action_change_clone_mode">Change add method</string>
-    <string name="fail_action_open_root_manager_hint">View run mode</string>
+    <string name="fail_action_change_clone_mode">Change how clones are added</string>
+    <string name="fail_action_open_root_manager_hint">View how clones are added</string>
     <string name="fail_action_open_shizuku">Open Shizuku</string>
     <string name="fail_action_open_system_profile_settings">Open system settings</string>
     <string name="fail_action_delete_space">Delete dual space</string>

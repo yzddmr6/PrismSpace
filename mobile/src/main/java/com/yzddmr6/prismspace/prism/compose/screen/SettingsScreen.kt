@@ -309,6 +309,8 @@ fun SettingsScreen() {
     if (showModeSheet) {
         ModeGuideSheet(
             currentMode = uiState?.selectedMode ?: PrismMode.Normal,
+            shizukuUnavailable = uiState?.shizukuAdbMode?.unavailable,
+            rootUnavailable = uiState?.rootMode?.unavailable,
             onDismiss = { showModeSheet = false },
             onSetNormal = { vm.setNormalMode() },
             onCheckShizuku = { vm.checkShizuku() },

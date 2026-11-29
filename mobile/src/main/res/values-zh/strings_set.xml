@@ -47,7 +47,6 @@
     <string name="lz_set_cancel">取消</string>
 
     <!-- ModeGuideSheet.kt -->
-    <string name="lz_set_mode_normal_title">普通模式</string>
     <string name="lz_set_mode_normal_summary">添加分身时复制安装包到双开空间，由你在系统安装器中确认；不使用任何特权。</string>
     <string name="lz_set_mode_shizuku_summary">添加分身时经 Shizuku 直接安装；空间异常时可经 Shizuku 删除与检查全部空间；应用无法正常打开时经 Shizuku 启动。</string>
     <string name="lz_set_mode_root_summary">添加分身时经 Root 直接安装；空间异常时可经 Root 删除与检查全部空间；应用无法正常打开时经 Root 启动。</string>

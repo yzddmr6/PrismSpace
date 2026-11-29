@@ -17,34 +17,36 @@ data class PrismSettingsModeState(
             normal = PrismModeCard(
                 title = res(R.string.lz_vm_mode_normal_title, emptyArray()),
                 status = res(R.string.lz_vm_mode_normal_status, emptyArray()),
-                summary = res(R.string.lz_vm_mode_normal_summary, emptyArray()),
+                unavailable = null,
             ),
             shizukuAdb = PrismModeCard(
                 title = res(R.string.lz_vm_mode_shizuku_title, emptyArray()),
                 status = res(shizuku.labelRes, emptyArray()),
-                summary = res(
-                    when (shizuku) {
-                        PrismShizukuAdbStatus.Ready -> R.string.lz_vm_mode_shizuku_summary_ready
-                        PrismShizukuAdbStatus.WaitingAuthorization -> R.string.lz_vm_mode_shizuku_summary_waiting
-                        PrismShizukuAdbStatus.NotRunning -> R.string.lz_vm_mode_shizuku_summary_not_running
-                        PrismShizukuAdbStatus.NotInstalled -> R.string.lz_vm_mode_shizuku_summary_not_installed
-                    },
-                    emptyArray(),
-                ),
+                unavailable = when (shizuku) {
+                    PrismShizukuAdbStatus.Ready -> null
+                    PrismShizukuAdbStatus.WaitingAuthorization -> R.string.lz_vm_mode_shizuku_summary_waiting
+                    PrismShizukuAdbStatus.NotRunning -> R.string.lz_vm_mode_shizuku_summary_not_running
+                    PrismShizukuAdbStatus.NotInstalled -> R.string.lz_vm_mode_shizuku_summary_not_installed
+                }?.let { res(it, emptyArray()) },
             ),
             root = PrismModeCard(
                 title = res(R.string.lz_vm_mode_root_title, emptyArray()),
                 status = res(root.labelRes, emptyArray()),
-                summary = res(R.string.lz_vm_mode_root_summary, emptyArray()),
+                // Only a refused request is known to make Root unselectable; an unchecked Root is asked on the tap.
+                unavailable = if (root == PrismRootStatus.Unavailable) res(R.string.lz_vm_mode_root_summary_unavailable, emptyArray()) else null,
             ),
         )
     }
 }
 
+/**
+ * One mode as the mode sheet shows it. What the mode does is fixed copy; [unavailable] says why it
+ * cannot be selected right now and how to get it, or is null when a tap selects it.
+ */
 data class PrismModeCard(
     val title: String,
     val status: String,
-    val summary: String,
+    val unavailable: String?,
 )
 
 enum class PrismShizukuAdbStatus(val labelRes: Int) {

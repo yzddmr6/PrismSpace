@@ -40,14 +40,11 @@
     <!-- PrismSettingsModeState: mode cards -->
     <string name="lz_vm_mode_normal_title">Normal mode</string>
     <string name="lz_vm_mode_normal_status">Available</string>
-    <string name="lz_vm_mode_normal_summary">Always available; no authorization needed.</string>
     <string name="lz_vm_mode_shizuku_title">Shizuku mode</string>
-    <string name="lz_vm_mode_shizuku_summary_ready">Shizuku is authorized and ready.</string>
     <string name="lz_vm_mode_shizuku_summary_waiting">Shizuku is running but has not allowed PrismSpace yet. Tap here to authorize it in Shizuku.</string>
     <string name="lz_vm_mode_shizuku_summary_not_running">Shizuku is not running. Tap here to open Shizuku and start its service, then tap again.</string>
     <string name="lz_vm_mode_shizuku_summary_not_installed">Shizuku was not found. Install and start Shizuku to use this mode.</string>
     <string name="lz_vm_mode_root_title">Root mode</string>
-    <string name="lz_vm_mode_root_summary">Tap here to ask your Root manager for authorization.</string>
 
     <!-- PrismShizukuAdbStatus labels -->
     <string name="lz_vm_shizuku_status_not_installed">Not installed</string>
@@ -60,4 +57,5 @@
     <string name="lz_vm_root_status_unavailable">Unavailable</string>
     <string name="lz_vm_root_status_available_disabled">Available, not selected</string>
     <string name="lz_vm_root_status_enabled">Selected</string>
+    <string name="lz_vm_mode_root_summary_unavailable">Root was not granted. Allow PrismSpace in your Root manager, then tap here to try again.</string>
 </resources>

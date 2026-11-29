@@ -2,6 +2,8 @@ package com.yzddmr6.prismspace.prism.model
 
 import com.yzddmr6.prismspace.prism.compose.vm.testZhResolver
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PrismSettingsModeStateTest {
@@ -9,16 +11,12 @@ class PrismSettingsModeStateTest {
     private fun state(shizuku: PrismShizukuAdbStatus, root: PrismRootStatus) =
         PrismSettingsModeState.from(shizuku, root, testZhResolver)
 
-    @Test fun normalModeIsAlwaysAvailableForCoreDualOpen() {
-        val state = PrismSettingsModeState.from(
-            shizuku = PrismShizukuAdbStatus.NotInstalled,
-            root = PrismRootStatus.NotDetected,
-            res = testZhResolver,
-        )
+    @Test fun normalModeIsAlwaysSelectable() {
+        val state = state(PrismShizukuAdbStatus.NotInstalled, PrismRootStatus.NotDetected)
 
         assertEquals("普通模式", state.normal.title)
         assertEquals("可用", state.normal.status)
-        assertEquals("随时可用，不需要授权。", state.normal.summary)
+        assertNull(state.normal.unavailable)
     }
 
     @Test fun shizukuAdbDistinguishesSetupStates() {
@@ -40,15 +38,23 @@ class PrismSettingsModeStateTest {
         )
     }
 
-    @Test fun rootModeCopySaysItIsFallbackOnly() {
-        val state = PrismSettingsModeState.from(
-            shizuku = PrismShizukuAdbStatus.Ready,
-            root = PrismRootStatus.AvailableButDisabled,
-            res = testZhResolver,
-        )
+    @Test fun anUnselectableShizukuSaysWhyAndHowToGetIt() {
+        assertNull(state(PrismShizukuAdbStatus.Ready, PrismRootStatus.NotDetected).shizukuAdb.unavailable)
+        val notRunning = state(PrismShizukuAdbStatus.NotRunning, PrismRootStatus.NotDetected).shizukuAdb.unavailable!!
+        assertTrue(notRunning, notRunning.contains("没有运行") && notRunning.contains("打开 Shizuku"))
+        val waiting = state(PrismShizukuAdbStatus.WaitingAuthorization, PrismRootStatus.NotDetected).shizukuAdb.unavailable!!
+        assertTrue(waiting, waiting.contains("授权"))
+    }
 
-        assertEquals("Root 模式", state.root.title)
-        assertEquals("可用，未选用", state.root.status)
-        assertEquals("点这里向 Root 管理器申请授权。", state.root.summary)
+    @Test fun rootIsUnselectableOnlyAfterARefusedRequest() {
+        val available = state(PrismShizukuAdbStatus.Ready, PrismRootStatus.AvailableButDisabled)
+        assertEquals("Root 模式", available.root.title)
+        assertEquals("可用，未选用", available.root.status)
+        assertNull(available.root.unavailable)
+        // Never asked: the tap asks the Root manager, so nothing is claimed in advance.
+        assertNull(state(PrismShizukuAdbStatus.Ready, PrismRootStatus.NotDetected).root.unavailable)
+
+        val refused = state(PrismShizukuAdbStatus.Ready, PrismRootStatus.Unavailable).root.unavailable!!
+        assertTrue(refused, refused.contains("没有获得 Root 授权") && refused.contains("Root 管理器"))
     }
 }

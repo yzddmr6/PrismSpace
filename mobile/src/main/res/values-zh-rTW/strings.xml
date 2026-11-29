@@ -191,4 +191,5 @@
     <string name="lz_pf_install_done_title">「%1$s」已安裝</string>
     <string name="lz_app_delete_dual_space_warning_count">將永久刪除 %1$d 個分身，以及其中的帳號、應用程式資料和空間內檔案。此操作無法復原。</string>
 
+    <string name="lz_vm_mode_root_summary_unavailable">沒有取得 Root 授權。請在 Root 管理工具中允許 PrismSpace，再點這裡重試。</string>
 </resources>
