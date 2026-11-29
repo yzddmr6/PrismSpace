@@ -42,12 +42,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.prism.compose.component.GroupCard
@@ -69,7 +67,6 @@ import com.yzddmr6.prismspace.util.Users
 fun SystemAppPickerScreen(onFinished: () -> Unit) {
     val vm: SystemAppPickerViewModel = viewModel()
     val state by vm.state.collectAsState()
-    val activity = LocalContext.current as? FragmentActivity
 
     LaunchedEffect(state.phase) { if (state.phase == SystemAppPickerPhase.Done) onFinished() }
     // Once finished, back / 稍后 only leave the page; they never re-run the deferral.
@@ -97,8 +94,8 @@ fun SystemAppPickerScreen(onFinished: () -> Unit) {
                     enabled = state.phase != SystemAppPickerPhase.Submitting,
                 ) { Text(stringResource(R.string.lz_sysapp_picker_later)) }
                 Button(
-                    onClick = { activity?.let(vm::confirm) },
-                    enabled = state.phase == SystemAppPickerPhase.Ready && activity != null,
+                    onClick = vm::confirm,
+                    enabled = state.phase == SystemAppPickerPhase.Ready,
                 ) { Text(stringResource(R.string.lz_sysapp_picker_confirm)) }
             }
         },

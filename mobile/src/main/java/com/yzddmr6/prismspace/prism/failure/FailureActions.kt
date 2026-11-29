@@ -61,7 +61,8 @@ fun failureHint(context: Context, host: FailureHostKind): (FailureAction) -> Str
     else null
 }
 
-private fun openInstallEntry(activity: Activity) {
+/** Opens the dual-space install entry; an entry that cannot be reached goes to the failure carrier. */
+fun openInstallEntry(activity: Activity) {
     val result = FileBridgeService().openProfileInstallEntry(activity)
     if (result is FileTransferResult.Failed) FailureCenter.report(activity, result.failure)
 }

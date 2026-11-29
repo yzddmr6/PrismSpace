@@ -71,8 +71,6 @@
     <string name="toast_enable_disabled_system_app">Please re-enable this clone.</string>
 
     <string name="toast_successfully_cloned">%1$s is successfully cloned.</string>
-    <string name="toast_clone_file_sync_transferring">Transferring the installer to the dual space…</string>
-    <string name="toast_clone_file_sync_fallback">%1$s is not currently ready. Using Normal mode to prepare the installer instead…</string>
     <string name="prompt_activating_space">Activating PrismSpace…</string>
 
     <!-- General words -->

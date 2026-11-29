@@ -95,11 +95,18 @@ fun PrismProfileEntryScreen() {
     }
     DisposableEffect(transfersLifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) reloadTransfers()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                reloadTransfers()
+                // Back from the "install unknown apps" page: the waiting install continues by itself.
+                ProfileApkInstaller.onEntryResumed(context)
+            }
         }
         transfersLifecycleOwner.lifecycle.addObserver(observer)
         onDispose { transfersLifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    val installing by ProfileApkInstaller.busy.collectAsState()
+    val installedLabel by ProfileApkInstaller.lastInstalled.collectAsState()
+    LaunchedEffect(installedLabel) { if (installedLabel != null) reloadTransfers() }
     val sheet by transferVm.state.collectAsState()
     val showingResult = sheet is TransferSheetState.Result
     LaunchedEffect(showingResult) { if (showingResult) reloadTransfers() }
@@ -150,6 +157,7 @@ fun PrismProfileEntryScreen() {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium)
                     }
+                    installedLabel?.let { label -> InstalledCard(label) }
                     if (pending.isNotEmpty()) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
@@ -160,18 +168,23 @@ fun PrismProfileEntryScreen() {
                             GroupCard {
                                 pending.forEach { item ->
                                     val pkg = item.packageName!!
+                                    // While its session is written and confirmed, the entry is busy: a second
+                                    // tap would never replace the running session.
+                                    val busy = pkg in installing
                                     ActionRow(
                                         title = item.displayName,
                                         summary = stringResource(R.string.lz_pf_entry_pending_ready),
                                         leadingIcon = PrismIcons.File,
                                         trailing = {
-                                            Button(onClick = {
+                                            Button(enabled = !busy, onClick = {
                                                 ProfileApkInstaller.install(context, pkg, item.displayName)
                                             }) {
-                                                Text(stringResource(R.string.lz_pf_install))
+                                                if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                                Text(stringResource(if (busy) R.string.lz_pf_install_busy else R.string.lz_pf_install),
+                                                    modifier = if (busy) Modifier.padding(start = 8.dp) else Modifier)
                                             }
                                         },
-                                        onClick = { ProfileApkInstaller.install(context, pkg, item.displayName) },
+                                        onClick = { if (!busy) ProfileApkInstaller.install(context, pkg, item.displayName) },
                                     )
                                 }
                             }
@@ -256,6 +269,22 @@ fun PrismProfileEntryScreen() {
         // The session result is classified, not guessed: a refusal by the ROM's own installer and a
         // real user cancel arrive with the same code, so only a refusal gets a way out offered here.
         ProfileInstallOutcomeDialog()
+    }
+}
+
+/**
+ * A verified install: says so, and says how to get back to the main space. There is no in-app jump:
+ * the one cross-space route is the profile owner's intent forwarder, and it carries no "open the main space".
+ */
+@Composable
+private fun InstalledCard(label: String) {
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.lz_pf_install_done_title, label), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.lz_pf_install_success), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.lz_pf_entry_back_hint), style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { ProfileApkInstaller.consumeInstalled() }) { Text(stringResource(R.string.fail_dismiss)) }
+        }
     }
 }
 

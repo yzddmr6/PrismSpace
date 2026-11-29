@@ -298,6 +298,9 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Dismiss the home update dialog: the same version never prompts again automatically. */
+    /** 前往安装 on the pending-install card: the dual-space install entry. */
+    fun openInstallEntry(activity: android.app.Activity) = com.yzddmr6.prismspace.prism.failure.openInstallEntry(activity)
+
     fun dismissUpdate() {
         _updateInfo.value?.let { UpdateChecker.markDismissed(getApplication(), it.version) }
         _updateInfo.value = null

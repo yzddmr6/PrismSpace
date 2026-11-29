@@ -63,4 +63,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun dualUsability(): SpaceUsability = withContext(Dispatchers.IO) {
         currentDualUsability(getApplication())
     }
+
+    /** An APK-suite row's install action: the dual-space install entry. */
+    fun openInstallEntry(activity: android.app.Activity) = com.yzddmr6.prismspace.prism.failure.openInstallEntry(activity)
 }

@@ -25,10 +25,11 @@
     <string name="lz_pf_install">安装</string>
     <string name="lz_pf_entry_pending_installs">待安装</string>
     <string name="lz_pf_entry_pending_ready">安装包已就绪 · 由 Android 询问你</string>
-    <string name="lz_pf_install_started">正在准备安装…</string>
     <string name="lz_pf_install_success">已安装到双开空间。</string>
     <string name="lz_pf_install_source_need_perm">请允许这个文件应用安装未知应用，然后回到 PrismSpace 再打开 APK。</string>
     <string name="lz_pf_install_use_prismspace">系统文件应用无法授权安装 APK，请在这里点「安装」继续。</string>
     <!-- 安装结果分类（系统拒绝 / 用户取消） -->
     <string name="lz_pf_install_open_with_system">用系统安装器打开</string>
+    <string name="lz_pf_install_busy">正在安装…</string>
+    <string name="lz_pf_install_done_title">「%1$s」已安装</string>
 </resources>

@@ -93,8 +93,6 @@
     <string name="prism_language_zh_tw">繁體中文</string>
     <string name="prism_language_en">English</string>
     <!-- Chinese for the new PrismSpace strings whose English default lives in values/ -->
-    <string name="toast_clone_file_sync_transferring">正在把安装包传输到双开空间…</string>
-    <string name="toast_clone_file_sync_fallback">%1$s 当前不可用，已改用普通模式准备安装包…</string>
     <!-- 首次启动：创建方式说明 -->
     <string name="prism_setup_howto_title">创建方式</string>
     <string name="prism_setup_howto_system_title">由 Android 系统引导完成</string>

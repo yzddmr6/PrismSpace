@@ -30,6 +30,7 @@
     <string name="lz_vm_batch_clone_installed_partial">已克隆 %1$d 个应用，%2$d 个失败</string>
     <string name="lz_vm_batch_clone_mixed">已克隆 %1$d 个，已准备 %2$d 个（需在双开空间确认安装），失败 %3$d 个</string>
     <string name="lz_vm_batch_clone_failed">未能克隆 %1$d 个应用</string>
+    <string name="lz_vm_batch_clone_progress">正在添加 %1$d/%2$d：%3$s…</string>
 
     <!-- ProvisioningFeedback: create -->
 

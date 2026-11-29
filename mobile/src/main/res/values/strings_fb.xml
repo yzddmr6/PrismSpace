@@ -4,5 +4,4 @@
     <string name="fb_apk_transferred">Installer copied to the dual space: %1$s</string>
     <string name="fb_opened_downloads">Opened the dual-space Downloads folder</string>
     <string name="fb_opened_profile_entry">Opened Prism-Dual Space</string>
-    <string name="fb_opened_profile_entry_retry">Opened Prism-Dual Space. Return to PrismSpace and retry after it reconnects.</string>
 </resources>

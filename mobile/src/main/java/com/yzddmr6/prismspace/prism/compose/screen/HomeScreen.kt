@@ -1,6 +1,5 @@
 package com.yzddmr6.prismspace.prism.compose.screen
 
-import com.yzddmr6.prismspace.prism.service.FileTransferResult
 import com.yzddmr6.prismspace.prism.failure.failureSentence
 import com.yzddmr6.prismspace.prism.failure.FailureCenter
 import android.content.Intent
@@ -78,7 +77,6 @@ import com.yzddmr6.prismspace.prism.compose.vm.AppFeedbackBus
 import com.yzddmr6.prismspace.prism.compose.vm.HomePrimaryAction
 import com.yzddmr6.prismspace.prism.compose.vm.HomeViewModel
 import com.yzddmr6.prismspace.prism.compose.vm.overviewLabelsLine
-import com.yzddmr6.prismspace.prism.service.FileBridgeService
 import com.yzddmr6.prismspace.setup.SetupFlow
 import com.yzddmr6.prismspace.util.Activities
 
@@ -205,10 +203,7 @@ fun HomeScreen(nav: NavHostController) {
                     gateEnabled = state.installEntryEnabled,
                     guidance = failureSentence(context, state.installEntryFailure),
                     onGoInstall = {
-                        if (activity != null) {
-                            val result = FileBridgeService().openProfileInstallEntry(activity)
-                            if (result is FileTransferResult.Failed) FailureCenter.report(context, result.failure)
-                        }
+                        if (activity != null) vm.openInstallEntry(activity)
                     },
                     onBlocked = { state.installEntryFailure?.let { FailureCenter.report(context, it) } },
                 )

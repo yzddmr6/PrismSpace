@@ -7,14 +7,21 @@ import android.content.pm.LauncherApps
 import android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES
 import android.os.Build
 import android.os.SystemClock
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.yzddmr6.prismspace.analytics.DiagnosticLog
+import com.yzddmr6.prismspace.clone.CloneProgress
+import com.yzddmr6.prismspace.clone.CloneResult
+import com.yzddmr6.prismspace.clone.CloneSheetState
+import com.yzddmr6.prismspace.clone.CloneSource
+import com.yzddmr6.prismspace.clone.ResolveOnce
+import com.yzddmr6.prismspace.clone.cloneExecutor
+import com.yzddmr6.prismspace.clone.cloneFallbackNote
+import com.yzddmr6.prismspace.clone.cloneMethod
+import com.yzddmr6.prismspace.clone.retryable
 import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.controller.CloneSuspendRecovery
-import com.yzddmr6.prismspace.controller.PrismAppClones
 import com.yzddmr6.prismspace.controller.PrismAppControl
 import com.yzddmr6.prismspace.controller.ClonePreparationStore
 import com.yzddmr6.prismspace.controller.SystemAppSelectionClient
@@ -46,7 +53,6 @@ import com.yzddmr6.prismspace.util.Users
 import com.yzddmr6.prismspace.util.Users.Companion.toId
 import com.yzddmr6.prismspace.data.PrismAppInfo
 import com.yzddmr6.prismspace.data.helper.installed
-import com.yzddmr6.prismspace.prism.ui.PrismAppsViewModel
 import com.yzddmr6.prismspace.util.LauncherAppsCompat
 import com.yzddmr6.prismspace.util.UserHandles
 import java.text.Collator
@@ -662,17 +668,17 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
     // Batch execution — loops single-item APIs sequentially off main thread
     // -----------------------------------------------------------------------
 
-    fun executeBatch(
-        action: BatchAction,
-        activity: FragmentActivity,
-        prismAppsVm: PrismAppsViewModel,
-    ) {
+    fun executeBatch(action: BatchAction) {
         if (_uiState.value.batchProgress != null) return
         val pkgs = _uiState.value.selectedPkgs?.takeIf { it.isNotEmpty() }?.toList() ?: return
         val segment = _uiState.value.segment
         val total = pkgs.size
         if (action == BatchAction.Uninstall) {
             startUninstallQueue(pkgs, segment)
+            return
+        }
+        if (action == BatchAction.CopyToDual) {
+            cloneBatch(pkgs.map { pkg -> appFor(pkg, SpaceSegment.Main)?.cloneSource() ?: CloneSource(pkg, pkg, systemApp = false) })
             return
         }
         val res: StringResolver = prismResolver(getApplication())
@@ -705,40 +711,7 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
                         }
                         AppFeedbackBus.emit(batchActionFeedback(action, succeeded, failures.size, res))
                     }
-                    BatchAction.Uninstall -> error("Uninstall is handled by the profile-routed uninstall queue")
-                    BatchAction.CopyToDual -> {
-                        // Real per-package results: staging (normal mode) counts as prepared, never
-                        // cloned; only a verified enhanced-route install counts as installed. The
-                        // batch is confirmed once up front; no fixed-delay success guessing.
-                        // Quiet-mode activation is asked at most once per run (driver-owned budget):
-                        // a refused/timed-out prompt fails the remaining packages without each of
-                        // them showing the system dialog. The privileged channel is resolved live
-                        // once per run (at most one su / Shizuku prompt), never per package.
-                        val privileged = PrivilegedExecutorProvider.get(getApplication()).resolve(ChannelSource.SelectedMode)
-                        val counts = runBatchClone(
-                            pkgs,
-                            BatchClonePort { pkg ->
-                                val app = appFor(pkg, SpaceSegment.Main) ?: return@BatchClonePort BatchCloneResult.Failed()
-                                PrismAppClones(activity, prismAppsVm, app).requestForBatch(privileged)
-                            },
-                            activate = {
-                                val context: Context = getApplication()
-                                val profile = Users.profile
-                                if (profile != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                                    runCatching { Users.requestQuietModeDisabled(context, profile) }
-                                        .onFailure {
-                                            DiagnosticLog.e(TAG, "batch clone activation failed user=${profile.toId()}", it)
-                                        }
-                                        .getOrDefault(false)
-                                } else false
-                            },
-                        ) { done, totalCount ->
-                            _uiState.value = _uiState.value.copy(
-                                batchProgress = res(R.string.lz_vm_batch_progress, arrayOf(done, totalCount)),
-                            )
-                        }
-                        AppFeedbackBus.emit(batchCloneFeedback(counts, res))
-                    }
+                    BatchAction.Uninstall, BatchAction.CopyToDual -> error("$action is not a sequential batch")
                 }
             } finally {
                 withContext(Dispatchers.Main) {
@@ -747,6 +720,128 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
             }
             refresh()
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // Add clone: one executor, called once for a single add and once per app in a batch
+    // -----------------------------------------------------------------------
+
+    private val _cloneSheet = MutableStateFlow<CloneSheetState?>(null)
+    /** The add sheet; null = closed. A failed add closes it and goes to the failure carrier. */
+    val cloneSheet: StateFlow<CloneSheetState?> = _cloneSheet
+    private var cloneJob: Job? = null
+
+    private fun PrismAppInfo.cloneSource() = CloneSource(packageName, label.toString(), systemApp = isSystem)
+
+    /** 添加分身: the confirm sheet names the selected method (a preference read, never a probe). */
+    fun requestClone(pkg: String) {
+        if (cloneJob?.isActive == true || _uiState.value.batchProgress != null) return
+        val source = appFor(pkg, SpaceSegment.Main)?.cloneSource() ?: return
+        val mode = CapabilityRepositoryProvider.get(getApplication()).selectedMode.value
+        val cloned = (_uiState.value.main as? SpaceSegmentState.Content)?.rows?.firstOrNull { it.pkg == pkg }?.cloned == true
+        _cloneSheet.value = CloneSheetState.Confirm(source, cloneMethod(source.systemApp, mode), alreadyCloned = cloned)
+    }
+
+    fun confirmClone() {
+        val confirm = _cloneSheet.value as? CloneSheetState.Confirm ?: return
+        if (confirm.alreadyCloned) return
+        startClone(confirm.source, checkDisabledCopy = true)
+    }
+
+    /** Closes a confirm or finished sheet; a running add cannot be dismissed. */
+    fun dismissClone() {
+        if (_cloneSheet.value !is CloneSheetState.Running) _cloneSheet.value = null
+    }
+
+    /** From the confirm sheet or a retry: runs the add from its gate, publishing every step. */
+    private fun startClone(source: CloneSource, checkDisabledCopy: Boolean = false) {
+        if (cloneJob?.isActive == true || _uiState.value.batchProgress != null) return
+        val context: Context = getApplication()
+        _cloneSheet.value = CloneSheetState.Running(source, CloneProgress.Checking)
+        cloneJob = viewModelScope.launch {
+            if (checkDisabledCopy && reEnableDisabledCopy(context, source)) {
+                _cloneSheet.value = null
+                return@launch
+            }
+            cloneExecutor(context).add(source).collect { step ->
+                when (step) {
+                    is CloneResult.Failed -> {
+                        _cloneSheet.value = null
+                        FailureCenter.report(context, step.failure, source.label,
+                            retry = if (step.failure.retryable()) ({ startClone(source) }) else null)
+                    }
+                    is CloneResult -> {
+                        _cloneSheet.value = CloneSheetState.Finished(source, step)
+                        refresh()
+                    }
+                    else -> _cloneSheet.value = CloneSheetState.Running(source, step)
+                }
+            }
+        }
+    }
+
+    /** A copy that is installed in the dual space but disabled is re-enabled in its own app settings, as before. */
+    private suspend fun reEnableDisabledCopy(context: Context, source: CloneSource): Boolean {
+        val copy = withContext(Dispatchers.IO) {
+            Users.profile?.let { PrismAppListProvider.getInstance(context)[source.pkg, it] }
+        } ?: return false
+        if (!copy.isInstalled || copy.enabled || copy.isHiddenSysPrismAppTreatedAsDisabled) return false
+        PrismAppControl.launchSystemAppSettings(copy)
+        setFeedback(prismResolver(context)(R.string.toast_enable_disabled_system_app, emptyArray()), isError = false)
+        return true
+    }
+
+    /** The dual-space install entry (继续安装 / 前往安装); an unreachable entry goes to the failure carrier. */
+    fun openInstallEntry(activity: Activity) {
+        _cloneSheet.value = null
+        com.yzddmr6.prismspace.prism.failure.openInstallEntry(activity)
+    }
+
+    /**
+     * The batch: [runBatchClone] over the one executor, the selected mode's channel resolved once
+     * for the run. Progress names the app being added; the summary keeps the three counts apart and
+     * every failure reason is presented once, with retry over its apps when the reason is transient.
+     */
+    private fun cloneBatch(sources: List<CloneSource>) {
+        if (cloneJob?.isActive == true || _uiState.value.batchProgress != null || sources.isEmpty()) return
+        val context: Context = getApplication()
+        val res: StringResolver = prismResolver(context)
+        _uiState.value = _uiState.value.copy(batchProgress = res(R.string.lz_vm_batch_progress, arrayOf(0, sources.size)))
+        cloneJob = viewModelScope.launch {
+            try {
+                val executor = cloneExecutor(context, ResolveOnce(PrivilegedExecutorProvider.get(context)))
+                val summary = runBatchClone(sources, executor::add) { done, total, current ->
+                    _uiState.value = _uiState.value.copy(
+                        batchProgress = res(R.string.lz_vm_batch_clone_progress, arrayOf(done, total, current.label)),
+                    )
+                }
+                val feedback = batchCloneFeedback(summary.counts, res)
+                // Prepared instead of installed: say which privileged mode was not used, and why.
+                val note = summary.fallback?.let { cloneFallbackNote(it, res) }
+                AppFeedbackBus.emit(feedback.copy(message = listOfNotNull(feedback.message, note).joinToString("\n")))
+                summary.failuresByReason.values.forEach { failed ->
+                    val failure = failed.first().second
+                    val apps = failed.map { it.first }
+                    FailureCenter.report(context, failure, apps.joinToString(", ") { it.label },
+                        retry = if (failure.retryable()) ({ retryCloneBatch(apps) }) else null)
+                }
+            } finally {
+                _uiState.value = _uiState.value.copy(selectedPkgs = null, multiSelectDomain = null, batchProgress = null)
+            }
+            refresh()
+        }
+    }
+
+    /** Retry of a batch reason: one app retries as a single add (its sheet shows progress); several
+     *  rerun as a batch over exactly those apps, selected on the main segment so the batch bar shows progress. */
+    private fun retryCloneBatch(apps: List<CloneSource>) {
+        if (apps.size == 1) return startClone(apps.single())
+        if (cloneJob?.isActive == true || _uiState.value.batchProgress != null) return
+        val pkgs = apps.mapTo(HashSet()) { it.pkg }
+        val rows = (_uiState.value.main as? SpaceSegmentState.Content)?.rows.orEmpty().filter { it.pkg in pkgs }
+        selectSegment(SpaceSegment.Main)
+        _uiState.value = _uiState.value.copy(selectedPkgs = pkgs, multiSelectDomain = rows)
+        cloneBatch(apps)
     }
 
     // -----------------------------------------------------------------------
