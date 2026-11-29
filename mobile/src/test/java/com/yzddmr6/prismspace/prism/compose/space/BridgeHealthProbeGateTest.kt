@@ -31,6 +31,15 @@ class BridgeHealthProbeGateTest {
         assertFalse(shouldProbeBridgeHealth(foreign = false, packagePresent = true, running = true, unlocked = true, quiet = true))
     }
 
+    /** Device-found regression: the tri-state facts reach the gate as they are; only definite ones probe. */
+    @Test fun aHealthyProfileIsProbedAndAnUnknownFactIsNot() {
+        assertTrue(shouldProbeBridgeHealth(foreign = false, packagePresent = true, running = true, unlocked = true, quiet = false))
+        assertFalse(shouldProbeBridgeHealth(foreign = false, packagePresent = null, running = true, unlocked = true, quiet = false))
+        assertFalse(shouldProbeBridgeHealth(foreign = false, packagePresent = true, running = null, unlocked = true, quiet = false))
+        assertFalse(shouldProbeBridgeHealth(foreign = false, packagePresent = true, running = true, unlocked = null, quiet = false))
+        assertFalse(shouldProbeBridgeHealth(foreign = false, packagePresent = true, running = true, unlocked = true, quiet = null))
+    }
+
     private companion object {
         const val PRISM_PACKAGE = "com.yzddmr6.prismspace"
     }

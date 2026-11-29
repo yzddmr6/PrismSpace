@@ -303,7 +303,7 @@ private class SpaceStateFactCollector(private val appContext: Context) {
             !SpaceStateClassifier.isForeign(evidence.toFacts(userId), Modules.MODULE_ENGINE)
         val foreign = !ours
         val cachedHealth = if (foreign) null else bridgeHealth.cachedHealth(profile) ?: if (
-            shouldProbeBridgeHealth(foreign, packagePresent == true, running == true, unlocked == true, quiet == false)
+            shouldProbeBridgeHealth(foreign, packagePresent, running, unlocked, quiet)
         ) {
             runCatching { bridgeHealth.refreshHealth(profile) }
                 .onFailure {
@@ -367,15 +367,15 @@ private class SpaceStateFactCollector(private val appContext: Context) {
     }
 }
 
-/** Bridge health is probed only for a non-foreign profile that carries our package and can serve
- *  the provider (running, unlocked, not quiet). */
+/** Bridge health is probed only for a non-foreign profile that definitely carries our package and
+ *  can serve the provider (definitely running, unlocked, not quiet); an unknown fact skips the probe. */
 internal fun shouldProbeBridgeHealth(
     foreign: Boolean,
-    packagePresent: Boolean,
-    running: Boolean,
-    unlocked: Boolean,
-    quiet: Boolean,
-): Boolean = !foreign && packagePresent && running && unlocked && !quiet
+    packagePresent: Boolean?,
+    running: Boolean?,
+    unlocked: Boolean?,
+    quiet: Boolean?,
+): Boolean = !foreign && packagePresent == true && running == true && unlocked == true && quiet == false
 
 private fun SpaceFacts.diagnosticLine(): String = profiles.joinToString(
     prefix = "Prism.SpaceState facts(profiles=[",
