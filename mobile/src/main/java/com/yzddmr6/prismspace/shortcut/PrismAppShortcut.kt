@@ -262,6 +262,16 @@ object PrismAppShortcut {
 				.getDrawableForDensity(app.icon, am.launcherLargeIconDensity, null) }
 			catch (_: NameNotFoundException) { null } catch (_: Resources.NotFoundException) { null }
 
+	/**
+	 * A clone shortcut carries the user it was created for. When that is not the current dual space
+	 * (the space was deleted, maybe replaced by a new one), the shortcut itself is stale: it cannot be
+	 * repaired by creating or resuming a space, only re-created. Null when it targets the current one.
+	 */
+	internal fun staleShortcutFailure(pkg: String, targetUserId: Int, dualUserId: Int?): Failure? =
+		if (targetUserId == dualUserId) null
+		else Failure(FailureReason.ShortcutInvalid, SHORTCUT_OPERATION,
+			"pkg=$pkg target=$targetUserId dual=${dualUserId ?: "none"}", targetUserId)
+
 	private fun showToastForShortcutFailure(context: Context, detail: String = "launcher refused") = FailureCenter.report(
 		context, Failure(FailureReason.ShortcutNotSupported, "shortcut.request_pin", detail))
 
@@ -323,8 +333,8 @@ object PrismAppShortcut {
 					launch(context, pkg, intent)?.let { reportShortcutFailure(context, it, pkg) }
 					return true
 				}
-				if (profile != Users.profile) return true.also {
-					reportShortcutFailure(context, Failure(FailureReason.SpaceMissing, SHORTCUT_OPERATION, "pkg=$pkg not the dual space", profile.toId()), pkg) }
+				staleShortcutFailure(pkg, profile.toId(), Users.profile?.toId())?.let { failure ->
+					return true.also { reportShortcutFailure(context, failure, pkg) } }
 				// A dual-space clone opens through the one opener (gate, unfreeze, launch ladder), the same as in
 				// the app. A legacy deep-link shortcut opens the clone's main entry: its intent does not cross spaces.
 				if (intent != null) Log.i(TAG, "shortcut deep link opens the main entry pkg=$pkg")
