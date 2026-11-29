@@ -31,6 +31,12 @@ require_device_test_environment
 #
 # Only installing the build, reading host facts, opening/closing the quick-settings panel
 # and cleanup use adb/root. No product step is performed with root.
+#
+# Device state, not an app bug: after many profile create/delete cycles the HyperOS test
+# device's MediaProvider failed for every NEW profile (logcat "Xattr:user.extdbnextrowid<id>
+# not found" then "Exception thrown by custom scalar function"; even the system
+# DownloadManager failed), so step c failed with op=file.import_apk_set reason=unexpected
+# until the device was rebooted. If step c fails that way, reboot before debugging the app.
 
 readonly PRISM_PACKAGE="com.yzddmr6.prismspace"
 readonly MAIN_COMPONENT="$PRISM_PACKAGE/.MainActivity"
