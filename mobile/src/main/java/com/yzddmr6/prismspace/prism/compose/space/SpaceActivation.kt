@@ -84,7 +84,7 @@ suspend fun activateProfile(context: Context, profile: UserHandle): ActivationVe
 
 private fun profileAvailableEvents(): Flow<ActivationEvent> = callbackFlow {
     val listener: (String) -> Unit = { action ->
-        if (action == Intent.ACTION_MANAGED_PROFILE_AVAILABLE || action == Intent.ACTION_USER_UNLOCKED)
+        if (action == Intent.ACTION_MANAGED_PROFILE_AVAILABLE || action == Intent.ACTION_MANAGED_PROFILE_UNLOCKED)
             trySend(ActivationEvent.ProfileAvailable)
     }
     Users.addChangeListener(listener)

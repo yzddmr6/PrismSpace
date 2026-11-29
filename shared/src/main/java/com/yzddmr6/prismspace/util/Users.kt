@@ -41,6 +41,7 @@ class Users : PseudoContentProvider() {
 			Intent.ACTION_MANAGED_PROFILE_REMOVED,
 			Intent.ACTION_MANAGED_PROFILE_AVAILABLE,
 			Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE,
+			Intent.ACTION_MANAGED_PROFILE_UNLOCKED,      // Sent to the parent; ACTION_USER_UNLOCKED only reaches the unlocked user itself
 			Intent.ACTION_USER_UNLOCKED,
 			Intent.ACTION_MY_PACKAGE_REPLACED,
 			DevicePolicyManager.ACTION_PROFILE_OWNER_CHANGED,
