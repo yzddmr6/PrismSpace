@@ -72,7 +72,7 @@
     <string name="fail_space_activation_declined_title">雙開空間沒有恢復</string>
     <string name="fail_space_activation_declined_body">系統沒有恢復雙開空間，可能是在系統彈窗裡沒有開啟。需要時再點一次恢復。</string>
     <string name="fail_space_entry_unreachable_title">無法自動開啟雙開空間</string>
-    <string name="fail_space_entry_unreachable_body">PrismSpace 無法自動開啟雙開空間。請在桌面的「工作」分頁裡手動開啟 PrismSpace。</string>
+    <string name="fail_space_entry_unreachable_body">PrismSpace 無法自動開啟雙開空間。請在桌面找到帶有工作標示的 PrismSpace 圖示，手動開啟一次。</string>
     <string name="fail_delete_needs_system_settings_title">需要在系統設定中刪除</string>
     <string name="fail_delete_needs_system_settings_body">PrismSpace 無法在應用程式內刪除雙開空間。請開啟系統設定，在「工作資料夾」裡移除它。</string>
     <string name="fail_diagnostics_unavailable_title">無法產生診斷資訊</string>
@@ -102,7 +102,7 @@
     <string name="fail_action_create_space">建立雙開空間</string>
     <string name="fail_action_resume_space">恢復雙開空間</string>
     <string name="fail_action_unlock_space">解鎖雙開空間</string>
-    <string name="fail_action_reconnect_space">開啟雙開空間</string>
+    <string name="fail_action_reconnect_space">重新連線</string>
     <string name="fail_action_repair_space">修復雙開空間</string>
     <string name="fail_action_open_space_settings">開啟空間設定</string>
     <string name="fail_action_unfreeze_app">解凍</string>

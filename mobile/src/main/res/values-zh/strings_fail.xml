@@ -72,7 +72,7 @@
     <string name="fail_space_activation_declined_title">双开空间没有恢复</string>
     <string name="fail_space_activation_declined_body">系统没有恢复双开空间，可能是在系统弹窗里没有开启。需要时再点一次恢复。</string>
     <string name="fail_space_entry_unreachable_title">无法自动打开双开空间</string>
-    <string name="fail_space_entry_unreachable_body">PrismSpace 无法自动打开双开空间。请在桌面的「工作」标签里手动打开 PrismSpace。</string>
+    <string name="fail_space_entry_unreachable_body">PrismSpace 无法自动打开双开空间。请在桌面找到带工作标识的 PrismSpace 图标，手动打开一次。</string>
     <string name="fail_delete_needs_system_settings_title">需要在系统设置中删除</string>
     <string name="fail_delete_needs_system_settings_body">PrismSpace 无法在应用内删除双开空间。请打开系统设置，在「工作资料」里移除它。</string>
     <string name="fail_diagnostics_unavailable_title">无法生成诊断信息</string>
@@ -102,7 +102,7 @@
     <string name="fail_action_create_space">创建双开空间</string>
     <string name="fail_action_resume_space">恢复双开空间</string>
     <string name="fail_action_unlock_space">解锁双开空间</string>
-    <string name="fail_action_reconnect_space">打开双开空间</string>
+    <string name="fail_action_reconnect_space">重新连接</string>
     <string name="fail_action_repair_space">修复双开空间</string>
     <string name="fail_action_open_space_settings">打开空间设置</string>
     <string name="fail_action_unfreeze_app">解冻</string>

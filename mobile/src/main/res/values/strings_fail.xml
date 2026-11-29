@@ -72,7 +72,7 @@
     <string name="fail_space_activation_declined_title">The dual space was not resumed</string>
     <string name="fail_space_activation_declined_body">The system did not resume the dual space; it may not have been turned on in the system dialog. Tap resume again when you are ready.</string>
     <string name="fail_space_entry_unreachable_title">Cannot open the dual space automatically</string>
-    <string name="fail_space_entry_unreachable_body">PrismSpace cannot open the dual space automatically. Open PrismSpace manually from the Work tab of your launcher.</string>
+    <string name="fail_space_entry_unreachable_body">PrismSpace cannot open the dual space automatically. Find the PrismSpace icon with the work badge on your launcher and open it once.</string>
     <string name="fail_delete_needs_system_settings_title">Delete it in system settings</string>
     <string name="fail_delete_needs_system_settings_body">PrismSpace cannot delete the dual space from inside the app. Open system settings and remove it under Work profile.</string>
     <string name="fail_diagnostics_unavailable_title">Cannot create diagnostics</string>
@@ -102,7 +102,7 @@
     <string name="fail_action_create_space">Create dual space</string>
     <string name="fail_action_resume_space">Resume dual space</string>
     <string name="fail_action_unlock_space">Unlock dual space</string>
-    <string name="fail_action_reconnect_space">Open dual space</string>
+    <string name="fail_action_reconnect_space">Reconnect</string>
     <string name="fail_action_repair_space">Repair dual space</string>
     <string name="fail_action_open_space_settings">Open space settings</string>
     <string name="fail_action_unfreeze_app">Unfreeze</string>
