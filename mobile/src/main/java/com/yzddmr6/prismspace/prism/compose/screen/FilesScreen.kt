@@ -1,6 +1,11 @@
 @file:Suppress("LongMethod", "MagicNumber")
 package com.yzddmr6.prismspace.prism.compose.screen
 
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.prism.failure.FailureCenter
+import com.yzddmr6.prismspace.prism.failure.failureSentence
+import com.yzddmr6.prismspace.prism.service.FileTransferResult
 import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,8 +54,7 @@ import androidx.compose.material3.Button
 import androidx.compose.ui.draw.rotate
 import com.yzddmr6.prismspace.prism.compose.vm.ActionFeedback
 import com.yzddmr6.prismspace.prism.compose.vm.AppFeedbackBus
-import com.yzddmr6.prismspace.prism.compose.vm.continueInstallGate
-import com.yzddmr6.prismspace.prism.compose.vm.fileTransferGate
+import com.yzddmr6.prismspace.prism.compose.vm.spaceActionGate
 import com.yzddmr6.prismspace.prism.compose.vm.prismResolver
 import kotlinx.coroutines.launch
 import com.yzddmr6.prismspace.prism.compose.component.TransferHistoryList
@@ -142,11 +146,9 @@ fun FilesScreen() {
                         onClick = {
                             scope.launch {
                                 // 空间门禁预检：与启动分身同一可用性来源，不可用即引导不发请求。
-                                val gate = fileTransferGate(vm.dualUsability(), prismResolver(context))
+                                val gate = spaceActionGate(vm.dualUsability(), "xfer.send")
                                 if (!gate.enabled) {
-                                    gate.guidance?.let {
-                                        AppFeedbackBus.emit(ActionFeedback(it, isError = true))
-                                    }
+                                    gate.failure?.let { FailureCenter.report(context, it) }
                                     return@launch
                                 }
                                 // The profile owner may have frozen the ROM's file picker together with
@@ -155,7 +157,11 @@ fun FilesScreen() {
                                 if (prepareSystemFilePickerUsable(context)) {
                                     sendFiles.launch(arrayOf("*/*"))
                                 } else {
-                                    Toast.makeText(context, R.string.lz_xfer_picker_unavailable, Toast.LENGTH_LONG).show()
+                                    FailureCenter.report(
+                                        context,
+                                        Failure(FailureReason.ExternalAppUnavailable, "xfer.open_picker", "system picker not usable"),
+                                        subject = context.getString(R.string.lz_xfer_subject_file_picker),
+                                    )
                                 }
                             }
                         },
@@ -224,14 +230,14 @@ fun FilesScreen() {
                 onApkAction = {
                     // APK-suite rows keep their install entry, gated like the Home card.
                     scope.launch {
-                        val gate = continueInstallGate(vm.dualUsability(), prismResolver(context))
+                        val gate = spaceActionGate(vm.dualUsability(), "space.open_install_entry")
                         if (!gate.enabled) {
-                            gate.guidance?.let { AppFeedbackBus.emit(ActionFeedback(it, isError = true)) }
+                            gate.failure?.let { FailureCenter.report(context, it) }
                             return@launch
                         }
                         activity?.let { host ->
                             val result = FileBridgeService().openProfileInstallEntry(host)
-                            if (!result.success) AppFeedbackBus.emit(ActionFeedback(result.message, isError = true))
+                            if (result is FileTransferResult.Failed) FailureCenter.report(context, result.failure)
                         }
                     }
                 },

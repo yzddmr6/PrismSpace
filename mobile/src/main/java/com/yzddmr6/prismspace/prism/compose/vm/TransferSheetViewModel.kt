@@ -64,7 +64,7 @@ class TransferSheetViewModel(app: Application) : AndroidViewModel(app) {
     /** Confirm → Progress. Ignored while the space gate blocks sending. */
     fun send() {
         val confirm = mutableState.value as? TransferSheetState.Confirm ?: return
-        if (confirm.gateGuidance != null) return
+        if (confirm.gateFailure != null) return
         val pending = request ?: return
         DiagnosticLog.i(TAG, "xfer.batch.confirm result=send batch=${pending.batchId}")
         dispatch(SheetEvent.SendConfirmed)
@@ -114,7 +114,7 @@ class TransferSheetViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun plan(uris: List<Uri>, intentType: String?, entry: TransferEntry, external: Boolean): Pair<BatchPlan, String?> {
+    private fun plan(uris: List<Uri>, intentType: String?, entry: TransferEntry, external: Boolean): Pair<BatchPlan, com.yzddmr6.prismspace.failure.Failure?> {
         val app = getApplication<Application>()
         val currentUserId = Users.currentId()
         val currentIsParent = runCatching { Users.isParentProfile() }.getOrDefault(true)
@@ -143,7 +143,7 @@ class TransferSheetViewModel(app: Application) : AndroidViewModel(app) {
         // SpaceRepository is @OwnerUser: the gate is only computable in the main space. Inside the
         // dual space the main space is necessarily running; failures are classified by the executor.
         val gate = if (external && currentIsParent && plan is BatchPlan.Ready && plan.request.destination.target == SpaceRole.Dual) {
-            fileTransferGate(currentDualUsability(app), prismResolver(app)).guidance
+            spaceActionGate(currentDualUsability(app), "xfer.send").failure
         } else {
             null
         }

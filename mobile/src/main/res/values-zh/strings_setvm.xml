@@ -13,37 +13,25 @@
     <string name="lz_setvm_shizuku_connected">已连接 Shizuku · 已切换到 Shizuku 模式</string>
     <string name="lz_setvm_root_requesting">正在向系统申请 Root 授权…</string>
     <string name="lz_setvm_root_granted">已获得 Root 授权，已切换到 Root 模式</string>
-    <string name="lz_setvm_root_denied">未获得 Root 授权，模式未变更</string>
 
     <!-- SettingsViewModel: space suspend / resume -->
     <string name="lz_setvm_space_suspended">整个空间已冻结</string>
     <string name="lz_setvm_space_resumed">整个空间已解冻</string>
-    <string name="lz_setvm_space_not_ready">双开空间尚未就绪，请到 设置 → 修复双开空间</string>
     <string name="lz_setvm_no_apps_to_suspend">还没有分身可冻结——先到主空间克隆一个应用</string>
     <string name="lz_setvm_no_apps_to_resume">双开空间内暂无可恢复的应用</string>
     <string name="lz_setvm_partial_fail_suspend">%1$d 个分身未能冻结（通常是设备管理员应用或正在前台运行的应用）。关闭这些应用后重试。</string>
     <string name="lz_setvm_partial_fail_resume">%1$d 个分身未能解冻，请稍后重试。</string>
-    <string name="lz_setvm_all_fail_freeze">没有分身能被冻结——通常是因为它们是设备管理员应用或正在前台运行。请先关闭这些应用（或在系统设置中撤销其设备管理员权限）后重试。</string>
-    <string name="lz_setvm_all_fail_unfreeze">没有分身能被解冻，请稍后重试。</string>
     <string name="lz_setvm_update_checking">正在检查更新…</string>
     <string name="lz_setvm_update_latest">已是最新版本（%1$s）</string>
-    <string name="lz_setvm_update_failed">检查更新失败，请检查网络后重试</string>
-    <string name="lz_setvm_suspend_failed">挂起失败：%1$s。可导出诊断日志查看详情</string>
-    <string name="lz_setvm_resume_failed">恢复失败：%1$s。可导出诊断日志查看详情</string>
 
     <!-- SettingsViewModel: repair space -->
     <string name="lz_setvm_opening_setup">正在打开双开空间创建流程…</string>
     <string name="lz_setvm_repairing">正在修复双开空间…</string>
-    <string name="lz_setvm_repair_failed">修复失败: %1$s</string>
-    <string name="lz_setvm_profile_activation_failed">Android 未能恢复工作资料</string>
     <string name="lz_setvm_space_already_ready">双开空间已正常，无需修复</string>
     <string name="lz_setvm_bridge_repairing">正在重新连接双开空间…</string>
     <string name="lz_setvm_bridge_repair_opened_profile">已打开双开空间，请在完成重连后返回 PrismSpace 重试。</string>
     <string name="lz_setvm_unlock_opened_profile">已打开双开空间入口；请完成 Android 工作资料解锁后返回 PrismSpace。</string>
     <string name="lz_setvm_incomplete_repaired">已启动双开空间修复，正在重新检查状态…</string>
-    <string name="lz_setvm_incomplete_cannot_auto_repair">PrismSpace 无法安全地自动续接这个未完成资料。请删除后重新创建双开空间。</string>
-    <string name="lz_setvm_orphan_profile">该工作资料由 %1$s 管理，而非 PrismSpace。请在 Android 系统设置中移除；PrismSpace 不会删除其他管理器的资料。</string>
-    <string name="lz_setvm_orphan_manager_unknown">未知设备策略控制器</string>
     <string name="lz_setvm_provisioning_active">双开空间仍在配置中，请保持 Android 创建界面开启。</string>
     <string name="lz_setvm_state_refresh_failed">无法确认双开空间的最新状态，请稍后重试。未执行任何更改。</string>
 
@@ -51,19 +39,14 @@
     <string name="lz_setvm_report_subject">PrismSpace 诊断报告</string>
     <string name="lz_setvm_sharing_report">正在分享诊断报告…</string>
     <string name="lz_setvm_report_attached">已附上诊断报告：%1$s</string>
-    <string name="lz_setvm_export_failed">导出失败: %1$s</string>
 
     <!-- SettingsViewModel: diagnostic report body labels -->
 
     <!-- SettingsViewModel: PrismProbe -->
-    <string name="lz_setvm_probe_not_installed">PrismProbe 未安装，无法打开。</string>
-    <string name="lz_setvm_probe_open_failed">PrismProbe 打开失败: %1$s</string>
 
     <!-- SettingsViewModel: performance snapshot -->
 
     <!-- SettingsViewModel: Shizuku manager / permission -->
-    <string name="lz_setvm_shizuku_not_installed">Shizuku 未安装，无法打开。</string>
-    <string name="lz_setvm_shizuku_open_failed">Shizuku 打开失败。</string>
     <string name="lz_setvm_shizuku_permission_requested">已请求 Shizuku 授权…</string>
-    <string name="lz_setvm_shizuku_permission_failed">Shizuku 授权请求失败: %1$s</string>
+    <string name="lz_setvm_subject_all_clones">所有分身</string>
 </resources>

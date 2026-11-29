@@ -1,17 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- FileBridgeService user-facing transfer results (were hardcoded Chinese) -->
-    <string name="fb_need_create_space">Create a dual space first</string>
-    <string name="fb_space_not_ready">Dual space isn\'t ready yet</string>
-    <string name="fb_space_inactive">Dual space is paused. Turn on work apps, then retry.</string>
-    <string name="fb_space_bridge_repair_needed">Dual space needs to reconnect before files can be copied.</string>
-    <string name="fb_space_internal_operation_failed">A dual-space operation failed internally (%1$s). Export diagnostics when reporting this issue.</string>
-    <string name="fb_apk_unreadable">Couldn\'t read the app installer</string>
-    <string name="fb_apk_transfer_failed">Couldn\'t transfer the installer</string>
     <string name="fb_apk_transferred">Installer copied to the dual space: %1$s</string>
-    <string name="fb_open_files_failed">Couldn\'t open the dual-space file manager (system forwarding unavailable)</string>
     <string name="fb_opened_downloads">Opened the dual-space Downloads folder</string>
     <string name="fb_opened_profile_entry">Opened Prism-Dual Space</string>
     <string name="fb_opened_profile_entry_retry">Opened Prism-Dual Space. Return to PrismSpace and retry after it reconnects.</string>
-    <string name="fb_open_downloads_failed">Couldn\'t open the dual-space Downloads folder</string>
 </resources>

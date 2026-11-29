@@ -1,5 +1,6 @@
 package com.yzddmr6.prismspace.prism.service
 
+import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
 import android.app.Activity
 import android.content.ContentResolver
 import android.content.Context
@@ -18,6 +19,10 @@ import com.yzddmr6.prismspace.bridge.SelfTestResultDto
 import com.yzddmr6.prismspace.bridge.TransferLedgerDto
 import com.yzddmr6.prismspace.bridge.WriteSessionDto
 import com.yzddmr6.prismspace.controller.ClonePreparationStore
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.failure.PrismFailureException
+import com.yzddmr6.prismspace.failure.failureDetail
 import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.prism.transfer.AndroidMediaRows
 import com.yzddmr6.prismspace.prism.transfer.MediaCollection
@@ -48,25 +53,14 @@ data class FileBridgeSelfTestResult(
     val mainUri: String? = null,
 )
 
-/** Result of the APK / install-entry / clone flows. File transfers report [com.yzddmr6.prismspace.prism.transfer.TransferOutcome]. */
-data class FileTransferResult(
-    val success: Boolean,
-    val message: String,
-    val displayName: String? = null,
-    val targetUri: String? = null,
-    val failureReason: FileTransferFailureReason? = null,
-)
-
-enum class FileTransferFailureReason {
-    SpaceMissing,
-    SpaceInactive,
-    SourceUnreadable,
-    BridgeNotReady,
-    TimedOut,
-    IOError,
-    SpaceUnavailable,
-    TargetWriteFailed,
-    Cancelled,
+/**
+ * Result of the APK / install-entry / clone flows. File transfers report
+ * [com.yzddmr6.prismspace.prism.transfer.TransferOutcome]. A failure carries its catalogue reason;
+ * its copy comes from the failure presenter only.
+ */
+sealed interface FileTransferResult {
+    data class Done(val message: String, val displayName: String? = null, val targetUri: String? = null) : FileTransferResult
+    data class Failed(val failure: Failure) : FileTransferResult
 }
 
 enum class TransferDirection(val wireValue: String) {
@@ -176,20 +170,11 @@ class FileBridgeService {
         return try {
             DiagnosticLog.i(TAG, "self-test start package=${context.packageName}")
             val payload = buildPayload(context)
-            val cloneResult = when (val result = runProfileBridgeOperation(
-                context,
-                TAG,
-                "self-test",
-                command = RunBridgeSelfTest(payload),
-            )) {
-                is ProfileBridgeResult.Value -> result.value ?: return FileBridgeSelfTestResult(
-                    success = false,
-                    message = str(context, R.string.fb_apk_transfer_failed),
-                )
-                else -> return FileBridgeSelfTestResult(
-                    success = false,
-                    message = bridgeFailureMessage(context, result, str(context, R.string.fb_space_not_ready)),
-                )
+            val cloneResult = when (val result = runProfileBridgeOperation(context, command = RunBridgeSelfTest(payload))) {
+                is ShuttleOutcome.Value -> result.value
+                    ?: return FileBridgeSelfTestResult(success = false, message = "self-test returned no result")
+                is ShuttleOutcome.Failed ->
+                    return FileBridgeSelfTestResult(success = false, message = "failed: ${result.failure.reason.code}")
             }
             DiagnosticLog.i(TAG, "shuttle returned bytes=${cloneResult.bytes.size} uri=${cloneResult.location}")
 
@@ -204,16 +189,13 @@ class FileBridgeService {
             DiagnosticLog.i(TAG, "main write done uri=$mainUri")
             FileBridgeSelfTestResult(
                 success = true,
-                message = "文件桥自检通过：主空间 -> 双开空间 -> 主空间",
+                message = "self-test passed: main -> dual -> main",
                 cloneUri = cloneResult.location,
                 mainUri = mainUri,
             )
         } catch (e: Throwable) {
             DiagnosticLog.e(TAG, "self-test failed", e)
-            FileBridgeSelfTestResult(
-                success = false,
-                message = e.message ?: e.javaClass.simpleName,
-            )
+            FileBridgeSelfTestResult(success = false, message = e.failureDetail())
         }
     }
 
@@ -225,31 +207,17 @@ class FileBridgeService {
      * avoiding the Binder byte cap and non-serializable PFDs, so it supports big APKs.
      */
     fun importApksToProfile(context: Context, apkFiles: List<java.io.File>, label: String, packageName: String): FileTransferResult {
-        return try {
-            val paths = completeReadableApkPaths(apkFiles) ?: return FileTransferResult(
-                false,
-                str(context, R.string.fb_apk_unreadable),
-                failureReason = FileTransferFailureReason.SourceUnreadable,
-            )
-            val safeBase = FileTransferPolicy.safeDisplayName(packageName)
-            val firstUriResult = runProfileBridgeOperation(
-                context,
-                TAG,
-                "apk import package=$packageName apkCount=${apkFiles.size} readableCount=${paths.size}",
-                command = ImportApkSet(paths, label, packageName, TransferPaths.DOWNLOAD_LOCATION),
-            )
-            val firstUri = when (firstUriResult) {
-                is ProfileBridgeResult.Value -> firstUriResult.value ?: return FileTransferResult(
-                    false,
-                    str(context, R.string.fb_apk_transfer_failed),
-                    failureReason = FileTransferFailureReason.IOError,
-                )
-                else -> return bridgeFailureResult(context, firstUriResult, str(context, R.string.fb_apk_transfer_failed))
-            }
-            FileTransferResult(true, str(context, R.string.fb_apk_transferred, safeBase), safeBase, firstUri)
-        } catch (e: Throwable) {
-            DiagnosticLog.e(TAG, "apks import failed", e)
-            FileTransferResult(false, e.message ?: str(context, R.string.fb_apk_transfer_failed), failureReason = FileTransferFailureReason.IOError)
+        val command = { paths: ArrayList<String> -> ImportApkSet(paths, label, packageName, TransferPaths.DOWNLOAD_LOCATION) }
+        val paths = completeReadableApkPaths(apkFiles) ?: return FileTransferResult.Failed(
+            Failure(FailureReason.SourceUnreadable, command(ArrayList()).id, "pkg=$packageName apkCount=${apkFiles.size} unreadable in main space"),
+        )
+        val safeBase = FileTransferPolicy.safeDisplayName(packageName)
+        DiagnosticLog.i(TAG, "apk import pkg=$packageName apkCount=${apkFiles.size} readableCount=${paths.size}")
+        return when (val result = runProfileBridgeOperation(context, command = command(paths))) {
+            is ShuttleOutcome.Value -> result.value
+                ?.let { FileTransferResult.Done(str(context, R.string.fb_apk_transferred, safeBase), safeBase, it) }
+                ?: FileTransferResult.Failed(Failure(FailureReason.Unexpected, command(paths).id, "pkg=$packageName empty result"))
+            is ShuttleOutcome.Failed -> FileTransferResult.Failed(result.failure)
         }
     }
 
@@ -263,23 +231,6 @@ class FileBridgeService {
 
     fun openProfileInstallEntry(activity: Activity): FileTransferResult =
         ProfileDownloadsOpener().openInstallEntry(activity)
-
-    private fun bridgeFailureResult(
-        context: Context,
-        result: ProfileBridgeResult<*>,
-        fallbackMessage: String,
-    ): FileTransferResult =
-        FileTransferResult(
-            success = false,
-            message = bridgeFailureMessage(context, result, fallbackMessage),
-            failureReason = result.failureReason(),
-        )
-
-    private fun bridgeFailureMessage(
-        context: Context,
-        result: ProfileBridgeResult<*>,
-        fallbackMessage: String,
-    ): String = profileBridgeFailureMessage(context, result, fallbackMessage)
 
     private fun buildPayload(context: Context): ByteArray {
         val text = buildString {
@@ -306,8 +257,10 @@ internal object MobileFileBridgePort : FileBridgePort {
         relativePath: String,
     ): WriteSessionDto {
         val rows = AndroidMediaRows(context)
-        val row = MediaStorePublisher(rows).openPending(store.toCollection(), safeName, mimeType, relativePath) {
-            rows.openDescriptor(it)
+        val row = sharedStorageWrite("MediaStore open pending") {
+            MediaStorePublisher(rows).openPending(store.toCollection(), safeName, mimeType, relativePath) {
+                rows.openDescriptor(it)
+            }
         }
         return WriteSessionDto(row.uri, row.handle)
     }
@@ -323,7 +276,7 @@ internal object MobileFileBridgePort : FileBridgePort {
         record: TransferLedgerDto?,
     ): PublishedFileDto {
         val rows = AndroidMediaRows(context)
-        val uri = MediaStorePublisher(rows).publish(targetUri)
+        val uri = sharedStorageWrite("MediaStore publish") { MediaStorePublisher(rows).publish(targetUri) }
         val actual = rows.describe(uri)
         val published = PublishedFileDto(uri, actual?.first, actual?.second)
         record?.let { TransferLedger.record(context, it.withPublished(published).toLedgerRecord(uri)) }
@@ -435,6 +388,13 @@ internal object MobileFileBridgePort : FileBridgePort {
         BridgeFileStore.Downloads -> MediaCollection.Downloads
         BridgeFileStore.Media -> MediaCollection.Images
     }
+}
+
+/** MediaStore refusing a write with a SecurityException is the system denying shared storage. */
+private inline fun <T> sharedStorageWrite(step: String, block: () -> T): T = try {
+    block()
+} catch (error: SecurityException) {
+    throw PrismFailureException(FailureReason.SharedStorageWriteDenied, step, error)
 }
 
 private const val SELF_TEST_MIME_TEXT = "text/plain"
@@ -593,12 +553,29 @@ private class AndroidApkSuiteStore(context: Context) : ApkSuiteStore {
         pendingName: String,
         canonicalName: String,
         relativePath: String,
-    ): StagedApk = File(sourcePath).inputStream().use { input ->
-        StagedApk(publisher.stage(MediaCollection.Downloads, pendingName, APK_MIME, relativePath, input), canonicalName)
+    ): StagedApk {
+        // The source is a main-space /data/app path read from the dual space; failing to open it is
+        // the source's problem, failing to stage the copy is the shared storage's.
+        val input = try {
+            File(sourcePath).inputStream()
+        } catch (error: java.io.IOException) {
+            throw PrismFailureException(FailureReason.SourceUnreadable, "apk source open", error)
+        } catch (error: SecurityException) {
+            throw PrismFailureException(FailureReason.SourceUnreadable, "apk source open", error)
+        }
+        return input.use {
+            StagedApk(
+                sharedStorageWrite("MediaStore stage apk") {
+                    publisher.stage(MediaCollection.Downloads, pendingName, APK_MIME, relativePath, it)
+                },
+                canonicalName,
+            )
+        }
     }
 
-    override fun replaceAtomically(previous: List<PublishedApk>, staged: List<StagedApk>) =
+    override fun replaceAtomically(previous: List<PublishedApk>, staged: List<StagedApk>) = sharedStorageWrite("MediaStore publish suite") {
         publisher.publishSuite(previous.map(PublishedApk::uri), staged.map { it.uri to it.canonicalName })
+    }
 
     override fun abort(staged: StagedApk) = publisher.abort(staged.uri)
 }

@@ -9,7 +9,7 @@ import com.yzddmr6.prismspace.analytics.DiagnosticLog
 import com.yzddmr6.prismspace.bridge.BridgeTargets
 import com.yzddmr6.prismspace.bridge.EnsureAppFreeToLaunch
 import com.yzddmr6.prismspace.prism.compose.space.PrivilegedShell
-import com.yzddmr6.prismspace.prism.service.ProfileBridgeResult
+import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
 import com.yzddmr6.prismspace.prism.service.runProfileBridgeOperation
 import com.yzddmr6.prismspace.shuttle.DEFAULT_SYNC_TIMEOUT_MS
 import com.yzddmr6.prismspace.util.Users.Companion.toId
@@ -56,13 +56,11 @@ object CloneSuspendRecovery {
 
         val bridge = runProfileBridgeOperation(
             context,
-            TAG,
-            "clone ensure unsuspended pkg=$pkg",
             target = BridgeTargets.profile(profile.toId()),
             timeoutMs = DEFAULT_SYNC_TIMEOUT_MS,
             command = EnsureAppFreeToLaunch(pkg),
         )
-        if (bridge !is ProfileBridgeResult.Value) {
+        if (bridge !is ShuttleOutcome.Value) {
             DiagnosticLog.w(TAG, "clone unsuspend bridge unavailable pkg=$pkg user=${profile.toId()} result=$bridge")
         } else if (isSuspended(context, profile, pkg) == false) {
             DiagnosticLog.i(TAG, "clone unsuspend via bridge pkg=$pkg user=${profile.toId()}")
@@ -90,7 +88,7 @@ object CloneSuspendRecovery {
                 if (shell != null) Result.STILL_SUSPENDED else Result.NO_TRANSPORT
             } else {
                 // Verification query itself is unreliable here; report bridge state honestly.
-                if (bridge !is ProfileBridgeResult.Value) Result.BRIDGE_UNAVAILABLE else Result.STILL_SUSPENDED
+                if (bridge !is ShuttleOutcome.Value) Result.BRIDGE_UNAVAILABLE else Result.STILL_SUSPENDED
             }
         }
     }

@@ -25,9 +25,6 @@
     <string name="lz_xfer_item_sent">已傳送</string>
     <string name="lz_xfer_item_cancelled">已取消</string>
     <string name="lz_xfer_fail_source_unreadable">來源檔案無法讀取</string>
-    <string name="lz_xfer_fail_space_unavailable">%1$s目前無法使用，請先恢復或解鎖。</string>
-    <string name="lz_xfer_fail_bridge">兩個空間之間的連線尚未就緒，請修復雙開空間後重試。</string>
-    <string name="lz_xfer_fail_target_write">未能在%1$s完成寫入，未保留不完整檔案。</string>
     <string name="lz_xfer_reject_no_file">未收到檔案</string>
     <string name="lz_xfer_reject_mixed_sources">一次只能傳送來自同一空間的檔案</string>
     <string name="lz_xfer_reject_unmanaged_source">這些檔案不屬於主空間或雙開空間</string>
@@ -43,13 +40,7 @@
     <string name="lz_xfer_open_no_viewer">沒有可開啟此檔案的應用程式</string>
     <string name="lz_xfer_open_failed">無法在%1$s中開啟</string>
     <string name="lz_xfer_open_handoff">正在%1$s中開啟…</string>
-    <string name="lz_xfer_picker_unavailable">系統檔案選擇器無法使用</string>
     <string name="lz_xfer_history_empty">暫無傳輸記錄。傳出或收到的檔案會顯示在這裡。</string>
-    <string name="lz_files_open_gate_suspended">請先在設定中恢復雙開空間，然後再開啟檔案</string>
-    <string name="lz_files_open_gate_locked">請先解鎖雙開空間（螢幕鎖定密碼），然後再開啟檔案</string>
-    <string name="lz_files_open_gate_bridge">請先在設定中修復雙開空間連線，然後再開啟檔案</string>
-    <string name="lz_files_open_gate_missing">請先建立雙開空間，然後再開啟檔案</string>
-    <string name="lz_files_open_gate_unknown">請先在設定中修復雙開空間，然後再開啟檔案</string>
     <string name="lz_xfer_share_continue">在另一空間繼續分享</string>
     <string name="lz_xfer_share_chooser_title">在%1$s中分享</string>
     <string name="lz_xfer_share_handoff">正在%1$s中開啟分享面板…</string>
@@ -57,11 +48,7 @@
     <string name="lz_xfer_share_missing">要分享的檔案已不存在</string>
     <string name="lz_xfer_share_no_target">沒有可接收這些檔案的應用程式</string>
     <string name="lz_xfer_share_failed">無法在%1$s中開啟分享面板</string>
-    <string name="lz_xfer_share_gate_suspended">請先在設定中恢復雙開空間，然後再繼續分享</string>
-    <string name="lz_xfer_share_gate_locked">請先解鎖雙開空間（螢幕鎖定密碼），然後再繼續分享</string>
-    <string name="lz_xfer_share_gate_bridge">請先在設定中修復雙開空間連線，然後再繼續分享</string>
-    <string name="lz_xfer_share_gate_missing">請先建立雙開空間，然後再繼續分享</string>
-    <string name="lz_xfer_share_gate_unknown">請先在設定中修復雙開空間，然後再繼續分享</string>
     <string name="lz_xfer_clone_notice">本機有系統級雙開應用程式；若分享面板中選擇主空間應用程式後卡住，請改用 PrismSpace 的『傳到另一空間』再『在另一空間繼續分享』。</string>
     <string name="lz_xfer_open_unrecorded">該記錄已在%1$s中移除，無法在那裡開啟</string>
+    <string name="lz_xfer_subject_file_picker">系統檔案選擇器</string>
 </resources>

@@ -97,6 +97,29 @@ class SystemAppPolicyRuntimeTest {
         assertEquals(0, report.applied)
     }
 
+    @Test fun unwritableSelectionStateFailsWithProfileStorageUnwritable() {
+        val port = FakePort(freshDevice(), system)
+        val store = InMemorySystemAppPolicyPersistence()
+        engine(port, store).converge(ConvergeReason.Provision, 0)
+        val readOnly = object : SystemAppPolicyPersistence {
+            override fun read() = store.read()
+            override fun write(state: SystemAppPolicyState) = false
+        }
+
+        val error = runCatching {
+            engine(port, readOnly).applySelection(
+                listOf(SystemAppOverrideChange(CAMERA, SystemAppChoice.Clear)),
+                SelectionFinish.Confirm, provisionState = 12,
+            )
+        }.exceptionOrNull()
+
+        assertTrue(error is com.yzddmr6.prismspace.failure.PrismFailureException)
+        assertEquals(
+            com.yzddmr6.prismspace.failure.FailureReason.ProfileStorageUnwritable,
+            (error as com.yzddmr6.prismspace.failure.PrismFailureException).reason,
+        )
+    }
+
     @Test fun confirmEnablesDefaultsAndReportsAbsentPackages() {
         val device = freshDevice()
         device.remove(CAMERA)      // Not installed for this profile (system wizard path), but present on device.

@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.os.UserHandle
-import android.widget.Toast
 import com.yzddmr6.prismspace.util.Dialogs
 import com.yzddmr6.prismspace.util.Apps
 import com.yzddmr6.prismspace.analytics.Analytics.Param.CONTENT
@@ -32,16 +31,18 @@ import com.yzddmr6.prismspace.prism.compose.vm.hasLauncherActivity
 import com.yzddmr6.prismspace.prism.service.ProfileEntryLauncher
 import com.yzddmr6.prismspace.bridge.CancelProfileShortcutLaunch
 import com.yzddmr6.prismspace.bridge.PrepareProfileShortcutLaunch
-import com.yzddmr6.prismspace.prism.compose.vm.launchFeedback
+import com.yzddmr6.prismspace.engine.LAUNCH_OPERATION
+import com.yzddmr6.prismspace.engine.launchReadinessFailure
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.prism.failure.FailureCenter
 import com.yzddmr6.prismspace.prism.compose.vm.prismResolver
-import com.yzddmr6.prismspace.prism.service.ProfileBridgeResult
-import com.yzddmr6.prismspace.prism.service.profileBridgeFailureMessage
+import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
 import com.yzddmr6.prismspace.prism.service.runProfileBridgeOperation
 import com.yzddmr6.prismspace.shuttle.DEFAULT_SYNC_TIMEOUT_MS
 import com.yzddmr6.prismspace.util.DevicePolicies
 import com.yzddmr6.prismspace.util.OwnerUser
 import com.yzddmr6.prismspace.util.ProfileUser
-import com.yzddmr6.prismspace.util.Toasts
 import com.yzddmr6.prismspace.util.Users.Companion.toId
 
 object PrismAppControl {
@@ -62,13 +63,12 @@ object PrismAppControl {
 
 	@JvmStatic fun launch(context: Context, app: PrismAppInfo) {
 		analytics().event("action_launch").with(ITEM_ID, app.packageName).send()
+		val label = app.label.toString()
 		// System-app search intentionally includes packages without a launcher activity. Never thaw
 		// one of those packages for an action that cannot succeed: doing so changes the user's freeze
 		// state and then reports only a launch failure. Same verdict as the list row and the sheet.
 		if (currentLaunchability(app) == AppLaunchability.NoLauncherEntry) {
-			DiagnosticLog.i(TAG, "launch_refused pkg=${app.packageName} state=NoLauncherEntry")
-			Toast.makeText(context, prismResolver(context)(R.string.lz_app_no_launcher_entry, emptyArray()), Toast.LENGTH_LONG).show()
-			return
+			return reportLaunchFailure(context, Failure(FailureReason.AppNoLauncherEntry, LAUNCH_OPERATION, "pkg=${app.packageName}", app.user.toId()), label, app.packageName)
 		}
 		// No launcher activity, but a profile-side action entry (HyperOS Settings): LauncherApps cannot
 		// start it across users, so the profile fires the explicit intent itself.
@@ -77,71 +77,74 @@ object PrismAppControl {
 		// Suspended counts as frozen too (hybrid freeze): ensureAppFreeToLaunch lifts both hide and
 		// suspend, but we must route here when EITHER is set — a suspended app won't launch otherwise.
 		if (app.isHidden || app.isSuspended) unfreezeAndLaunch(context, app)
-		else toastLaunch(context, PrismManager.launchApp(context, app.packageName, app.user), app.label.toString(), app.packageName)
+		else reportLaunch(context, PrismManager.launchApp(context, app.packageName, app.user), label, app.packageName)
 	}
 
 	/** Profile-side launch trampoline shared with profile shortcuts: the profile stores the validated
 	 *  request, PrismSpace's own entry activity in the profile consumes it and starts the target. */
 	private fun launchViaProfileEntry(context: Context, app: PrismAppInfo, action: String) {
 		val pkg = app.packageName
+		val label = app.label.toString()
+		val userId = app.user.toId()
 		if (app.isHidden || app.isSuspended) {
-			val ready = runProfileBridgeOperation(context, TAG, "unfreeze before entry launch pkg=$pkg",
-				target = BridgeTargets.profile(app.user.toId()), timeoutMs = DEFAULT_SYNC_TIMEOUT_MS, command = EnsureAppFreeToLaunch(pkg))
-			if (ready !is ProfileBridgeResult.Value || !ready.value.isNullOrEmpty())
-				return toastLaunch(context, LaunchResult.Unknown("entry_unfreeze_failed"), app.label.toString(), pkg)
+			when (val ready = runProfileBridgeOperation(context,
+				target = BridgeTargets.profile(userId), timeoutMs = DEFAULT_SYNC_TIMEOUT_MS, command = EnsureAppFreeToLaunch(pkg))) {
+				is ShuttleOutcome.Failed -> return reportLaunchFailure(context, ready.failure, label, pkg)
+				is ShuttleOutcome.Value -> launchReadinessFailure(ready.value.orEmpty(), pkg, userId)
+					?.let { return reportLaunchFailure(context, it, label, pkg) }
+			}
 		}
-		val prepared = runProfileBridgeOperation(context, TAG, "prepare entry launch pkg=$pkg action=$action",
-			target = BridgeTargets.profile(app.user.toId()), timeoutMs = DEFAULT_SYNC_TIMEOUT_MS,
+		val prepared = runProfileBridgeOperation(context,
+			target = BridgeTargets.profile(userId), timeoutMs = DEFAULT_SYNC_TIMEOUT_MS,
 			command = PrepareProfileShortcutLaunch(pkg, action, null, emptyList()))
-		val started = prepared is ProfileBridgeResult.Value && prepared.value == true && ProfileEntryLauncher.start(context, app.user)
+		val accepted = prepared is ShuttleOutcome.Value && prepared.value == true
+		val started = accepted && ProfileEntryLauncher.start(context, app.user)
 		DiagnosticLog.i(TAG, "entry_launch pkg=$pkg action=$action started=$started")
 		if (started) return
-		runProfileBridgeOperation(context, TAG, "cancel entry launch pkg=$pkg",
-			target = BridgeTargets.profile(app.user.toId()), command = CancelProfileShortcutLaunch)
-		if (prepared !is ProfileBridgeResult.Value) toastBridgeFailure(context, prepared)
-		else toastLaunch(context, LaunchResult.Unknown("entry_launch_failed"), app.label.toString(), pkg)
+		runProfileBridgeOperation(context, target = BridgeTargets.profile(userId), command = CancelProfileShortcutLaunch)
+		val failure = when {
+			prepared is ShuttleOutcome.Failed -> prepared.failure
+			!accepted -> Failure(FailureReason.LaunchFailed, LAUNCH_OPERATION, "pkg=$pkg entry request refused", userId)
+			else -> Failure(FailureReason.SpaceEntryUnreachable, LAUNCH_OPERATION, "pkg=$pkg entry activity did not start", userId)
+		}
+		reportLaunchFailure(context, failure, label, pkg)
 	}
 
 	private fun unfreezeAndLaunch(context: Context, app: PrismAppInfo) {
 		val pkg = app.packageName
+		val label = app.label.toString()
+		val userId = app.user.toId()
 		val ready = when (val result = runProfileBridgeOperation(
 			context,
-			TAG,
-			"unfreeze before launch pkg=$pkg",
-			target = BridgeTargets.profile(app.user.toId()),
+			target = BridgeTargets.profile(userId),
 			timeoutMs = DEFAULT_SYNC_TIMEOUT_MS,
 			command = EnsureAppFreeToLaunch(pkg),
 		)) {
-			is ProfileBridgeResult.Value -> result.value
-			else -> return toastBridgeFailure(context, result)
-		}
-		if (ready == null) return toastLaunch(context, LaunchResult.Unknown("empty_unfreeze_result"), app.label.toString(), pkg)
+			is ShuttleOutcome.Value -> result.value
+			is ShuttleOutcome.Failed -> return reportLaunchFailure(context, result.failure, label, pkg)
+		} ?: return reportLaunchFailure(context, Failure(FailureReason.Unexpected, LAUNCH_OPERATION, "pkg=$pkg empty unfreeze result", userId), label, pkg)
 		// The bridge reports a failure string, but DPM can also report success while a
 		// system-imposed suspension stays set — verify the flag either way, then fall back
 		// to the privileged shell before declaring the launch impossible.
 		if (ready.isNotEmpty() || CloneSuspendRecovery.isSuspended(context, app.user, pkg) == true) {
 			// No privileged channel on the launch path: it runs on the main thread, where a live
 			// resolution (PrivilegedExecutor) is not allowed; the opener rewrite wires it in.
-			if (!CloneSuspendRecovery.privilegedUnsuspend(context, app.user, pkg, shell = null))
-				return toastLaunch(
-					context,
-					LaunchResult.Unknown(ready.ifEmpty { "still_suspended" }),
-					app.label.toString(),
-					pkg,
-				)
+			if (!CloneSuspendRecovery.privilegedUnsuspend(context, app.user, pkg, shell = null)) {
+				val failure = launchReadinessFailure(ready.ifEmpty { "still_suspended" }, pkg, userId)
+				if (failure != null) return reportLaunchFailure(context, failure, label, pkg)
+			}
 			DiagnosticLog.i(TAG, "unfreeze before launch recovered via privileged unsuspend pkg=$pkg")
 		}
-		toastLaunch(context, PrismManager.launchApp(context, pkg, app.user), Apps.of(context).getAppName(pkg).toString(), pkg)
+		reportLaunch(context, PrismManager.launchApp(context, pkg, app.user), Apps.of(context).getAppName(pkg).toString(), pkg)
 	}
 
-	private fun toastLaunch(context: Context, result: LaunchResult, label: String, pkg: String) {
-		if (result is LaunchResult.Ok) return
-		val fb = launchFeedback(result, label, prismResolver(context))
-		Toast.makeText(context, fb.message, Toast.LENGTH_LONG).show()
-		val category = (result as? LaunchResult.Unknown)?.reason?.takeIf { it.isNotBlank() }
-			?: result::class.simpleName ?: "Unknown"
-		analytics().event("app_launch_error").with(ITEM_ID, pkg)
-			.with(ITEM_CATEGORY, category).send()
+	private fun reportLaunch(context: Context, result: LaunchResult, label: String, pkg: String) {
+		if (result is LaunchResult.Failed) reportLaunchFailure(context, result.failure, label, pkg)
+	}
+
+	private fun reportLaunchFailure(context: Context, failure: Failure, label: String, pkg: String) {
+		FailureCenter.report(context, failure, subject = label)
+		analytics().event("app_launch_error").with(ITEM_ID, pkg).with(ITEM_CATEGORY, failure.reason.code).send()
 	}
 
 	@JvmStatic fun launchSystemAppSettings(app: PrismAppInfo) {    // Stock app info activity requires the target app not hidden.
@@ -162,12 +165,12 @@ object PrismAppControl {
 			DiagnosticLog.i(TAG, "freeze refused for critical pkg=$pkg")
 			return false
 		}
-		return runAppControl(app.context(), app.user, "freeze pkg=$pkg", SetAppFrozen(pkg, true)) ?: false
+		return runAppControl(app.context(), app.user, SetAppFrozen(pkg, true)) ?: false
 	}
 
 	@JvmStatic fun unfreeze(app: PrismAppInfo) = unfreeze(app.context(), app.user, app.packageName)
 	private fun unfreeze(context: Context, profile: UserHandle, pkg: String): Boolean? {
-		val viaBridge = runAppControl(context, profile, "unfreeze pkg=$pkg", SetAppFrozen(pkg, false))
+		val viaBridge = runAppControl(context, profile, SetAppFrozen(pkg, false))
 		// A suspension imposed by the system/shell survives the profile owner's DPM unsuspend —
 		// and worse, DPM can report success while the flag stays set (proven on-device). Never
 		// trust the call result; verify the flag. Bridge-down stays null for honest reporting.
@@ -184,16 +187,17 @@ object PrismAppControl {
 		// Same hide+suspend hybrid as the whole-space freeze. Only toast on genuine failure.
 		if (applyFrozenWithFallback(policies, pkg, hidden)) return true
 		val activeAdmins = policies.manager.activeAdmins
-		if (activeAdmins != null && activeAdmins.any { pkg == it.packageName })
-			Toasts.showLong(context, R.string.toast_error_freezing_active_admin)
-		else Toasts.showLong(context, if (hidden) R.string.toast_error_freeze_failure else R.string.toast_error_unfreeze_failure)
+		// Raised in the dual space, where this handler runs: the device-policy refusal is the reason.
+		val reason = if (activeAdmins != null && activeAdmins.any { pkg == it.packageName }) FailureReason.PolicyRestricted
+			else FailureReason.FreezeRejectedBySystem
+		FailureCenter.report(context, Failure(reason, "app.set_frozen", "pkg=$pkg hidden=$hidden"), subject = pkg)
 		return false
 	}
 
 	@JvmStatic fun setSuspended(app: PrismAppInfo, suspended: Boolean): Boolean {
 		val pkg = app.packageName
 		val viaBridge = runAppControl(
-			app.context(), app.user, "set suspended pkg=$pkg suspended=$suspended",
+			app.context(), app.user,
 			SetPackageSuspended(pkg, suspended),
 		) == true
 		if (suspended) return viaBridge
@@ -214,7 +218,6 @@ object PrismAppControl {
 		val pkgs = apps.map { it.packageName }.toTypedArray()
 		return runAppControl(
 			apps.first().context(), apps.first().user,
-			"set space frozen count=${pkgs.size} frozen=$frozen",
 			SetPackagesFrozen(pkgs.toList(), frozen),
 		)
 	}
@@ -247,28 +250,19 @@ object PrismAppControl {
 		return packageNames.filter { pkg -> !applyFrozenWithFallback(policies, pkg, frozen) }.toTypedArray()
 	}
 
+	/** @return the value, or null after the failure was presented. */
 	private fun <T> runAppControl(
 		context: Context,
 		profile: UserHandle,
-		operation: String,
 		command: ProfileCommand<T>,
 	): T? = when (val result = runProfileBridgeOperation(
 		context,
-		TAG,
-		operation,
 		target = BridgeTargets.profile(profile.toId()),
 		command = command,
 	)) {
-			is ProfileBridgeResult.Value -> result.value
-			else -> null.also { toastBridgeFailure(context, result) }
+			is ShuttleOutcome.Value -> result.value
+			is ShuttleOutcome.Failed -> null.also { FailureCenter.report(context, result.failure) }
 		}
-
-	private fun toastBridgeFailure(context: Context, result: ProfileBridgeResult<*>) {
-		Toasts.showLong(
-			context,
-			profileBridgeFailureMessage(context, result, context.getString(R.string.prompt_space_not_ready)),
-		)
-	}
 
 	private const val TAG = "Prism.AppControl"
 }

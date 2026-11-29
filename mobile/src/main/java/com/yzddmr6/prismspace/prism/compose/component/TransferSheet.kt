@@ -52,7 +52,12 @@ import com.yzddmr6.prismspace.prism.compose.theme.PrismMinTouchTarget
 import com.yzddmr6.prismspace.prism.compose.theme.PrismSpacing
 import com.yzddmr6.prismspace.prism.compose.vm.TransferSheetViewModel
 import com.yzddmr6.prismspace.prism.compose.vm.prismResolver
-import com.yzddmr6.prismspace.prism.service.FileTransferFailureReason
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.prism.failure.codeLine
+import com.yzddmr6.prismspace.prism.failure.presentFailure
+import com.yzddmr6.prismspace.prism.failure.FailureCenter
+import com.yzddmr6.prismspace.prism.failure.ActivityFailureHost
 import com.yzddmr6.prismspace.prism.transfer.BatchRejection
 import com.yzddmr6.prismspace.prism.transfer.ItemResult
 import com.yzddmr6.prismspace.prism.transfer.ItemStatus
@@ -117,7 +122,8 @@ fun TransferSheetHost(
             } finally {
                 sharing = false
             }
-            shareOutcomeMessage(outcome, res)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+            if (outcome is ShareOutcome.Failed) FailureCenter.report(context, outcome.failure)
+            else shareOutcomeMessage(outcome, res)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
             // Opened / handed off: the share continues in the other surface, the sheet is done.
             // Anything else keeps the sheet so the user can resume the space and tap again.
             if (outcome is ShareOutcome.Opened || outcome is ShareOutcome.Handoff) vm.close()
@@ -145,6 +151,8 @@ fun TransferSheetHost(
                     .padding(bottom = PrismSpacing.Xl),
                 verticalArrangement = Arrangement.spacedBy(PrismSpacing.Md),
             ) {
+                // The sheet covers the screen's own carrier; failures raised from here stay visible in it.
+                ActivityFailureHost()
                 when (current) {
                     TransferSheetState.Resolving -> ResolvingContent()
                     is TransferSheetState.Confirm -> ConfirmContent(current, onSend = vm::send, onCancel = vm::cancel)
@@ -227,8 +235,9 @@ private fun ConfirmContent(state: TransferSheetState.Confirm, onSend: () -> Unit
     if (state.hasImages) HintText(stringResource(R.string.lz_xfer_confirm_dest_images))
     if (state.hasFiles) HintText(stringResource(R.string.lz_xfer_confirm_dest_files))
     if (state.skipped > 0) HintText(stringResource(R.string.lz_xfer_confirm_skipped, state.skipped))
-    state.gateGuidance?.let {
-        Text(text = it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+    state.gateFailure?.let {
+        val gateContext = LocalContext.current
+        Text(text = presentFailure(it, res = prismResolver(gateContext)).body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PrismSpacing.Md)) {
         OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f).heightIn(min = PrismMinTouchTarget)) {
@@ -236,7 +245,7 @@ private fun ConfirmContent(state: TransferSheetState.Confirm, onSend: () -> Unit
         }
         Button(
             onClick = onSend,
-            enabled = state.gateGuidance == null,
+            enabled = state.gateFailure == null,
             modifier = Modifier.weight(1f).heightIn(min = PrismMinTouchTarget),
         ) {
             Text(stringResource(R.string.lz_xfer_action_send))
@@ -303,7 +312,7 @@ private fun ColumnScope.ResultContent(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = itemResultText(row, state.target),
+                        text = itemResultText(row),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (row.status == ItemStatus.Failed) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -329,15 +338,15 @@ private fun ColumnScope.ResultContent(
 }
 
 @Composable
-private fun itemResultText(row: ItemResult, target: SpaceRole): String = when (row.status) {
+private fun itemResultText(row: ItemResult): String = when (row.status) {
     ItemStatus.Sent -> stringResource(R.string.lz_xfer_item_sent)
     ItemStatus.Cancelled -> stringResource(R.string.lz_xfer_item_cancelled)
-    ItemStatus.Failed -> when (row.reason) {
-        FileTransferFailureReason.SourceUnreadable -> stringResource(R.string.lz_xfer_fail_source_unreadable)
-        FileTransferFailureReason.SpaceUnavailable ->
-            stringResource(R.string.lz_xfer_fail_space_unavailable, spaceName(row.failedSpace ?: target))
-        FileTransferFailureReason.BridgeNotReady -> stringResource(R.string.lz_xfer_fail_bridge)
-        else -> stringResource(R.string.lz_xfer_fail_target_write, spaceName(row.failedSpace ?: target))
+    // A per-item result line: the presenter's sentence plus whose problem it is (and the code when shown).
+    ItemStatus.Failed -> {
+        val context = LocalContext.current
+        val res = remember(context) { prismResolver(context) }
+        val shown = presentFailure(row.failure ?: Failure(FailureReason.Unexpected, "xfer.item"), row.name, res = res)
+        listOfNotNull(shown.body, shown.attributionLabel, shown.codeLine(res)).joinToString(" · ")
     }
 }
 

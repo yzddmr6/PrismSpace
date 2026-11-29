@@ -23,8 +23,6 @@
     <string name="prism_setup_cta_primary">开始创建双开空间</string>
     <string name="prism_setup_cta_help">遇到问题？</string>
     <string name="prism_setup_error_title">无法继续</string>
-    <string name="dialog_root_setup_profile_exists">设备上已存在 PrismSpace 双开空间。如需重新创建，请先在主空间中删除已有的双开空间，然后再次尝试设置。</string>
-    <string name="dialog_shizuku_permission_denied">未获得 Shizuku 授权，无法继续特权创建。请再次点击并选择「允许」；如 Shizuku 未运行，请先安装并启动 Shizuku / Sui。</string>
     <string name="setup_root_profile_progress">正在创建双开空间…</string>
     <string name="setup_error_managed_profile_not_supported">抱歉，此设备不支持必需的“Android 工作资料”特性。</string>
     <string name="setup_error_provisioning_incomplete">双开空间的创建不完整，此前的创建尝试可能并未成功。\n\n<b>如果您的设备或其它三方工具施加了“自启动”（或类似的）限制，请务必首先将 PrismSpace 解除限制或加入白名单，然后再次创建双开空间。</b></string>
@@ -58,29 +56,18 @@
 
 
 
-    <string name="dialog_title_warning">注意</string>
     <string name="dialog_reactivate_message">双开空间入口被意外关闭，请再次授予设备管理权限以重新开启。</string>
     <string name="dialog_cannot_destroy_message">如果要删除整个双开空间，请打开系统设置 -（用户和）账号，点选“移除工作资料”。</string>
     <string name="dialog_critical_app_kept_available">该系统组件由 PrismSpace 保持可用，以保证安装、文件与设置流程正常，无法暂停。</string>
-    <string name="dialog_space_setup_failed">抱歉，创建双开空间时出现了异常。（阶段 %1$d）</string>
 
 
     <string name="toast_enable_disabled_system_app">请重新启用此分身</string>
 
     <string name="toast_successfully_cloned">%1$s 已完成分身</string>
-    <string name="toast_cannot_clone">抱歉，无法为 %1$s 分身。</string>
-    <string name="toast_shortcut_failed">快捷方式创建失败</string>
-    <string name="toast_error_freeze_failure">冻结失败</string>
-    <string name="toast_error_unfreeze_failure">解冻失败</string>
-    <string name="toast_error_freezing_active_admin">无法冻结已激活设备管理器的应用</string>
-    <string name="toast_app_launch_failure">未能启动 %s</string>
     <string name="prompt_activating_space">正在启用双开空间…</string>
-    <string name="prompt_activate_space_first">请先启用双开空间…</string>
-    <string name="prompt_invalid_shortcut">快捷方式已失效，请重新创建</string>
 
     <!-- General words -->
     <string name="open_settings">打开系统设置</string>
-    <string name="prompt_space_not_ready">双开空间尚未就绪。请打开设置检查创建状态或权限模式。</string>
 
     <!-- Settings -->
 
@@ -106,7 +93,6 @@
     <string name="prism_language_zh_tw">繁體中文</string>
     <string name="prism_language_en">English</string>
     <!-- Chinese for the new PrismSpace strings whose English default lives in values/ -->
-    <string name="toast_clone_root_unavailable">需要 Root 授权才能自动克隆。请在设置中启用 Root，或改用 Shizuku / Play / 文件方式。</string>
     <string name="toast_clone_file_sync_transferring">正在把安装包传输到双开空间…</string>
     <string name="toast_clone_file_sync_fallback">%1$s 当前不可用，已改用普通模式准备安装包…</string>
     <!-- 首次启动：创建方式说明 -->

@@ -13,7 +13,9 @@ import com.yzddmr6.prismspace.bridge.SystemAppOverrideChange
 import com.yzddmr6.prismspace.bridge.SystemAppSelectionEntry
 import com.yzddmr6.prismspace.bridge.SystemAppSelectionPage
 import com.yzddmr6.prismspace.data.PrismAppListProvider
-import com.yzddmr6.prismspace.prism.service.ProfileBridgeResult
+import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
 import com.yzddmr6.prismspace.prism.service.runProfileBridgeOperation
 import com.yzddmr6.prismspace.provisioning.SelectionStatus
 import com.yzddmr6.prismspace.util.UserHandles
@@ -28,35 +30,35 @@ internal data class SystemAppSelectionState(val status: SelectionStatus?, val en
 internal object SystemAppSelectionClient {
 
     @WorkerThread
-    fun readSelection(context: Context, userId: Int, pageLimit: Int = MAX_PAGES): ProfileBridgeResult<SystemAppSelectionState> {
+    fun readSelection(context: Context, userId: Int, pageLimit: Int = MAX_PAGES): ShuttleOutcome<SystemAppSelectionState> {
         val entries = ArrayList<SystemAppSelectionEntry>()
         var status: SelectionStatus? = null
         var page = 0
         while (page < pageLimit) {
             val result = runProfileBridgeOperation(
-                context, TAG, "query system app selection page=$page",
+                context,
                 target = BridgeTargets.profile(userId),
                 command = QuerySystemAppSelectionPage(page),
             )
-            val value = (result as? ProfileBridgeResult.Value<SystemAppSelectionPage>)?.value
+            val value = (result as? ShuttleOutcome.Value<SystemAppSelectionPage>)?.value
                 ?: return result.failure()
             status = value.status
             entries += value.entries
-            if (!value.hasMore) return ProfileBridgeResult.Value(SystemAppSelectionState(status, entries))
+            if (!value.hasMore) return ShuttleOutcome.Value(SystemAppSelectionState(status, entries))
             page++
         }
-        return ProfileBridgeResult.Failed(IllegalStateException("System app selection exceeded $pageLimit pages"))
+        return ShuttleOutcome.Failed(Failure(FailureReason.Unexpected, "system_apps.query_selection", "exceeded $pageLimit pages", userId))
     }
 
     @WorkerThread
-    fun readStatus(context: Context, userId: Int): ProfileBridgeResult<SelectionStatus?> {
+    fun readStatus(context: Context, userId: Int): ShuttleOutcome<SelectionStatus?> {
         val result = runProfileBridgeOperation(
-            context, TAG, "query system app selection status",
+            context,
             target = BridgeTargets.profile(userId),
             command = QuerySystemAppSelectionPage(0, 1),
         )
-        val value = (result as? ProfileBridgeResult.Value<SystemAppSelectionPage>)?.value ?: return result.failure()
-        return ProfileBridgeResult.Value(value.status)
+        val value = (result as? ShuttleOutcome.Value<SystemAppSelectionPage>)?.value ?: return result.failure()
+        return ShuttleOutcome.Value(value.status)
     }
 
     /**
@@ -69,18 +71,18 @@ internal object SystemAppSelectionClient {
         userId: Int,
         changes: List<SystemAppOverrideChange>,
         finish: SelectionFinish?,
-    ): ProfileBridgeResult<SystemAppApplyReportDto> {
+    ): ShuttleOutcome<SystemAppApplyReportDto> {
         val chunks = chunkSelection(changes)
         val merged = LinkedHashMap<String, Int>()
         val ignored = LinkedHashSet<String>()
         chunks.forEachIndexed { index, chunk ->
             val last = index == chunks.lastIndex
             val result = runProfileBridgeOperation(
-                context, TAG, "apply system app selection changes=${chunk.size} finish=${if (last) finish else null}",
+                context,
                 target = BridgeTargets.profile(userId),
                 command = ApplySystemAppSelection(chunk, if (last) finish else null),
             )
-            val report = (result as? ProfileBridgeResult.Value<SystemAppApplyReportDto>)?.value ?: return result.failure()
+            val report = (result as? ShuttleOutcome.Value<SystemAppApplyReportDto>)?.value ?: return result.failure()
             report.available.forEach { merged[it] = AVAILABLE }
             report.unavailable.forEach { merged[it] = UNAVAILABLE }
             report.absent.forEach { merged[it] = ABSENT }
@@ -88,15 +90,15 @@ internal object SystemAppSelectionClient {
             ignored += report.ignoredCritical
         }
         fun with(kind: Int) = merged.filterValues { it == kind }.keys.toList()
-        return ProfileBridgeResult.Value(SystemAppApplyReportDto(with(AVAILABLE), with(UNAVAILABLE), with(ABSENT), with(FAILED), ignored.toList()))
+        return ShuttleOutcome.Value(SystemAppApplyReportDto(with(AVAILABLE), with(UNAVAILABLE), with(ABSENT), with(FAILED), ignored.toList()))
     }
 
     /** Single-package add/remove from the space page or the clone flow, then local bookkeeping. */
     @WorkerThread
-    fun setAvailable(context: Context, userId: Int, pkg: String, available: Boolean): ProfileBridgeResult<SystemAppApplyReportDto> {
+    fun setAvailable(context: Context, userId: Int, pkg: String, available: Boolean): ShuttleOutcome<SystemAppApplyReportDto> {
         val choice = if (available) SystemAppChoice.Enabled else SystemAppChoice.Disabled
         val result = apply(context, userId, listOf(SystemAppOverrideChange(pkg, choice)), finish = null)
-        (result as? ProfileBridgeResult.Value)?.value?.let { record(context, userId, it, setOf(pkg)) }
+        (result as? ShuttleOutcome.Value)?.value?.let { record(context, userId, it, setOf(pkg)) }
         return result
     }
 
@@ -110,9 +112,9 @@ internal object SystemAppSelectionClient {
     }
 
     @Suppress("UNCHECKED_CAST")
-    private fun <T> ProfileBridgeResult<*>.failure(): ProfileBridgeResult<T> = when (this) {
-        is ProfileBridgeResult.Value -> ProfileBridgeResult.Failed(IllegalStateException("Empty system app selection result"))
-        else -> this as ProfileBridgeResult<T>
+    private fun <T> ShuttleOutcome<*>.failure(): ShuttleOutcome<T> = when (this) {
+        is ShuttleOutcome.Value -> ShuttleOutcome.Failed(Failure(FailureReason.Unexpected, "system_apps.selection", "empty result"))
+        else -> this as ShuttleOutcome<T>
     }
 
     private const val AVAILABLE = 0

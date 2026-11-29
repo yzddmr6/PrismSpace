@@ -1,6 +1,8 @@
 package com.yzddmr6.prismspace.prism.compose.component
 
 import android.widget.Toast
+import com.yzddmr6.prismspace.prism.failure.FailureCenter
+import com.yzddmr6.prismspace.prism.transfer.displayTitle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -94,8 +96,12 @@ internal fun TransferHistoryList(
                 ).show()
                 OpenOutcome.Missing -> missingRecord = record
                 OpenOutcome.NoViewer -> noViewerRecord = record
-                is OpenOutcome.Blocked -> Toast.makeText(context, outcome.guidance, Toast.LENGTH_LONG).show()
-                is OpenOutcome.Failed -> Toast.makeText(context, outcome.message, Toast.LENGTH_LONG).show()
+                is OpenOutcome.Unrecorded -> Toast.makeText(
+                    context,
+                    res(R.string.lz_xfer_open_unrecorded, arrayOf(res(outcome.owner.sentenceNameRes(), emptyArray()))),
+                    Toast.LENGTH_LONG,
+                ).show()
+                is OpenOutcome.Failed -> FailureCenter.report(context, outcome.failure, record.displayTitle())
             }
         }
     }
@@ -112,6 +118,7 @@ internal fun TransferHistoryList(
             }
             when (outcome) {
                 ShareOutcome.Missing -> missingRecord = record
+                is ShareOutcome.Failed -> FailureCenter.report(context, outcome.failure, record.displayTitle())
                 else -> shareOutcomeMessage(outcome, res)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
             }
         }
@@ -247,8 +254,8 @@ internal fun shareOutcomeMessage(outcome: ShareOutcome, res: StringResolver): St
     ).joinToString("\n")
     ShareOutcome.Missing -> res(R.string.lz_xfer_share_missing, emptyArray())
     ShareOutcome.NoTarget -> res(R.string.lz_xfer_share_no_target, emptyArray())
-    is ShareOutcome.Blocked -> outcome.guidance
-    is ShareOutcome.Failed -> outcome.message
+    // Failures go to the failure carrier, never to a toast.
+    is ShareOutcome.Failed -> null
 }
 
 private fun skippedMessage(dropped: Int, res: StringResolver): String? =

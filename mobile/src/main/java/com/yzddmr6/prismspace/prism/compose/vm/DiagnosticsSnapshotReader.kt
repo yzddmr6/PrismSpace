@@ -44,18 +44,10 @@ internal class BridgeDiagnosticsSnapshotTransport(
                 ?: DiagnosticsTransportResult.Failure(
                     "Dual-space diagnostic snapshot $operation returned no value.",
                 )
-            is ShuttleOutcome.NotReady -> DiagnosticsTransportResult.Failure(
-                "Dual-space diagnostic snapshot unavailable: shuttle is not ready (${outcome.cause}).",
-            )
-            ShuttleOutcome.TimedOut -> DiagnosticsTransportResult.Failure(
-                "Dual-space diagnostic snapshot unavailable: shuttle timed out during $operation.",
-            )
+            // Written into the export file only: the reason code and the failing side's detail.
             is ShuttleOutcome.Failed -> DiagnosticsTransportResult.Failure(
-                "Dual-space diagnostic snapshot $operation failed: " +
-                    "${outcome.error.javaClass.name}: ${outcome.error.message.orEmpty()}",
-            )
-            is ShuttleOutcome.Skipped -> DiagnosticsTransportResult.Failure(
-                "Dual-space diagnostic snapshot skipped: ${outcome.reason}",
+                "Dual-space diagnostic snapshot $operation failed: reason=${outcome.failure.reason.code} " +
+                    "detail=${outcome.failure.detail ?: "-"}",
             )
         }
 }

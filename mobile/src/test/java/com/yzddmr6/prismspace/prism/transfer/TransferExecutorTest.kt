@@ -5,8 +5,9 @@ import com.yzddmr6.prismspace.bridge.BridgeTransferDirection
 import com.yzddmr6.prismspace.bridge.BridgeTransferRole
 import com.yzddmr6.prismspace.bridge.PublishedFileDto
 import com.yzddmr6.prismspace.bridge.TransferLedgerDto
-import com.yzddmr6.prismspace.prism.service.FileTransferFailureReason
-import com.yzddmr6.prismspace.prism.service.ProfileBridgeResult
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
 import com.yzddmr6.prismspace.prism.service.TransferCancellationSignal
 import com.yzddmr6.prismspace.prism.service.TransferSource
 import com.yzddmr6.prismspace.shuttle.ShuttleNotReadyCause
@@ -25,7 +26,7 @@ class TransferExecutorTest {
     /** One fake ledger per user, plus the MediaStore rows of the target. */
     private class FakeWorld(
         val current: Int,
-        val failOpen: ProfileBridgeResult<PendingWrite>? = null,
+        val failOpen: ShuttleOutcome<PendingWrite>? = null,
         val failFinish: Boolean = false,
         val failRecordSent: Boolean = false,
         val unreadable: Set<String> = emptySet(),
@@ -39,14 +40,14 @@ class TransferExecutorTest {
         val aborted = mutableListOf<String>()
         private var next = 0
 
-        override fun openSession(targetUserId: Int, store: BridgeFileStore, name: String, mime: String, relativePath: String): ProfileBridgeResult<PendingWrite> {
+        override fun openSession(targetUserId: Int, store: BridgeFileStore, name: String, mime: String, relativePath: String): ShuttleOutcome<PendingWrite> {
             failOpen?.let { return it }
             val uri = "content://media/$targetUserId/${next++}"
             pendingRows += uri
-            return ProfileBridgeResult.Value(PendingWrite(uri, ByteArrayOutputStream()))
+            return ShuttleOutcome.Value(PendingWrite(uri, ByteArrayOutputStream()))
         }
 
-        override fun finish(targetUserId: Int, store: BridgeFileStore, uri: String, dto: TransferLedgerDto): ProfileBridgeResult<PublishedFileDto> {
+        override fun finish(targetUserId: Int, store: BridgeFileStore, uri: String, dto: TransferLedgerDto): ShuttleOutcome<PublishedFileDto> {
             val actual = readBack(dto)
             val published = PublishedFileDto(uri, actual?.first, actual?.second)
             // The owner records "Received" with the same rule the executor applies to "Sent".
@@ -54,12 +55,12 @@ class TransferExecutorTest {
             if (failFinish) {
                 // Target published and recorded, but the answer never reached the caller.
                 ledgers.getOrPut(targetUserId) { mutableListOf() } += receivedRow to uri
-                return ProfileBridgeResult.TimedOut
+                return ShuttleOutcome.Failed(Failure(FailureReason.SpaceNotResponding, "file.finish_write_session"))
             }
             pendingRows -= uri
             publishedRows += uri
             ledgers.getOrPut(targetUserId) { mutableListOf() } += receivedRow to uri
-            return ProfileBridgeResult.Value(published)
+            return ShuttleOutcome.Value(published)
         }
 
         override fun abort(targetUserId: Int, store: BridgeFileStore, uri: String, transferId: String) {
@@ -139,7 +140,9 @@ class TransferExecutorTest {
         val world = FakeWorld(current = main, failFinish = true)
         val outcome = TransferExecutor(world, RecordingLog()).run(request(main, dual, SpaceRole.Dual, "t1"), TransferCancellationSignal()).single()
 
-        assertEquals(TransferOutcome.Failed("t1", FileTransferFailureReason.TargetWriteFailed, SpaceRole.Dual), outcome)
+        // The finish answer never arrived: the connection's own reason, pointed at no side.
+        assertEquals(FailureReason.SpaceNotResponding, (outcome as TransferOutcome.Failed).failure.reason)
+        assertEquals(null, outcome.failedSpace)
         assertEquals(listOf("t1"), world.aborted)
         assertTrue(world.ledgers[dual].isNullOrEmpty())
         assertTrue(world.ledgers[main].isNullOrEmpty())
@@ -180,23 +183,24 @@ class TransferExecutorTest {
     @Test fun failuresPointAtTheSideThatFailed() {
         val unreadable = TransferExecutor(FakeWorld(current = main, unreadable = setOf("t1")), RecordingLog())
             .run(request(main, dual, SpaceRole.Dual, "t1"), TransferCancellationSignal()).single()
-        val spaceGone = TransferExecutor(FakeWorld(current = main, failOpen = ProfileBridgeResult.SpaceInactive("quiet")), RecordingLog())
+        val spaceGone = TransferExecutor(FakeWorld(current = main, failOpen = ShuttleOutcome.Failed(Failure(FailureReason.SpacePaused, "file.open_write_session"))), RecordingLog())
             .run(request(main, dual, SpaceRole.Dual, "t1"), TransferCancellationSignal()).single()
         val bridge = TransferExecutor(
-            FakeWorld(current = main, failOpen = ProfileBridgeResult.BridgeNotReady(ShuttleNotReadyCause.PermissionDenied)),
+            FakeWorld(current = main, failOpen = ShuttleOutcome.Failed(Failure(FailureReason.SpaceDisconnected, "file.open_write_session"), ShuttleNotReadyCause.PermissionDenied)),
             RecordingLog(),
         ).run(request(main, dual, SpaceRole.Dual, "t1"), TransferCancellationSignal()).single()
         val noTarget = TransferExecutor(FakeWorld(current = main), RecordingLog())
             .run(request(main, null, SpaceRole.Dual, "t1"), TransferCancellationSignal()).single()
-        val localWrite = TransferExecutor(FakeWorld(current = main, failOpen = ProfileBridgeResult.Failed(IllegalStateException())), RecordingLog())
+        val localWrite = TransferExecutor(FakeWorld(current = main, failOpen = ShuttleOutcome.Failed(Failure(FailureReason.SharedStorageWriteDenied, "file.open_write_session"))), RecordingLog())
             .run(request(dual, main, SpaceRole.Main, "t1"), TransferCancellationSignal()).single()
 
-        assertEquals(TransferOutcome.Failed("t1", FileTransferFailureReason.SourceUnreadable, SpaceRole.Main), unreadable)
-        assertEquals(TransferOutcome.Failed("t1", FileTransferFailureReason.SpaceUnavailable, SpaceRole.Dual), spaceGone)
-        assertEquals(TransferOutcome.Failed("t1", FileTransferFailureReason.BridgeNotReady, null), bridge)
-        assertEquals(TransferOutcome.Failed("t1", FileTransferFailureReason.SpaceUnavailable, SpaceRole.Dual), noTarget)
-        // Writing into the main space failed: the failure names the main space, not "the other space".
-        assertEquals(TransferOutcome.Failed("t1", FileTransferFailureReason.TargetWriteFailed, SpaceRole.Main), localWrite)
+        fun of(outcome: TransferOutcome) = (outcome as TransferOutcome.Failed).let { it.failure.reason to it.failedSpace }
+        assertEquals(FailureReason.SourceUnreadable to SpaceRole.Main, of(unreadable))
+        assertEquals(FailureReason.SpacePaused to SpaceRole.Dual, of(spaceGone))
+        assertEquals(FailureReason.SpaceDisconnected to null, of(bridge))
+        assertEquals(FailureReason.SpaceMissing to SpaceRole.Dual, of(noTarget))
+        // The target side gave its own reason; the failure names the main space, not "the other space".
+        assertEquals(FailureReason.SharedStorageWriteDenied to SpaceRole.Main, of(localWrite))
     }
 
     @Test fun sentRowFailureDoesNotTurnADeliveredFileIntoAFailure() {
@@ -245,16 +249,4 @@ class TransferExecutorTest {
         assertEquals(requested, requested.withPublished(PublishedFileDto("u", "  ", "/")))
     }
 
-    @Test fun reasonsCollapseIntoFourClasses() {
-        val classes = FileTransferFailureReason.entries.map { it.userFailureClass() }.toSet()
-        assertEquals(
-            setOf(
-                FileTransferFailureReason.SourceUnreadable,
-                FileTransferFailureReason.SpaceUnavailable,
-                FileTransferFailureReason.BridgeNotReady,
-                FileTransferFailureReason.TargetWriteFailed,
-            ),
-            classes,
-        )
-    }
 }

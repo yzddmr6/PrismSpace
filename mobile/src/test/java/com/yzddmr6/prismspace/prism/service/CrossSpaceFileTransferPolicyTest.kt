@@ -1,6 +1,5 @@
 package com.yzddmr6.prismspace.prism.service
 
-import com.yzddmr6.prismspace.shuttle.ShuttleNotReadyCause
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -21,16 +20,6 @@ class CrossSpaceFileTransferPolicyTest {
         assertEquals("Download/PrismSpace/", CrossSpaceFileTransferPolicy.destination("application/pdf").relativePath)
         assertEquals("Download/PrismSpace", CrossSpaceFileTransferPolicy.destination("application/pdf").displayLocation)
         assertFalse(CrossSpaceFileTransferPolicy.destination(null).isImage)
-    }
-
-    @Test fun bridgeFailuresCollapseToFourUserRelevantClasses() {
-        assertEquals(FileTransferFailureReason.SpaceUnavailable, crossSpaceFailureReason(ProfileBridgeResult.SpaceMissing))
-        assertEquals(FileTransferFailureReason.SpaceUnavailable, crossSpaceFailureReason(ProfileBridgeResult.SpaceInactive("quiet")))
-        assertEquals(FileTransferFailureReason.BridgeNotReady, crossSpaceFailureReason(
-            ProfileBridgeResult.BridgeNotReady(ShuttleNotReadyCause.PermissionDenied)))
-        assertEquals(FileTransferFailureReason.BridgeNotReady, crossSpaceFailureReason(ProfileBridgeResult.TimedOut))
-        assertEquals(FileTransferFailureReason.TargetWriteFailed, crossSpaceFailureReason(
-            ProfileBridgeResult.Failed(IllegalStateException())))
     }
 
     @Test fun directionWireFormatIsBackwardCompatible() {

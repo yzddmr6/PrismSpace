@@ -1,12 +1,13 @@
 package com.yzddmr6.prismspace.bridge
 
 import android.content.Context
-import com.yzddmr6.prismspace.analytics.DiagnosticLog
+import com.yzddmr6.prismspace.failure.record
 import com.yzddmr6.prismspace.shuttle.DEFAULT_SYNC_TIMEOUT_MS
 import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
 import com.yzddmr6.prismspace.shuttle.ShuttleProvider
 import com.yzddmr6.prismspace.shuttle.runBoundedOutcome
 import com.yzddmr6.prismspace.util.Users
+import com.yzddmr6.prismspace.util.Users.Companion.toId
 
 object Bridge {
     fun inProfile(context: Context, target: ProfileTarget) = ProfileBridgeEndpoint(context, target)
@@ -52,26 +53,16 @@ private fun <R> executeCommand(
     command: BridgeCommand<R>,
     timeoutMs: Long?,
 ): ShuttleOutcome<R> {
-    if (target == Users.current()) return runCatching {
-        ShuttleOutcome.Value(BridgeWire.decode(command, BridgeDispatcher.dispatch(context, command)))
-    }.getOrElse { ShuttleOutcome.Failed(it) }
-
-    val outcome = if (timeoutMs == null) ShuttleProvider.call(context, target, command)
-    else runBoundedOutcome(timeoutMs) { ShuttleProvider.call(context, target, command) }
-    return outcome.also {
-        when (it) {
-            ShuttleOutcome.TimedOut -> DiagnosticLog.w(
-                TAG,
-                "bridge_timed_out operation=${command.id} targetUser=${target.hashCode()} timeoutMs=$timeoutMs",
-            )
-            is ShuttleOutcome.Failed -> DiagnosticLog.w(
-                TAG,
-                "bridge_failed operation=${command.id} targetUser=${target.hashCode()} exception=${it.error.javaClass.name}",
-                it.error,
-            )
-            else -> Unit
-        }
+    val targetUser = target.toId()
+    val outcome = when {
+        target == Users.current() -> BridgeWire.decode(command, BridgeDispatcher.dispatch(context, command))
+        timeoutMs == null -> ShuttleProvider.call(context, target, command)
+        else -> runBoundedOutcome(timeoutMs, command.id, targetUser) { ShuttleProvider.call(context, target, command) }
+    }
+    // Every cross-space failure gets its one record here, with the operation, the target user and
+    // the detail the failing side gave; whoever presents it later does not record it again.
+    return when (outcome) {
+        is ShuttleOutcome.Value -> outcome
+        is ShuttleOutcome.Failed -> outcome.copy(failure = outcome.failure.copy(targetUser = targetUser).record())
     }
 }
-
-private const val TAG = "Prism.Bridge"

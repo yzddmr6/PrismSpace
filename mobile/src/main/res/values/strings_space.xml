@@ -31,7 +31,6 @@
     <string name="lz_space_dialog_cancel">Cancel</string>
 
     <!-- SpaceScreen: per-space delete -->
-    <string name="lz_space_delete_target_missing">The space does not exist or has been removed</string>
 
     <!-- SpaceScreen: search -->
     <string name="lz_space_search_dual">Search within the dual space</string>
@@ -73,21 +72,10 @@
     <string name="lz_space_suspend_recovery_cancel">Cancel</string>
     <string name="lz_space_suspend_unknown_suspender">a system component</string>
     <string name="lz_space_suspend_reinstall_ok">%1$s recovered; suspension cleared</string>
-    <string name="lz_space_suspend_reinstall_failed">Reinstall failed: Shizuku/Root authorization and a matching main-space copy are required</string>
 
     <!-- Clone uninstall gate: guidance shown when the dual space cannot present the uninstaller. -->
-    <string name="lz_uninstall_gate_suspended">Resume the dual space in Settings before uninstalling clones</string>
-    <string name="lz_uninstall_gate_locked">Unlock the dual space (lock-screen password) before uninstalling clones</string>
-    <string name="lz_uninstall_gate_bridge">Repair the dual-space connection in Settings before uninstalling clones</string>
-    <string name="lz_uninstall_gate_missing">Set up the dual space before uninstalling clones</string>
-    <string name="lz_uninstall_gate_unknown">Repair the dual space in Settings before uninstalling clones</string>
 
     <!-- Pending-install continue gate: guidance shown when the dual space cannot present the installer. -->
-    <string name="lz_install_gate_suspended">Resume the dual space in Settings before continuing installation</string>
-    <string name="lz_install_gate_locked">Unlock the dual space (lock-screen password) before continuing installation</string>
-    <string name="lz_install_gate_bridge">Repair the dual-space connection in Settings before continuing installation</string>
-    <string name="lz_install_gate_missing">Set up the dual space before continuing installation</string>
-    <string name="lz_install_gate_unknown">Repair the dual space in Settings before continuing installation</string>
 
     <!-- Dual-space system apps: search-first to avoid exposing a destructive bulk list. -->
     <string name="lz_system_apps_title">System apps</string>

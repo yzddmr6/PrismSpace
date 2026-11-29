@@ -2,5 +2,5 @@
 # compiler_version: 8.3.37
 # {"id":"com.android.tools.r8.mapping","version":"2.2"}
 # A PrismSpace class renamed to another real class name. Expected: fail.
-com.yzddmr6.prismspace.bridge.BridgeExecutionException -> com.yzddmr6.prismspace.bridge.BridgeExecutionException:
+com.yzddmr6.prismspace.failure.PrismFailureException -> com.yzddmr6.prismspace.failure.PrismFailureException:
 com.yzddmr6.prismspace.bridge.BridgeDispatcher -> com.yzddmr6.prismspace.a.b:

@@ -9,12 +9,10 @@ import androidx.core.content.FileProvider
 import com.yzddmr6.prismspace.PrismApplication
 import com.yzddmr6.prismspace.util.Users
 import java.io.File
-import java.io.RandomAccessFile
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
-import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -88,10 +86,8 @@ object DiagnosticLog {
     private const val DIR = "diagnostics"
     private const val ROLLING_FILE = "prismspace-rolling.log"
     private const val EXPORT_PREFIX = "prismspace-diagnostics-"
-    private const val SNAPSHOT_PREFIX = "prismspace-snapshot-"
-    private const val SNAPSHOT_SUFFIX = ".tmp"
     private const val MAX_EXPORT_FILES = 2
-    private const val MAX_SNAPSHOT_FILES = 2
+    private const val MAX_SNAPSHOT_SESSIONS = 2
     private const val SNAPSHOT_TTL_MS = 10 * 60 * 1_000L
     private const val TRIM_HEADROOM_BYTES = 128 * 1024
     private const val LOGCAT_MAX_BYTES = 1 * 1024 * 1024
@@ -99,7 +95,13 @@ object DiagnosticLog {
     private val executor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "PrismDiagnosticLog").apply { isDaemon = true }
     }
-    private val snapshotLeases = DiagnosticSnapshotLeaseRegistry(MAX_SNAPSHOT_FILES, SNAPSHOT_TTL_MS)
+    private val snapshotSessions = DiagnosticSnapshotSessions(MAX_SNAPSHOT_SESSIONS, SNAPSHOT_TTL_MS)
+    private const val MEMORY_TAIL_BYTES = 256 * 1024
+    private val memoryTail = MemoryTail(MEMORY_TAIL_BYTES)
+    private val changeGate = ChangeGate()
+
+    /** Set once writing the rolling file failed in this process; the export then carries [memoryTail]. */
+    @Volatile private var storageFailure: String? = null
 
     /** Lines written before any context is obtainable (inside the Application constructor). */
     private const val EARLY_CAPACITY = 64
@@ -136,6 +138,14 @@ object DiagnosticLog {
         record("E", tag, message, t)
     }
 
+    /**
+     * State-snapshot lines (space facts, bridge health, screen state): written only when the line
+     * for [key] differs from the last one this process wrote. The first line always passes.
+     */
+    fun onChange(tag: String, key: String, line: String) {
+        if (changeGate.changed(key, line)) i(tag, line)
+    }
+
     fun record(level: String, tag: String, message: String, t: Throwable? = null) {
         val line = buildString {
             append(timestamp())
@@ -155,6 +165,7 @@ object DiagnosticLog {
             }
             append('\n')
         }
+        memoryTail.add(line)
         gate.offer(line) { contextSource() }?.let { recordInitialized("lazy", it) }
     }
 
@@ -168,7 +179,11 @@ object DiagnosticLog {
                 if (file.length() > MAX_ROLLING_BYTES) {
                     file.writeBytes(trimToWindowBytes(file.readBytes(), MAX_ROLLING_BYTES - TRIM_HEADROOM_BYTES))
                 }
-            }.onFailure { Log.w("Prism.Diag", "failed to append diagnostic log", it) }
+            }.onFailure {
+                // Never recursive: the evidence stays in memory and goes into the next export.
+                if (storageFailure == null) storageFailure = "append: ${it.javaClass.name}: ${it.message.orEmpty()}"
+                Log.w("Prism.Diag", "failed to append diagnostic log", it)
+            }
         }
     }
 
@@ -188,60 +203,19 @@ object DiagnosticLog {
     }
 
     /**
-     * Materializes the complete profile report: rolling app log (2 MiB budget), filtered logcat
-     * (1 MiB budget), and the report header. [totalLength] covers the resulting UTF-8 file exactly.
+     * The complete profile report — rolling app log (2 MiB budget), filtered logcat (1 MiB budget)
+     * and the header — built in memory and served in chunks from there. No temporary file is
+     * created, so the report is available exactly when the profile's file storage is failing.
      */
-    @Synchronized
-    internal fun openChunkedSnapshot(context: Context): DiagnosticSnapshotSession {
-        i("Prism.Diag", "profile snapshot open start")
-        val dir = exportDir(context.applicationContext).apply { mkdirs() }
-        cleanupOldSnapshots(dir)
-        check(snapshotLeases.hasCapacity()) { "Too many active diagnostic snapshot sessions" }
-        val token = UUID.randomUUID().toString()
-        val file = snapshotFile(dir, token)
-        return try {
-            file.writeText(buildSnapshotText(context.applicationContext, includeLogcat = true), Charsets.UTF_8)
-            check(snapshotLeases.acquire(token, System.currentTimeMillis())) {
-                "Diagnostic snapshot session capacity changed unexpectedly"
-            }
-            DiagnosticSnapshotSession(token, file.length()).also {
-                i("Prism.Diag", "profile snapshot open success bytes=${it.totalLength}")
-            }
-        } catch (error: Throwable) {
-            snapshotLeases.release(token)
-            runCatching { file.delete() }
-            e("Prism.Diag", "profile snapshot open failed exception=${error.javaClass.name}", error)
-            throw error
-        }
-    }
+    internal fun openChunkedSnapshot(context: Context): DiagnosticSnapshotSession =
+        snapshotSessions.open(System.currentTimeMillis()) {
+            buildSnapshotText(context.applicationContext, includeLogcat = true).toByteArray(Charsets.UTF_8)
+        }.also { i("Prism.Diag", "profile snapshot open bytes=${it.totalLength}") }
 
-    @Synchronized
-    internal fun readChunkedSnapshot(
-        context: Context,
-        token: String,
-        offset: Long,
-        maxBytes: Int,
-    ): DiagnosticSnapshotChunk? {
-        if (offset < 0L || maxBytes <= 0) return null
-        if (!snapshotLeases.touch(token, System.currentTimeMillis())) {
-            snapshotFileOrNull(exportDir(context.applicationContext), token)?.let { runCatching { it.delete() } }
-            return null
-        }
-        val file = snapshotFileOrNull(exportDir(context.applicationContext), token)?.takeIf(File::isFile)
-        if (file == null) {
-            snapshotLeases.release(token)
-            return null
-        }
-        return readSnapshotChunk(file, offset, maxBytes)
-    }
+    internal fun readChunkedSnapshot(token: String, offset: Long, maxBytes: Int): DiagnosticSnapshotChunk? =
+        snapshotSessions.read(token, offset, maxBytes, System.currentTimeMillis())
 
-    @Synchronized
-    internal fun closeChunkedSnapshot(context: Context, token: String) {
-        snapshotLeases.release(token)
-        snapshotFileOrNull(exportDir(context.applicationContext), token)?.let { file ->
-            if (file.exists() && !file.delete()) w("Prism.Diag", "profile snapshot close could not delete token=$token")
-        }
-    }
+    internal fun closeChunkedSnapshot(token: String) = snapshotSessions.close(token)
 
     fun shareUri(context: Context, file: File): Uri =
         FileProvider.getUriForFile(context, "${context.packageName}.diagnostics", file)
@@ -268,7 +242,8 @@ object DiagnosticLog {
                 appendSection(section.title, section.body)
             }
 
-            appendSection("Rolling app log for current user", readRollingLog(context))
+            logSections({ readRollingLog(context) }, memoryTail.snapshot(), storageFailure)
+                .forEach { appendSection(it.title, it.body) }
             if (includeLogcat) appendSection("Current logcat snapshot", collectLogcatSnapshot())
         }
     }
@@ -281,36 +256,16 @@ object DiagnosticLog {
         return TRIM_MARKER + tail
     }
 
-    internal fun readSnapshotChunk(file: File, offset: Long, maxBytes: Int): DiagnosticSnapshotChunk {
-        val length = file.length()
-        if (offset >= length) return DiagnosticSnapshotChunk(ByteArray(0), eof = true)
-        val requested = minOf(maxBytes.toLong(), length - offset).toInt()
-        val bytes = ByteArray(requested)
-        val read = RandomAccessFile(file, "r").use { input ->
-            input.seek(offset)
-            var filled = 0
-            while (filled < requested) {
-                val count = input.read(bytes, filled, requested - filled)
-                if (count < 0) break
-                filled += count
-            }
-            filled
-        }
-        val actual = if (read == bytes.size) bytes else bytes.copyOf(read)
-        return DiagnosticSnapshotChunk(actual, eof = offset + actual.size >= length)
-    }
-
     private fun StringBuilder.appendSection(title: String, body: String) {
         appendLine("===== $title =====")
         if (body.isBlank()) appendLine("(empty)") else appendLine(body.trimEnd())
         appendLine()
     }
 
-    private fun readRollingLog(context: Context): String =
-        runCatching {
-            val file = rollingFile(context)
-            if (!file.exists()) "" else file.readText(Charsets.UTF_8)
-        }.getOrElse { "Failed to read rolling log: ${it.message ?: it.javaClass.simpleName}" }
+    private fun readRollingLog(context: Context): String {
+        val file = rollingFile(context)
+        return if (!file.exists()) "" else file.readText(Charsets.UTF_8)
+    }
 
     private fun collectLogcatSnapshot(): String {
         val out = StringBuilder()
@@ -361,39 +316,6 @@ object DiagnosticLog {
             ?.sortedByDescending { it.lastModified() }
             ?: return
         exports.drop(MAX_EXPORT_FILES - 1).forEach { runCatching { it.delete() } }
-    }
-
-    private fun cleanupOldSnapshots(dir: File, nowMs: Long = System.currentTimeMillis()) {
-        snapshotLeases.expire(nowMs).forEach { token ->
-            snapshotFileOrNull(dir, token)?.let { runCatching { it.delete() } }
-        }
-        snapshotLeases.activeTokens()
-            .filterNot { token -> snapshotFile(dir, token).isFile }
-            .forEach(snapshotLeases::release)
-        val activeTokens = snapshotLeases.activeTokens()
-        val snapshots = dir.listFiles { file ->
-            file.name.startsWith(SNAPSHOT_PREFIX) && file.name.endsWith(SNAPSHOT_SUFFIX)
-        }?.sortedByDescending(File::lastModified).orEmpty()
-        snapshots.filter { file ->
-            snapshotTokenOrNull(file) !in activeTokens && nowMs - file.lastModified() >= SNAPSHOT_TTL_MS
-        }
-            .forEach { runCatching { it.delete() } }
-        val inactiveSlotsBeforeOpen = (MAX_SNAPSHOT_FILES - activeTokens.size - 1).coerceAtLeast(0)
-        snapshots.filter(File::exists)
-            .filter { snapshotTokenOrNull(it) !in activeTokens }
-            .drop(inactiveSlotsBeforeOpen)
-            .forEach { runCatching { it.delete() } }
-    }
-
-    private fun snapshotFile(dir: File, token: String) = File(dir, "$SNAPSHOT_PREFIX$token$SNAPSHOT_SUFFIX")
-
-    private fun snapshotFileOrNull(dir: File, token: String): File? =
-        runCatching { UUID.fromString(token) }.getOrNull()?.let { snapshotFile(dir, it.toString()) }
-
-    private fun snapshotTokenOrNull(file: File): String? {
-        if (!file.name.startsWith(SNAPSHOT_PREFIX) || !file.name.endsWith(SNAPSHOT_SUFFIX)) return null
-        val token = file.name.removePrefix(SNAPSHOT_PREFIX).removeSuffix(SNAPSHOT_SUFFIX)
-        return runCatching { UUID.fromString(token).toString() }.getOrNull()
     }
 
     private fun flush(timeoutMs: Long = 1_000L) {

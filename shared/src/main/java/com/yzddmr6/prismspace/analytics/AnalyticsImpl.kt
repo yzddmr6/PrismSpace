@@ -25,11 +25,11 @@ internal class AnalyticsImpl(context: Context) : Analytics {
 	override fun trace(key: String, value: Boolean): Analytics = this.also { CrashReport.setProperty(key, value) }
 
 	override fun report(t: Throwable) = CrashReport.logException(t)
-	override fun report(message: String, t: Throwable) { CrashReport.log(message); CrashReport.logException(t) }
+	override fun report(message: String, t: Throwable) = DiagnosticLog.e("Prism.Crash", message, t)
 
+	/** One record per event, under its own tag (never re-logged as a crash-report line). */
 	override fun reportEvent(event: String, params: Bundle) {
-		Log.d(TAG, if (params.isEmpty) "Event: $event" else "Event: $event $params")
-		CrashReport.log("Event: $event ${params.toString().substring(6/* Remove leading "Bundle" */)}")
+		DiagnosticLog.i(EVENT_TAG, if (params.isEmpty) event else "$event ${params.toString().substring(6/* Remove leading "Bundle" */)}")
 	}
 
 	override fun setProperty(property: Analytics.Property, value: String) {
@@ -40,3 +40,4 @@ internal class AnalyticsImpl(context: Context) : Analytics {
 }
 
 private const val TAG = "Analytics"
+private const val EVENT_TAG = "Prism.Event"

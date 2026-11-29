@@ -1,5 +1,8 @@
 package com.yzddmr6.prismspace.prism.compose.screen
 
+import com.yzddmr6.prismspace.prism.failure.FailureCenter
+import com.yzddmr6.prismspace.prism.failure.failureSentence
+import com.yzddmr6.prismspace.prism.service.FileTransferResult
 import android.graphics.Bitmap
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -106,9 +109,8 @@ import com.yzddmr6.prismspace.prism.compose.vm.ActionFeedback
 import com.yzddmr6.prismspace.prism.compose.vm.AppFeedbackBus
 import com.yzddmr6.prismspace.prism.compose.vm.batchActionsFor
 import com.yzddmr6.prismspace.prism.compose.vm.batchAllSelected
-import com.yzddmr6.prismspace.prism.compose.vm.continueInstallGate
+import com.yzddmr6.prismspace.prism.compose.vm.spaceActionGate
 import com.yzddmr6.prismspace.prism.compose.vm.prismResolver
-import com.yzddmr6.prismspace.prism.compose.vm.uninstallGate
 import com.yzddmr6.prismspace.prism.service.FileBridgeService
 import com.yzddmr6.prismspace.prism.ui.PrismAppsViewModel
 import com.yzddmr6.prismspace.mobile.R
@@ -124,9 +126,9 @@ fun SpaceScreen() {
 
     // Clone uninstall is presented by the system uninstaller INSIDE the dual space (profile-routed
     // bridge command); the entry is gated on dual-space usability and fails closed with guidance.
-    val uninstallEntry = uninstallGate(uiState.dualUsability, prismResolver(context))
+    val uninstallEntry = spaceActionGate(uiState.dualUsability, "app.uninstall")
     // Pending-install (待安装) continue entry: same usability gate, record stays untouched.
-    val installEntry = continueInstallGate(uiState.dualUsability, prismResolver(context))
+    val installEntry = spaceActionGate(uiState.dualUsability, "space.open_install_entry")
 
     // Uninstall (分身) goes through the system uninstaller (async, in another task). Refresh the list
     // whenever we come back to the foreground so a just-uninstalled clone disappears instead of lingering.
@@ -233,7 +235,7 @@ fun SpaceScreen() {
                             BatchAction.Freeze -> if (activity != null) vm.executeBatch(action, activity, prismAppsVm)
                         }
                     },
-                    onUninstallBlocked = { uninstallEntry.guidance?.let(vm::reportTransientError) },
+                    onUninstallBlocked = { uninstallEntry.failure?.let { vm.reportFailure(it) } },
                     onCancel = { vm.exitMultiSelect() },
                 )
             }
@@ -338,12 +340,10 @@ fun SpaceScreen() {
                             SpaceRowAction.ContinueInstall -> {
                                 // Pending-install row action: gated like the sheet's 继续安装 entry.
                                 if (!installEntry.enabled) {
-                                    installEntry.guidance?.let(vm::reportTransientError)
+                                    installEntry.failure?.let { vm.reportFailure(it) }
                                 } else if (activity != null) {
                                     val result = FileBridgeService().openProfileInstallEntry(activity)
-                                    if (!result.success) {
-                                        AppFeedbackBus.emit(ActionFeedback(result.message, true))
-                                    }
+                                    if (result is FileTransferResult.Failed) vm.reportFailure(result.failure)
                                 }
                             }
                         }

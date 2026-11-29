@@ -1,6 +1,7 @@
 package com.yzddmr6.prismspace.prism.transfer
 
-import com.yzddmr6.prismspace.prism.service.FileTransferFailureReason
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -55,7 +56,7 @@ class TransferSheetReducerTest {
 
     @Test fun blockedGateKeepsConfirmOnSend() {
         val blocked = reduce(
-            SheetEvent.Planned(BatchPlan.Ready(request(1)), external = true, gateGuidance = "resume first"),
+            SheetEvent.Planned(BatchPlan.Ready(request(1)), external = true, gateFailure = Failure(FailureReason.SpacePaused, "xfer.send")),
             SheetEvent.SendConfirmed,
         )
 
@@ -106,7 +107,7 @@ class TransferSheetReducerTest {
             req,
             listOf(
                 TransferOutcome.Sent("i1", "u", 1),
-                TransferOutcome.Failed("i2", FileTransferFailureReason.TargetWriteFailed, SpaceRole.Dual),
+                TransferOutcome.Failed("i2", Failure(FailureReason.FileWriteFailed, "xfer.item"), SpaceRole.Dual),
             ),
         )
         assertEquals(ResultHeadline.Partial, partial.headline)
@@ -123,7 +124,7 @@ class TransferSheetReducerTest {
         assertEquals(1, result.sent)
         assertEquals(2, result.total)
         assertEquals(ResultHeadline.Partial, result.headline)
-        assertEquals(FileTransferFailureReason.SourceUnreadable, result.rows.last().reason)
+        assertEquals(FailureReason.SourceUnreadable, result.rows.last().failure?.reason)
         assertEquals(SpaceRole.Main, result.rows.last().failedSpace)
     }
 
@@ -179,7 +180,7 @@ class TransferSheetReducerTest {
     @Test fun failedAndSkippedItemsAreNeverShared() {
         val result = TransferSheetReducer.finished(
             request(2, skipped = 1),
-            listOf(sent("i1"), TransferOutcome.Failed("i2", FileTransferFailureReason.TargetWriteFailed, SpaceRole.Dual)),
+            listOf(sent("i1"), TransferOutcome.Failed("i2", Failure(FailureReason.FileWriteFailed, "xfer.item"), SpaceRole.Dual)),
         )
 
         assertEquals(listOf(ShareItem("content://media/external/file/i1", "application/pdf")), result.shareItems)

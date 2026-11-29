@@ -30,7 +30,8 @@ interface Analytics {
 	fun trace(key: String, value: Boolean): Analytics
 	fun report(t: Throwable)
 	fun report(message: String, t: Throwable)
-	fun logAndReport(tag: String, message: String, t: Throwable) { DiagnosticLog.e(tag, message, t); report(message, t) }
+	/** One record with the stack, under the caller's tag. */
+	fun logAndReport(tag: String, message: String, t: Throwable) { DiagnosticLog.e(tag, message, t) }
 
 	enum class Property(val key: String) {
 		DeviceOwner("device_owner"),

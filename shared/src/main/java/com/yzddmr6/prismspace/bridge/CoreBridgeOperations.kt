@@ -1,5 +1,6 @@
 package com.yzddmr6.prismspace.bridge
 
+import com.yzddmr6.prismspace.failure.FailureReason
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.app.PendingIntent
@@ -103,19 +104,20 @@ internal object CoreBridgeOperations {
         }
 
     fun readDiagnosticsChunk(context: Context, token: String, offset: Long): DiagnosticsChunkResultDto =
-        DiagnosticLog.readChunkedSnapshot(context, token, offset, DIAGNOSTICS_CHUNK_BYTES)
+        DiagnosticLog.readChunkedSnapshot(token, offset, DIAGNOSTICS_CHUNK_BYTES)
             ?.let { DiagnosticsChunkDto(it.bytes, it.eof) }
             ?: DiagnosticsSnapshotInvalid
 
     fun closeDiagnosticsSnapshot(context: Context, token: String) =
-        DiagnosticLog.closeChunkedSnapshot(context, token)
+        DiagnosticLog.closeChunkedSnapshot(token)
 
     private fun LaunchResult.toDto() = when (this) {
         LaunchResult.Ok -> LaunchOutcomeDto(LaunchOutcomeKind.Ok)
-        LaunchResult.AppMissing -> LaunchOutcomeDto(LaunchOutcomeKind.AppMissing)
-        LaunchResult.Denied -> LaunchOutcomeDto(LaunchOutcomeKind.Denied)
-        LaunchResult.SpaceNotReady -> LaunchOutcomeDto(LaunchOutcomeKind.Unknown, "space_not_ready")
-        is LaunchResult.Unknown -> LaunchOutcomeDto(LaunchOutcomeKind.Unknown, reason)
+        is LaunchResult.Failed -> when (failure.reason) {
+            FailureReason.AppMissing -> LaunchOutcomeDto(LaunchOutcomeKind.AppMissing)
+            FailureReason.LaunchDeniedBySystem -> LaunchOutcomeDto(LaunchOutcomeKind.Denied)
+            else -> LaunchOutcomeDto(LaunchOutcomeKind.Unknown, failure.reason.code)
+        }
     }
 }
 

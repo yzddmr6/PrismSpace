@@ -6,14 +6,15 @@ import com.yzddmr6.prismspace.bridge.BridgeTransferRole
 import com.yzddmr6.prismspace.bridge.PublishedFileDto
 import com.yzddmr6.prismspace.bridge.TransferLedgerDto
 import com.yzddmr6.prismspace.prism.service.CrossSpaceFileTransferPolicy
-import com.yzddmr6.prismspace.prism.service.FileTransferFailureReason
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.failure.failureDetail
 import com.yzddmr6.prismspace.prism.service.FileTransferPolicy
-import com.yzddmr6.prismspace.prism.service.ProfileBridgeResult
+import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
 import com.yzddmr6.prismspace.prism.service.SingleCopyTransferResult
 import com.yzddmr6.prismspace.prism.service.TransferCancellationSignal
 import com.yzddmr6.prismspace.prism.service.TransferDirection
 import com.yzddmr6.prismspace.prism.service.TransferSource
-import com.yzddmr6.prismspace.prism.service.crossSpaceFailureReason
 import com.yzddmr6.prismspace.prism.service.transferSingleCopy
 import java.io.OutputStream
 
@@ -31,8 +32,8 @@ internal interface TransferPorts {
         name: String,
         mime: String,
         relativePath: String,
-    ): ProfileBridgeResult<PendingWrite>
-    fun finish(targetUserId: Int, store: BridgeFileStore, uri: String, dto: TransferLedgerDto): ProfileBridgeResult<PublishedFileDto>
+    ): ShuttleOutcome<PendingWrite>
+    fun finish(targetUserId: Int, store: BridgeFileStore, uri: String, dto: TransferLedgerDto): ShuttleOutcome<PublishedFileDto>
     fun abort(targetUserId: Int, store: BridgeFileStore, uri: String, transferId: String)
     fun source(item: TransferItem): TransferSource
     /** Writes the "Sent" row in the source user; false when that write failed. */
@@ -97,8 +98,11 @@ internal class TransferExecutor(
                 onEvent(ExecutorEvent.ItemStarted(index, request.items.size, item))
                 runCatching { transferOne(index, item, destination, sourceRole, cancellation, onEvent) }
                     .getOrElse { error ->
-                        log.warn("xfer.item.crashed id=${item.transferId}", error)
-                        TransferOutcome.Failed(item.transferId, FileTransferFailureReason.TargetWriteFailed, destination.target)
+                        TransferOutcome.Failed(
+                            item.transferId,
+                            Failure(FailureReason.Unexpected, ITEM_OPERATION, error.failureDetail(), destination.targetUserId),
+                            destination.target,
+                        )
                     }
             }
             logResult(outcome)
@@ -117,16 +121,19 @@ internal class TransferExecutor(
         onEvent: (ExecutorEvent) -> Unit,
     ): TransferOutcome {
         val id = item.transferId
+        fun local(reason: FailureReason, detail: String, side: SpaceRole?) = TransferOutcome.Failed(
+            id, Failure(reason, ITEM_OPERATION, detail, destination.targetUserId), side,
+        )
         val targetUserId = destination.targetUserId
-            ?: return TransferOutcome.Failed(id, FileTransferFailureReason.SpaceUnavailable, destination.target)
+            ?: return local(FailureReason.SpaceMissing, "no target user", destination.target)
         val mime = item.source.mime
         val safeName = FileTransferPolicy.safeDisplayName(item.source.displayName)
         val placement = CrossSpaceFileTransferPolicy.destination(mime)
         val store = if (placement.isImage) BridgeFileStore.Media else BridgeFileStore.Downloads
         val session = when (val opened = ports.openSession(targetUserId, store, safeName, mime, placement.relativePath)) {
-            is ProfileBridgeResult.Value -> opened.value
-                ?: return TransferOutcome.Failed(id, FileTransferFailureReason.TargetWriteFailed, destination.target)
-            else -> return failure(id, crossSpaceFailureReason(opened), destination.target, sourceRole)
+            is ShuttleOutcome.Value -> opened.value
+                ?: return local(FailureReason.Unexpected, "open session returned no descriptor", destination.target)
+            is ShuttleOutcome.Failed -> return bridgeFailure(id, opened.failure, destination.target)
         }
         val write = transferSingleCopy(
             source = ports.source(item),
@@ -139,9 +146,9 @@ internal class TransferExecutor(
             is SingleCopyTransferResult.Written -> write.bytes
             SingleCopyTransferResult.Cancelled -> return TransferOutcome.Cancelled(id, started = true)
             SingleCopyTransferResult.SourceUnreadable ->
-                return failure(id, FileTransferFailureReason.SourceUnreadable, destination.target, sourceRole)
+                return local(FailureReason.SourceUnreadable, "source stream", sourceRole)
             SingleCopyTransferResult.TargetWriteFailed ->
-                return failure(id, FileTransferFailureReason.TargetWriteFailed, destination.target, sourceRole)
+                return local(FailureReason.FileWriteFailed, "target stream", destination.target)
         }
         val received = TransferLedgerDto(
             transferId = id,
@@ -154,16 +161,15 @@ internal class TransferExecutor(
             role = BridgeTransferRole.Received,
         )
         val finished = runCatching { ports.finish(targetUserId, store, session.uri, received) }
-            .getOrElse { ProfileBridgeResult.Failed(it) }
-        if (finished !is ProfileBridgeResult.Value) {
+            .getOrElse { ShuttleOutcome.Failed(Failure(FailureReason.Unexpected, ITEM_OPERATION, it.failureDetail(), targetUserId)) }
+        if (finished is ShuttleOutcome.Failed) {
             // The bytes may be complete but the row is still pending: not a usable transfer. The
             // abort also removes the target's "Received" row (abort carries the transferId).
-            log.warn("xfer.item.finish_failed id=$id cause=${finished.javaClass.simpleName}")
             runCatching { ports.abort(targetUserId, store, session.uri, id) }
                 .onFailure { log.warn("xfer.item.abort_failed id=$id", it) }
-            return TransferOutcome.Failed(id, FileTransferFailureReason.TargetWriteFailed, destination.target)
+            return bridgeFailure(id, finished.failure, destination.target)
         }
-        val published = finished.value ?: PublishedFileDto(session.uri, null, null)
+        val published = (finished as ShuttleOutcome.Value).value ?: PublishedFileDto(session.uri, null, null)
         val actual = received.withPublished(published)
         val sentRecorded = runCatching {
             ports.recordSent(destination.sourceUserId, actual.copy(role = BridgeTransferRole.Sent), published.uri)
@@ -175,33 +181,31 @@ internal class TransferExecutor(
         return TransferOutcome.Sent(id, published.uri, bytes, actual.displayName, actual.relativePath)
     }
 
-    /** Points the failure at the side that actually failed. */
-    private fun failure(
-        id: String,
-        reason: FileTransferFailureReason,
-        target: SpaceRole,
-        source: SpaceRole,
-    ): TransferOutcome.Failed {
-        val userClass = reason.userFailureClass()
-        val side = when (userClass) {
-            FileTransferFailureReason.SourceUnreadable -> source
-            FileTransferFailureReason.BridgeNotReady -> null
-            else -> target
-        }
-        return TransferOutcome.Failed(id, userClass, side)
+    /** A failure the target side (or the connection) reported, pointed at the side that failed. */
+    private fun bridgeFailure(id: String, failure: Failure, target: SpaceRole): TransferOutcome.Failed {
+        val side = if (failure.reason in CONNECTION_REASONS) null else target
+        return TransferOutcome.Failed(id, failure, side)
     }
 
+    /** The one result line per item; a failure created here carries its detail (bridge failures
+     *  already have their record from the bridge). */
     private fun logResult(outcome: TransferOutcome) {
         val line = when (outcome) {
             is TransferOutcome.Sent ->
                 "xfer.item.result id=${outcome.transferId} outcome=sent reason=- side=- started=true bytes=${outcome.bytes}"
             is TransferOutcome.Failed ->
-                "xfer.item.result id=${outcome.transferId} outcome=failed reason=${outcome.reason} " +
-                    "side=${outcome.failedSpace ?: "-"} started=true bytes=0"
+                "xfer.item.result id=${outcome.transferId} outcome=failed reason=${outcome.failure.reason.code} " +
+                    "side=${outcome.failedSpace ?: "-"} started=true bytes=0" +
+                    if (outcome.failure.recorded) "" else " detail=${outcome.failure.detail ?: "-"}"
             is TransferOutcome.Cancelled ->
                 "xfer.item.result id=${outcome.transferId} outcome=cancelled reason=- side=- " +
                     "started=${outcome.started} bytes=0"
         }
         if (outcome is TransferOutcome.Sent) log.info(line) else log.warn(line)
+    }
+
+    private companion object {
+        const val ITEM_OPERATION = "xfer.item"
+        val CONNECTION_REASONS = setOf(FailureReason.SpaceDisconnected, FailureReason.SpaceNotResponding)
     }
 }

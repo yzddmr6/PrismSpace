@@ -1,5 +1,9 @@
 package com.yzddmr6.prismspace.watcher
 
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.failure.failureDetail
+import com.yzddmr6.prismspace.failure.record
 import android.app.Notification
 import android.app.Notification.CATEGORY_PROGRESS
 import android.app.Notification.CATEGORY_STATUS
@@ -138,7 +142,7 @@ import kotlinx.coroutines.launch
 					else try {                              // The manual way
 						startActivity(Intent(Settings.ACTION_SYNC_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 						Toasts.showLong(applicationContext, R.string.toast_manual_quiet_mode) }
-					catch (_: ActivityNotFoundException) { Toasts.showLong(applicationContext, "Sorry, ROM is incompatible.") }
+					catch (e: ActivityNotFoundException) { quietModeSettingsUnavailable(e) }
 				}
 			} else requestQuietMode(Users.current())
 			stopSelf()
@@ -190,7 +194,13 @@ import kotlinx.coroutines.launch
 			try {
 				startActivity(Intent(Settings.ACTION_SYNC_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 				Toasts.showLong(applicationContext, R.string.toast_manual_quiet_mode) }
-			catch (_: ActivityNotFoundException) { Toasts.showLong(applicationContext, "Sorry, ROM is incompatible.") }
+			catch (e: ActivityNotFoundException) { quietModeSettingsUnavailable(e) }
+		}
+
+		/** No PrismSpace screen is in front here: one log record and a long toast that says what happened. */
+		private fun quietModeSettingsUnavailable(e: ActivityNotFoundException) {
+			Failure(FailureReason.ExternalAppUnavailable, "watcher.open_sync_settings", e.failureDetail()).record()
+			Toasts.showLong(applicationContext, R.string.toast_quiet_mode_settings_unavailable)
 		}
 
 		override fun onBind(intent: Intent): IBinder? = null

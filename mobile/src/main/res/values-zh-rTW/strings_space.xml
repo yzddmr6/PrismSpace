@@ -35,7 +35,6 @@
     <string name="lz_space_batch_clone_body">將按目前執行模式依次把選取的 %1$d 個應用程式克隆到雙開空間。一般模式會逐個傳輸安裝包，需在雙開空間手動安裝。</string>
     <string name="lz_space_batch_clone_confirm">開始克隆</string>
     <string name="lz_space_dialog_cancel">取消</string>
-    <string name="lz_space_delete_target_missing">空間不存在或已被移除</string>
     <string name="lz_space_search_dual">在雙開空間內搜尋</string>
     <string name="lz_space_search_main">在主空間內搜尋</string>
     <string name="lz_space_menu_sort">排序方式</string>
@@ -61,16 +60,6 @@
     <string name="lz_space_empty_dual_unknown_hint">請到設定中修復雙開空間</string>
     <string name="lz_space_empty_dual_none_hint">到「主空間」點按應用程式，克隆到雙開空間</string>
     <string name="lz_space_empty_none_hint">調整篩選或搜尋條件</string>
-    <string name="lz_uninstall_gate_suspended">請先在設定中恢復雙開空間，然後再解除安裝分身</string>
-    <string name="lz_uninstall_gate_locked">請先解鎖雙開空間（螢幕鎖定密碼），然後再解除安裝分身</string>
-    <string name="lz_uninstall_gate_bridge">請先在設定中修復雙開空間連線，然後再解除安裝分身</string>
-    <string name="lz_uninstall_gate_missing">請先建立雙開空間，然後再解除安裝分身</string>
-    <string name="lz_uninstall_gate_unknown">請先在設定中修復雙開空間，然後再解除安裝分身</string>
-    <string name="lz_install_gate_suspended">請先在設定中恢復雙開空間，然後再繼續安裝</string>
-    <string name="lz_install_gate_locked">請先解鎖雙開空間（螢幕鎖定密碼），然後再繼續安裝</string>
-    <string name="lz_install_gate_bridge">請先在設定中修復雙開空間連線，然後再繼續安裝</string>
-    <string name="lz_install_gate_missing">請先建立雙開空間，然後再繼續安裝</string>
-    <string name="lz_install_gate_unknown">請先在設定中修復雙開空間，然後再繼續安裝</string>
 
     <!-- System app policy: selection page, membership actions, launchability -->
     <string name="lz_sysapp_picker_title">選擇要帶入的系統應用程式</string>

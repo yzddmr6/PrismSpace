@@ -1,5 +1,9 @@
 package com.yzddmr6.prismspace.prism.compose.vm
 
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.failure.failureDetail
+import com.yzddmr6.prismspace.prism.failure.FailureCenter
 import android.app.Application
 import android.app.Activity
 import android.content.ClipData
@@ -41,7 +45,7 @@ import com.yzddmr6.prismspace.prism.model.PrismSettingsModeState
 import com.yzddmr6.prismspace.prism.model.PrismShizukuAdbStatus
 import com.yzddmr6.prismspace.prism.model.SettingsActionPlanner
 import com.yzddmr6.prismspace.prism.service.ProfileEntryLauncher
-import com.yzddmr6.prismspace.prism.service.ProfileBridgeResult
+import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
 import com.yzddmr6.prismspace.prism.service.ProfileRecoveryService
 import com.yzddmr6.prismspace.setup.PrismSetup
 import com.yzddmr6.prismspace.setup.SetupFlow
@@ -210,6 +214,11 @@ private const val SHIZUKU_PERMISSION_REQUEST = 1601
 private const val REPAIR_CONVERGENCE_WAIT_MS = 15_000L
 private const val REPAIR_CONVERGENCE_POLL_MS = 500L
 private const val PRISM_PROBE_PACKAGE = "com.yzddmr6.prismprobe"
+private const val PRISM_PROBE_NAME = "PrismProbe"
+private const val SHIZUKU_NAME = "Shizuku"
+private const val SUSPEND_OPERATION = "space.set_all_frozen"
+private const val REPAIR_OPERATION = "space.repair"
+private const val DELETE_OPERATION = "space.delete"
 
 /** Centralized PrismSpace repository URL. */
 const val PRISM_RELEASES_URL = "https://github.com/yzddmr6/PrismSpace"
@@ -304,7 +313,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 UpdateDecision.NoPrompt ->
                     setFeedback(str(R.string.lz_setvm_update_latest, UpdateChecker.currentVersion(getApplication())), isError = false)
                 UpdateDecision.Unavailable ->
-                    setFeedback(str(R.string.lz_setvm_update_failed), isError = true)
+                    reportFailure(Failure(FailureReason.UpdateCheckFailed, "settings.check_update"), retry = ::checkForUpdate)
             }
         }
     }
@@ -346,7 +355,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 setFeedback(str(R.string.lz_setvm_root_granted), isError = false)
             } else {
                 // Keep current mode unchanged — do NOT switch to Root on failure
-                setFeedback(str(R.string.lz_setvm_root_denied), isError = true)
+                val reason = (resolution as? PrivilegedResolution.Unavailable)?.reason?.failure ?: FailureReason.RootDenied
+                reportFailure(Failure(reason, "settings.request_root", "resolution=$resolution"))
             }
             refreshCapabilities()
         }
@@ -378,12 +388,12 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                     // keeping badges and recovery behavior consistent.
                     val failed = PrismAppControl.setSpaceFrozen(apps, suspend)
                     when {
-                        failed == null -> SuspendResult.NoSpace          // profile not ready
+                        failed == null -> SuspendResult.Reported         // the bridge failure is already presented
                         failed.isEmpty() -> SuspendResult.Ok
                         failed.size >= apps.size -> SuspendResult.AllFail  // nothing succeeded
                         else -> SuspendResult.PartialFail(failed.size)
                     }
-                } catch (e: Exception) { SuspendResult.Error(e.message ?: e.javaClass.simpleName) }
+                } catch (e: Exception) { SuspendResult.Error(e.failureDetail()) }
             }
             when (result) {
                 SuspendResult.Ok -> {
@@ -393,21 +403,21 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                         isError = false,
                     )
                 }
-                SuspendResult.NoSpace -> setFeedback(
-                    str(R.string.lz_setvm_space_not_ready), isError = true)
+                SuspendResult.NoSpace -> reportFailure(Failure(FailureReason.SpaceMissing, SUSPEND_OPERATION))
+                SuspendResult.Reported -> Unit
+                // Nothing to act on is not a failure.
                 SuspendResult.NoApps -> setFeedback(
                     if (suspend) str(R.string.lz_setvm_no_apps_to_suspend)
-                    else str(R.string.lz_setvm_no_apps_to_resume), isError = true)
-                // All failed → explain the cause + prerequisite (not a vague "partially failed").
-                SuspendResult.AllFail -> setFeedback(
-                    if (suspend) str(R.string.lz_setvm_all_fail_freeze)
-                    else str(R.string.lz_setvm_all_fail_unfreeze), isError = true)
+                    else str(R.string.lz_setvm_no_apps_to_resume), isError = false)
+                // The device policy refused every clone.
+                SuspendResult.AllFail -> reportFailure(
+                    Failure(FailureReason.FreezeRejectedBySystem, SUSPEND_OPERATION, "all clones refused suspend=$suspend"),
+                    subject = str(R.string.lz_setvm_subject_all_clones),
+                )
                 is SuspendResult.PartialFail -> setFeedback(
                     if (suspend) str(R.string.lz_setvm_partial_fail_suspend, result.count)
                     else str(R.string.lz_setvm_partial_fail_resume, result.count), isError = true)
-                is SuspendResult.Error -> setFeedback(
-                    if (suspend) str(R.string.lz_setvm_suspend_failed, result.detail)
-                    else str(R.string.lz_setvm_resume_failed, result.detail), isError = true)
+                is SuspendResult.Error -> reportFailure(Failure(FailureReason.Unexpected, SUSPEND_OPERATION, result.detail))
             }
             refreshCapabilities()
         }
@@ -416,6 +426,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private sealed class SuspendResult {
         object Ok : SuspendResult()
         object NoSpace : SuspendResult()
+        object Reported : SuspendResult()
         object NoApps : SuspendResult()
         object AllFail : SuspendResult()
         data class PartialFail(val count: Int) : SuspendResult()
@@ -430,7 +441,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val appContext = context.applicationContext
             if (!stateRepo.refresh("settings_repair")) {
-                setFeedback(str(R.string.lz_setvm_state_refresh_failed), isError = true)
+                reportFailure(Failure(FailureReason.SpaceStateUnknown, REPAIR_OPERATION, "refresh failed"))
                 return@launch
             }
             val plan = withContext(Dispatchers.IO) {
@@ -446,7 +457,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 (stateRepo.state.value as? SpaceSnapshot.Loaded)?.state?.let(::recoveryPlan)
             }
             if (plan == null) {
-                setFeedback(str(R.string.lz_setvm_state_refresh_failed), isError = true)
+                reportFailure(Failure(FailureReason.SpaceStateUnknown, REPAIR_OPERATION, "no plan"))
                 return@launch
             }
             DiagnosticLog.i(TAG, "settings repair plan=$plan activationOnly=$activationOnly")
@@ -475,7 +486,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                     if (ok) {
                         setFeedback(str(R.string.lz_setvm_space_resumed), isError = false)
                     } else {
-                        setFeedback(str(R.string.lz_setvm_repair_failed, str(R.string.lz_setvm_profile_activation_failed)), isError = true)
+                        reportFailure(Failure(FailureReason.SpaceActivationDeclined, REPAIR_OPERATION, "plan=$plan", plan.userId))
                     }
                     refreshCapabilities()
                 }
@@ -486,17 +497,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                         (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
                             runCatching { Users.requestQuietModeDisabled(context, profile) }.getOrDefault(false))
                     when {
-                        !active -> setFeedback(
-                            str(R.string.lz_setvm_repair_failed, str(R.string.lz_setvm_profile_activation_failed)),
-                            isError = true,
-                        )
+                        !active -> reportFailure(Failure(FailureReason.SpaceActivationDeclined, REPAIR_OPERATION, "plan=$plan", plan.userId))
                         ProfileEntryLauncher.isEnabled(context, profile) -> {
-                            val opened = ProfileEntryLauncher.start(context, profile)
-                            setFeedback(
-                                if (opened) str(R.string.lz_setvm_bridge_repair_opened_profile)
-                                else str(R.string.lz_setvm_incomplete_cannot_auto_repair),
-                                isError = !opened,
-                            )
+                            if (ProfileEntryLauncher.start(context, profile)) setFeedback(str(R.string.lz_setvm_bridge_repair_opened_profile), isError = false)
+                            else reportFailure(Failure(FailureReason.SpaceEntryUnreachable, REPAIR_OPERATION, "plan=$plan entry did not start", plan.userId))
                         }
                         else -> {
                             // Entry disabled ⟺ profile-side provisioning never ran, so opening the
@@ -518,7 +522,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                                 }
                                 setFeedback(str(R.string.lz_setvm_incomplete_repaired), isError = false)
                             } else {
-                                setFeedback(str(R.string.lz_setvm_incomplete_cannot_auto_repair), isError = true)
+                                reportFailure(Failure(FailureReason.SpaceIncomplete, REPAIR_OPERATION, "plan=$plan convergence not triggered", plan.userId))
                             }
                         }
                     }
@@ -526,12 +530,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 is SpaceRecoveryPlan.OpenProfileUnlock -> {
                     val profile = UserHandles.of(plan.userId)
-                    val opened = ProfileEntryLauncher.start(context, profile)
-                    setFeedback(
-                        if (opened) str(R.string.lz_setvm_unlock_opened_profile)
-                        else str(R.string.lz_setvm_repair_failed, str(R.string.lz_setvm_profile_activation_failed)),
-                        isError = !opened,
-                    )
+                    if (ProfileEntryLauncher.start(context, profile)) setFeedback(str(R.string.lz_setvm_unlock_opened_profile), isError = false)
+                    else reportFailure(Failure(FailureReason.SpaceEntryUnreachable, REPAIR_OPERATION, "plan=$plan entry did not start", plan.userId))
                     refreshCapabilities()
                 }
                 is SpaceRecoveryPlan.RepairIncrementally -> {
@@ -539,12 +539,13 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                     val result = withContext(Dispatchers.IO) {
                         ProfileRecoveryService.repair(appContext, UserHandles.of(plan.userId))
                     }
-                    val repaired = result is ProfileBridgeResult.Value && result.value == true
-                    setFeedback(
-                        if (repaired) str(R.string.lz_setvm_incomplete_repaired)
-                        else str(R.string.lz_setvm_incomplete_cannot_auto_repair),
-                        isError = !repaired,
-                    )
+                    when {
+                        result is ShuttleOutcome.Value && result.value == true ->
+                            setFeedback(str(R.string.lz_setvm_incomplete_repaired), isError = false)
+                        // The space could not be reached to repair it: the bridge's own reason.
+                        result is ShuttleOutcome.Failed -> reportFailure(result.failure)
+                        else -> reportFailure(Failure(FailureReason.SpaceIncomplete, REPAIR_OPERATION, "plan=$plan repair declined", plan.userId))
+                    }
                     refreshCapabilities()
                 }
                 is SpaceRecoveryPlan.ReconnectBridge -> {
@@ -553,15 +554,13 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                     if (opened) {
                         setFeedback(str(R.string.lz_setvm_bridge_repair_opened_profile), isError = false)
                     } else {
-                        setFeedback(str(R.string.lz_setvm_repair_failed, str(R.string.lz_setvm_profile_activation_failed)), isError = true)
+                        reportFailure(Failure(FailureReason.SpaceEntryUnreachable, REPAIR_OPERATION, "plan=$plan entry did not start", plan.userId))
                     }
                     refreshCapabilities()
                 }
                 is SpaceRecoveryPlan.OpenSystemProfileSettings -> {
-                    val manager = stateRepo.profileOwnerPackage(plan.userId)
-                        ?: str(R.string.lz_setvm_orphan_manager_unknown)
-                    DiagnosticLog.w(TAG, "manual profile removal required user=${plan.userId} owner=$manager")
-                    setFeedback(str(R.string.lz_setvm_orphan_profile, manager), isError = true)
+                    val manager = stateRepo.profileOwnerPackage(plan.userId) ?: "unknown"
+                    reportFailure(Failure(FailureReason.WorkProfileSlotOccupied, REPAIR_OPERATION, "owner=$manager", plan.userId))
                     (context as? Activity)?.let(PrismSetup::promptManualRemoval)
                 }
                 is SpaceRecoveryPlan.WaitForProvisioning ->
@@ -577,14 +576,14 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     // Delete is exposed from Settings, but still delegates to the existing space deletion path.
     fun deleteDualSpace(activity: Activity?) {
         if (activity == null) {
-            setFeedback(str(R.string.lz_space_delete_target_missing), isError = true)
+            reportFailure(Failure(FailureReason.Unexpected, DELETE_OPERATION, "no host activity"))
             return
         }
         val res: StringResolver = prismResolver(getApplication())
         viewModelScope.launch {
             setFeedback(res(R.string.lz_vm_deleting_space, emptyArray()), isError = false)
             if (!stateRepo.refresh("settings_delete_preflight")) {
-                setFeedback(str(R.string.lz_setvm_state_refresh_failed), isError = true)
+                reportFailure(Failure(FailureReason.SpaceStateUnknown, DELETE_OPERATION, "refresh failed"))
                 return@launch
             }
             val space = withContext(Dispatchers.IO) {
@@ -600,7 +599,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             if (space == null) {
-                setFeedback(res(R.string.lz_space_delete_target_missing, emptyArray()), isError = true)
+                reportFailure(Failure(FailureReason.SpaceMissing, DELETE_OPERATION, "no space to delete"))
                 refreshCapabilities()
                 return@launch
             }
@@ -608,16 +607,17 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 getApplication(),
                 space,
             )
-            val fb = provisioningFeedback(result, res)
-            if (result == DeleteSpaceResult.Success) {
-                // Pending-install markers target a space that no longer exists — clear them so the
-                // home todo card and the main-space rows stop offering 待安装 for a deleted space.
-                ClonePreparationStore.clear(getApplication())
-            }
-            setFeedback(fb.message, isError = fb.isError)
-            if (fb.routeToSystemRemoval) {
-                DiagnosticLog.w(TAG, "manual profile removal required after delete user=${space.userId} result=$result")
-                PrismSetup.promptManualRemoval(activity)
+            when (result) {
+                DeleteSpaceResult.Success -> {
+                    // Pending-install markers target a space that no longer exists — clear them so the
+                    // home todo card and the main-space rows stop offering 待安装 for a deleted space.
+                    ClonePreparationStore.clear(getApplication())
+                    setFeedback(res(R.string.lz_vm_delete_success, emptyArray()), isError = false)
+                }
+                is DeleteSpaceResult.Failed -> {
+                    reportFailure(result.failure)
+                    if (result.routeToSystemRemoval) PrismSetup.promptManualRemoval(activity)
+                }
             }
             refreshCapabilities()
         }
@@ -643,8 +643,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 DiagnosticsExporter.launchShare(context, str(R.string.lz_setvm_report_subject), intent)
                 DiagnosticLog.i(TAG, "diagnostic export share sheet opened file=$fileName")
             } catch (e: Exception) {
-                DiagnosticLog.e(TAG, "diagnostic export failed", e)
-                setFeedback(str(R.string.lz_setvm_export_failed, e.message ?: e.javaClass.simpleName), isError = true)
+                reportFailure(Failure(FailureReason.DiagnosticsUnavailable, "diagnostics.export", e.failureDetail()), retry = { exportLogs(context) })
             }
         }
     }
@@ -656,13 +655,13 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun runProbe(context: Context) {
         val intent = context.packageManager.getLaunchIntentForPackage(PRISM_PROBE_PACKAGE)
         if (intent == null) {
-            setFeedback(str(R.string.lz_setvm_probe_not_installed), isError = true)
+            reportFailure(Failure(FailureReason.ExternalAppUnavailable, "settings.open_probe", "not installed"), subject = PRISM_PROBE_NAME)
             return
         }
         try {
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: RuntimeException) {
-            setFeedback(str(R.string.lz_setvm_probe_open_failed, e.message ?: e.javaClass.simpleName), isError = true)
+            reportFailure(Failure(FailureReason.ExternalAppUnavailable, "settings.open_probe", e.failureDetail()), subject = PRISM_PROBE_NAME)
         }
     }
 
@@ -677,8 +676,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val runtime = capRepo.runtimeSnapshot()
         val shizukuAuthorized = runtime.shizukuReady
         val profileOwner = presentation.hasProfile && presentation.kind != SpacePresentationKind.Orphan
-        DiagnosticLog.d(
+        DiagnosticLog.onChange(
             TAG,
+            "settings_state",
             "settings state profile=${Users.profile?.toId() ?: Users.NULL_ID} " +
                 "profileOwner=$profileOwner state=$spaceState " +
                 "shizukuAvailable=$shizukuAvailable shizukuAuthorized=$shizukuAuthorized",
@@ -781,13 +781,13 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val context: Context = getApplication()
         val intent = context.packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE)
         if (intent == null) {
-            setFeedback(str(R.string.lz_setvm_shizuku_not_installed), isError = true)
+            reportFailure(Failure(FailureReason.ExternalAppUnavailable, "settings.open_shizuku", "not installed"), subject = SHIZUKU_NAME)
             return
         }
         try {
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (_: android.content.ActivityNotFoundException) {
-            setFeedback(str(R.string.lz_setvm_shizuku_open_failed), isError = true)
+        } catch (e: android.content.ActivityNotFoundException) {
+            reportFailure(Failure(FailureReason.ExternalAppUnavailable, "settings.open_shizuku", e.failureDetail()), subject = SHIZUKU_NAME)
         }
     }
 
@@ -797,7 +797,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST)
             setFeedback(str(R.string.lz_setvm_shizuku_permission_requested), isError = false)
         } catch (e: RuntimeException) {
-            setFeedback(str(R.string.lz_setvm_shizuku_permission_failed, e.message ?: e.javaClass.simpleName), isError = true)
+            // The request itself did not reach Shizuku's service.
+            reportFailure(Failure(FailureReason.ShizukuNoResponse, "settings.request_shizuku_permission", e.failureDetail()))
         }
     }
 
@@ -810,6 +811,11 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     /** Locale-aware string resolution following the user's in-app language override. */
     private fun str(resId: Int, vararg args: Any): String =
         PrismLocale.wrap(getApplication()).getString(resId, *args)
+
+    /** Failures go through the one presenter and its persistent carrier; [setFeedback] is for progress and success. */
+    private fun reportFailure(failure: Failure, subject: String? = null, retry: (() -> Unit)? = null) {
+        FailureCenter.report(getApplication(), failure, subject, retry = retry)
+    }
 
     private fun setFeedback(message: String, isError: Boolean) {
         val current = _uiState.value

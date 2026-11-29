@@ -39,9 +39,9 @@ internal object VendorCloneNotice {
         }
         val outcome = runCatching {
             Bridge.inParent(context, target).execute(QueryVendorCloneProfilePresence, BRIDGE_TIMEOUT_MS)
-        }.getOrElse { ShuttleOutcome.Failed(it) }
+        }.getOrElse { ShuttleOutcome.Failed(com.yzddmr6.prismspace.failure.Failure(com.yzddmr6.prismspace.failure.FailureReason.Unexpected, QueryVendorCloneProfilePresence.id, it.javaClass.name)) }
         val value = (outcome as? ShuttleOutcome.Value)?.value
-        DiagnosticLog.i(TAG, "clone_profile main_space_query result=${value ?: "bridge:${outcome.javaClass.simpleName}"}")
+        DiagnosticLog.i(TAG, "clone_profile main_space_query result=${value ?: "bridge:${outcome.diagnosticValue()}"}")
         if (value != null && value != CloneProfilePresence.Unknown) mainSpaceAnswer = value
         return value
     }

@@ -26,9 +26,6 @@
     <string name="lz_xfer_item_sent">Sent</string>
     <string name="lz_xfer_item_cancelled">Cancelled</string>
     <string name="lz_xfer_fail_source_unreadable">The source file can\'t be read</string>
-    <string name="lz_xfer_fail_space_unavailable">The %1$s is unavailable. Resume or unlock it first.</string>
-    <string name="lz_xfer_fail_bridge">The connection between spaces isn\'t ready. Repair the dual space and retry.</string>
-    <string name="lz_xfer_fail_target_write">Couldn\'t finish writing in the %1$s. No partial file was kept.</string>
     <string name="lz_xfer_reject_no_file">No file was received</string>
     <string name="lz_xfer_reject_mixed_sources">Only files from one space can be sent at a time</string>
     <string name="lz_xfer_reject_unmanaged_source">These files don\'t belong to the main space or the dual space</string>
@@ -44,13 +41,7 @@
     <string name="lz_xfer_open_no_viewer">No app can open this file</string>
     <string name="lz_xfer_open_failed">Couldn\'t open it in the %1$s</string>
     <string name="lz_xfer_open_handoff">Opening in the %1$s…</string>
-    <string name="lz_xfer_picker_unavailable">The system file picker isn\'t available</string>
     <string name="lz_xfer_history_empty">No transfers yet. Files you send or receive appear here.</string>
-    <string name="lz_files_open_gate_suspended">Resume the dual space in Settings before opening files</string>
-    <string name="lz_files_open_gate_locked">Unlock the dual space (lock-screen password) before opening files</string>
-    <string name="lz_files_open_gate_bridge">Repair the dual-space connection in Settings before opening files</string>
-    <string name="lz_files_open_gate_missing">Set up the dual space before opening files</string>
-    <string name="lz_files_open_gate_unknown">Repair the dual space in Settings before opening files</string>
     <string name="lz_xfer_share_continue">Continue sharing in the other space</string>
     <string name="lz_xfer_share_chooser_title">Share in the %1$s</string>
     <string name="lz_xfer_share_handoff">Opening the share sheet in the %1$s…</string>
@@ -58,11 +49,7 @@
     <string name="lz_xfer_share_missing">The files to share no longer exist</string>
     <string name="lz_xfer_share_no_target">No app can receive these files</string>
     <string name="lz_xfer_share_failed">Couldn\'t open the share sheet in the %1$s</string>
-    <string name="lz_xfer_share_gate_suspended">Resume the dual space in Settings before sharing from it</string>
-    <string name="lz_xfer_share_gate_locked">Unlock the dual space (lock-screen password) before sharing from it</string>
-    <string name="lz_xfer_share_gate_bridge">Repair the dual-space connection in Settings before sharing from it</string>
-    <string name="lz_xfer_share_gate_missing">Set up the dual space before sharing from it</string>
-    <string name="lz_xfer_share_gate_unknown">Repair the dual space in Settings before sharing from it</string>
     <string name="lz_xfer_clone_notice">This phone has system-level dual apps. If the share sheet freezes after you pick a main-space app, use PrismSpace\'s \"Send to other space\" and then \"Continue sharing in the other space\".</string>
     <string name="lz_xfer_open_unrecorded">This record was removed in the %1$s, so it can\'t be opened there</string>
+    <string name="lz_xfer_subject_file_picker">the system file picker</string>
 </resources>

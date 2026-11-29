@@ -4,9 +4,9 @@
 # Excerpt of the -keepnames release mapping: DiagnosticsCommandsKt only holds a
 # Kotlin inline function, so it is absent from the dex and survives only as an
 # inner frame of OpenDiagnosticsSnapshot.decodeResult. Expected: pass.
-com.yzddmr6.prismspace.bridge.BridgeExecutionException -> com.yzddmr6.prismspace.bridge.BridgeExecutionException:
+com.yzddmr6.prismspace.failure.PrismFailureException -> com.yzddmr6.prismspace.failure.PrismFailureException:
 # {"id":"sourceFile","fileName":"BridgeDispatcher.kt"}
-    6:43:void <init>(com.yzddmr6.prismspace.bridge.BridgeError):14:14 -> <init>
+    6:43:void <init>(com.yzddmr6.prismspace.failure.FailureReason,java.lang.String,java.lang.Throwable):14:14 -> <init>
 com.yzddmr6.prismspace.bridge.DiagnosticsCommandsKt -> R8$$REMOVED$$CLASS$$1818:
 # {"id":"sourceFile","fileName":"DiagnosticsCommands.kt"}
 com.yzddmr6.prismspace.bridge.OpenDiagnosticsSnapshot -> com.yzddmr6.prismspace.bridge.OpenDiagnosticsSnapshot:

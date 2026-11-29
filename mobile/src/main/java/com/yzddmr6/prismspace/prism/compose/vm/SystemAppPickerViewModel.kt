@@ -26,9 +26,12 @@ import com.yzddmr6.prismspace.prism.compose.space.PrivilegedResolution
 import com.yzddmr6.prismspace.prism.compose.space.SpaceStateRepository
 import com.yzddmr6.prismspace.prism.compose.space.SpaceUsability
 import com.yzddmr6.prismspace.prism.compose.space.spaceUsabilityFromState
-import com.yzddmr6.prismspace.prism.service.ProfileBridgeResult
+import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
 import com.yzddmr6.prismspace.prism.service.SpaceIconLoader
-import com.yzddmr6.prismspace.prism.service.profileBridgeFailureMessage
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.prism.failure.FailureCenter
+import com.yzddmr6.prismspace.prism.failure.presentFailure
 import com.yzddmr6.prismspace.provisioning.SelectionStatus
 import com.yzddmr6.prismspace.util.LauncherAppsCompat
 import com.yzddmr6.prismspace.util.PrismLocale
@@ -69,7 +72,7 @@ class SystemAppPickerViewModel(app: Application, savedState: SavedStateHandle) :
                 return@launch
             }
             val result = withContext(Dispatchers.IO) { SystemAppSelectionClient.readSelection(context, userId) }
-            val selection = (result as? ProfileBridgeResult.Value)?.value
+            val selection = (result as? ShuttleOutcome.Value)?.value
             if (selection == null) {
                 DiagnosticLog.i(TAG, "picker_not_ready u=$userId usability=bridge:${result.javaClass.simpleName}")
                 _state.value = _state.value.copy(phase = SystemAppPickerPhase.NotReady("bridge"))
@@ -103,11 +106,11 @@ class SystemAppPickerViewModel(app: Application, savedState: SavedStateHandle) :
             val result = withContext(Dispatchers.IO) {
                 SystemAppSelectionClient.apply(context, userId, commit.changes, SelectionFinish.Confirm)
             }
-            val report = (result as? ProfileBridgeResult.Value)?.value
+            val report = (result as? ShuttleOutcome.Value)?.value
             if (report == null) {
                 // Status is unchanged profile-side; stay here and say so instead of reporting success.
                 _state.value = SystemAppPickerReducer.committed(_state.value, success = false, confirmedStatus = null,
-                    error = profileBridgeFailureMessage(context, result, res(R.string.lz_sysapp_picker_unavailable, emptyArray())))
+                    error = pickerFailure(context, result))
                 return@launch
             }
             SystemAppSelectionClient.record(context, userId, report, chosen = current.checked)
@@ -154,13 +157,13 @@ class SystemAppPickerViewModel(app: Application, savedState: SavedStateHandle) :
             val result = withContext(Dispatchers.IO) {
                 SystemAppSelectionClient.apply(context, userId, emptyList(), SelectionFinish.Defer)
             }
-            if (result is ProfileBridgeResult.Value && result.value != null) {
+            if (result is ShuttleOutcome.Value && result.value != null) {
                 DiagnosticLog.i(TAG, "picker_defer u=$userId")
                 SystemAppPickerPrompt.clear(context)
                 _state.value = SystemAppPickerReducer.committed(_state.value, success = true, error = null,
                     confirmedStatus = SelectionStatus.Deferred)
             } else _state.value = SystemAppPickerReducer.committed(_state.value, success = false, confirmedStatus = null,
-                error = profileBridgeFailureMessage(context, result, prismResolver(context)(R.string.lz_sysapp_picker_unavailable, emptyArray())))
+                error = pickerFailure(context, result))
         }
     }
 
@@ -208,5 +211,12 @@ class SystemAppPickerViewModel(app: Application, savedState: SavedStateHandle) :
         private const val WAIT_MS = 20_000L
         private const val POLL_MS = 1_500L
         private const val TAG = "Prism.SysAppPicker"
+    }
+
+    /** The picker keeps the failure sentence on the page and hands the failure to the carrier. */
+    private fun pickerFailure(context: android.content.Context, result: ShuttleOutcome<*>): String {
+        val failure = result.failureOrNull() ?: Failure(FailureReason.Unexpected, "system_apps.apply_selection", "empty report")
+        FailureCenter.report(context, failure)
+        return presentFailure(failure, res = prismResolver(context)).body
     }
 }

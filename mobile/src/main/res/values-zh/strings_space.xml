@@ -31,7 +31,6 @@
     <string name="lz_space_dialog_cancel">取消</string>
 
     <!-- SpaceScreen: per-space delete -->
-    <string name="lz_space_delete_target_missing">空间不存在或已被移除</string>
 
     <!-- SpaceScreen: search -->
     <string name="lz_space_search_dual">在双开空间内搜索</string>
@@ -73,21 +72,10 @@
     <string name="lz_space_suspend_recovery_cancel">取消</string>
     <string name="lz_space_suspend_unknown_suspender">系统组件</string>
     <string name="lz_space_suspend_reinstall_ok">%1$s 已恢复，暂停状态已清除</string>
-    <string name="lz_space_suspend_reinstall_failed">重装失败：需要 Shizuku 或 Root 授权，且主空间仍存在该应用</string>
 
     <!-- 分身卸载门禁：双开空间无法呈现系统卸载确认时展示的引导。 -->
-    <string name="lz_uninstall_gate_suspended">请先在设置中恢复双开空间，然后再卸载分身</string>
-    <string name="lz_uninstall_gate_locked">请先解锁双开空间（锁屏密码），然后再卸载分身</string>
-    <string name="lz_uninstall_gate_bridge">请先在设置中修复双开空间连接，然后再卸载分身</string>
-    <string name="lz_uninstall_gate_missing">请先创建双开空间，然后再卸载分身</string>
-    <string name="lz_uninstall_gate_unknown">请先在设置中修复双开空间，然后再卸载分身</string>
 
     <!-- 待安装续装门禁：双开空间无法呈现系统安装器时展示的引导。 -->
-    <string name="lz_install_gate_suspended">请先在设置中恢复双开空间，然后再继续安装</string>
-    <string name="lz_install_gate_locked">请先解锁双开空间（锁屏密码），然后再继续安装</string>
-    <string name="lz_install_gate_bridge">请先在设置中修复双开空间连接，然后再继续安装</string>
-    <string name="lz_install_gate_missing">请先创建双开空间，然后再继续安装</string>
-    <string name="lz_install_gate_unknown">请先在设置中修复双开空间，然后再继续安装</string>
 
     <!-- 双开空间系统应用：搜索优先，避免直接暴露可批量误操作的长列表。 -->
     <string name="lz_system_apps_title">系统应用</string>

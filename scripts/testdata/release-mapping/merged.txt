@@ -4,9 +4,9 @@
 # Excerpt of the pre-keepnames release mapping: ProfileBridgeOperationKt was
 # merged into kotlin.LazyKt__LazyKt; its asFailureResult is the outermost frame
 # of a residual method there. Expected: fail, naming ProfileBridgeOperationKt.
-com.yzddmr6.prismspace.bridge.BridgeExecutionException -> com.yzddmr6.prismspace.bridge.BridgeExecutionException:
+com.yzddmr6.prismspace.failure.PrismFailureException -> com.yzddmr6.prismspace.failure.PrismFailureException:
 # {"id":"sourceFile","fileName":"BridgeDispatcher.kt"}
-    6:43:void <init>(com.yzddmr6.prismspace.bridge.BridgeError):14:14 -> <init>
+    6:43:void <init>(com.yzddmr6.prismspace.failure.FailureReason,java.lang.String,java.lang.Throwable):14:14 -> <init>
 com.yzddmr6.prismspace.prism.service.ProfileBridgeOperationKt -> R8$$REMOVED$$CLASS$$2466:
 # {"id":"sourceFile","fileName":"ProfileBridgeOperation.kt"}
 kotlin.LazyKt__LazyKt -> kotlin.LazyKt__LazyKt:

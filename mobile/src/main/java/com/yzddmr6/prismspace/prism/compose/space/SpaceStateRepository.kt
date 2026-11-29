@@ -10,6 +10,8 @@ import com.yzddmr6.prismspace.bridge.ProfileProvisioningFactsDto
 import com.yzddmr6.prismspace.bridge.QueryProfileProvisioningFacts
 import com.yzddmr6.prismspace.shuttle.ShuttleNotReadyCause
 import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
+import com.yzddmr6.prismspace.shuttle.SPACE_UNAVAILABLE
+import com.yzddmr6.prismspace.failure.FailureReason
 import com.yzddmr6.prismspace.space.ProfileOwnershipEvidenceCollector
 import com.yzddmr6.prismspace.space.SpaceBridgeCause
 import com.yzddmr6.prismspace.space.SpaceFacts
@@ -204,7 +206,8 @@ private object SpaceStateStores {
                     SpaceStateClassifier.classify(facts, Modules.MODULE_ENGINE).also { state ->
                         val line = "reason=$reason ${facts.diagnosticLine()} -> $state"
                         store.lastFactsLine = line
-                        DiagnosticLog.i(SpaceStateRepository.TAG, line)
+                        // A state snapshot: written only when the facts or the verdict changed.
+                        DiagnosticLog.onChange(SpaceStateRepository.TAG, "space_facts", "${facts.diagnosticLine()} -> $state")
                         SpaceBridgeAutoRecovery.maybeRecover(context, state) { userId ->
                             // The carrier exchange completes in ~1s; nudge a re-verification so the
                             // UI flips back to Healthy promptly instead of waiting out the health TTL.
@@ -322,14 +325,14 @@ private class SpaceStateFactCollector(private val appContext: Context) {
 
     private fun ShuttleOutcome<Boolean>.toBridgeCause(): SpaceBridgeCause = when (this) {
         is ShuttleOutcome.Value -> SpaceBridgeCause.NotChecked
-        is ShuttleOutcome.NotReady -> when (cause) {
-            ShuttleNotReadyCause.PermissionDenied -> SpaceBridgeCause.PermissionDenied
-            ShuttleNotReadyCause.UnknownAuthority -> SpaceBridgeCause.ProviderUnavailable
-            ShuttleNotReadyCause.PermissionPresentCallFailed -> SpaceBridgeCause.Failed
+        is ShuttleOutcome.Failed -> when {
+            notReady == ShuttleNotReadyCause.PermissionDenied -> SpaceBridgeCause.PermissionDenied
+            notReady == ShuttleNotReadyCause.UnknownAuthority -> SpaceBridgeCause.ProviderUnavailable
+            notReady == ShuttleNotReadyCause.PermissionPresentCallFailed -> SpaceBridgeCause.Failed
+            failure.reason == FailureReason.SpaceNotResponding -> SpaceBridgeCause.TimedOut
+            failure.reason in SPACE_UNAVAILABLE -> SpaceBridgeCause.ProfileUnavailable
+            else -> SpaceBridgeCause.Failed
         }
-        ShuttleOutcome.TimedOut -> SpaceBridgeCause.TimedOut
-        is ShuttleOutcome.Failed -> SpaceBridgeCause.Failed
-        is ShuttleOutcome.Skipped -> SpaceBridgeCause.ProfileUnavailable
     }
 }
 

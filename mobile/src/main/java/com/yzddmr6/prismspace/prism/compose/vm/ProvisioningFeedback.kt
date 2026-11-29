@@ -1,69 +1,42 @@
 package com.yzddmr6.prismspace.prism.compose.vm
 
-import android.content.Context
-import com.yzddmr6.prismspace.mobile.R
+import android.app.Activity
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
 import com.yzddmr6.prismspace.prism.compose.space.CreateSpaceResult
-import com.yzddmr6.prismspace.prism.compose.space.DeleteSpaceResult
+import com.yzddmr6.prismspace.prism.compose.space.PrivilegedResolution
+import com.yzddmr6.prismspace.prism.compose.space.SpaceProvisioningEngine.CREATE_OPERATION
+import com.yzddmr6.prismspace.prism.failure.FailureDialog
 import com.yzddmr6.prismspace.space.SpaceState
 
-data class DestroyFeedback(
-    val message: String,
-    val isError: Boolean,
-    val routeToSystemRemoval: Boolean,
-)
-
-/** Single source of all provisioning user-facing text. Pure (no Android). */
-fun provisioningFeedback(result: CreateSpaceResult, res: StringResolver): DestroyFeedback = when (result) {
-    is CreateSpaceResult.Success ->
-        DestroyFeedback(res(R.string.lz_vm_create_success, emptyArray()), isError = false, routeToSystemRemoval = false)
-    CreateSpaceResult.RootUnavailable ->
-        DestroyFeedback(res(R.string.lz_vm_create_root_unavailable, emptyArray()), isError = true, routeToSystemRemoval = false)
-    is CreateSpaceResult.CapReached ->
-        DestroyFeedback(res(R.string.lz_vm_create_cap_reached, arrayOf(result.max)), isError = true, routeToSystemRemoval = false)
-    CreateSpaceResult.ManagedProfileLimitReached ->
-        DestroyFeedback(res(R.string.lz_vm_create_managed_profile_limit, emptyArray()), isError = true, routeToSystemRemoval = false)
-    CreateSpaceResult.StateRefreshFailed ->
-        DestroyFeedback(res(R.string.lz_setvm_state_refresh_failed, emptyArray()), isError = true, routeToSystemRemoval = false)
-    is CreateSpaceResult.BlockedByState -> DestroyFeedback(
-        res(
-            if (result.state is SpaceState.OrphanProfile) R.string.lz_vm_create_blocked_orphan
-            else R.string.lz_vm_create_blocked_existing,
-            emptyArray(),
-        ),
-        isError = true,
-        routeToSystemRemoval = result.state is SpaceState.OrphanProfile,
+/**
+ * The catalogue failure of a creation result; null for success. The slot being taken by another
+ * work profile (or a vendor app-twin feature) is said as such, never as "this device allows one
+ * dual space".
+ */
+fun createSpaceFailure(result: CreateSpaceResult): Failure? = when (result) {
+    is CreateSpaceResult.Success -> null
+    is CreateSpaceResult.CapReached -> Failure(FailureReason.UserLimitReached, CREATE_OPERATION, "max users=${result.max}")
+    CreateSpaceResult.ManagedProfileLimitReached -> Failure(FailureReason.WorkProfileSlotOccupied, CREATE_OPERATION, "pm: managed profile limit")
+    CreateSpaceResult.StateRefreshFailed -> Failure(FailureReason.SpaceStateUnknown, CREATE_OPERATION, "preflight state unreadable")
+    is CreateSpaceResult.BlockedByState -> Failure(
+        if (result.state is SpaceState.OrphanProfile || result.state is SpaceState.ForeignProfile) FailureReason.WorkProfileSlotOccupied
+        else FailureReason.SpaceAlreadyExists,
+        CREATE_OPERATION,
+        "blocked by state=${result.state}",
+        result.state.userId,
     )
-    is CreateSpaceResult.ConvergenceTimeout ->
-        DestroyFeedback(res(R.string.lz_vm_create_convergence_timeout, emptyArray()), isError = true, routeToSystemRemoval = false)
-    is CreateSpaceResult.Failed ->
-        DestroyFeedback(res(R.string.lz_vm_create_failed, arrayOf(result.reason?.takeIf { it.isNotBlank() } ?: res(R.string.lz_vm_unknown_error, emptyArray()))), isError = true, routeToSystemRemoval = false)
+    is CreateSpaceResult.ConvergenceTimeout -> Failure(FailureReason.SpaceIncomplete, CREATE_OPERATION, "convergence timeout", result.userId)
+    is CreateSpaceResult.Failed -> Failure(result.reason, CREATE_OPERATION, result.detail)
 }
 
-fun provisioningFeedback(result: DeleteSpaceResult, res: StringResolver): DestroyFeedback = when (result) {
-    DeleteSpaceResult.Success ->
-        DestroyFeedback(res(R.string.lz_vm_delete_success, emptyArray()), isError = false, routeToSystemRemoval = false)
-    is DeleteSpaceResult.ManualRemovalRequired ->
-        DestroyFeedback(res(R.string.lz_vm_delete_manual_required, emptyArray()), isError = true, routeToSystemRemoval = true)
-    is DeleteSpaceResult.Failed ->
-        DestroyFeedback(res(R.string.lz_vm_delete_failed, arrayOf(result.reason?.takeIf { it.isNotBlank() } ?: res(R.string.lz_vm_unknown_error, emptyArray()))), isError = true, routeToSystemRemoval = false)
-}
-
-/** Java bridge for the legacy setup Activity shell. Only failures with an actionable,
- *  evidence-backed message replace its staged diagnostic copy; all other failures keep
- *  the existing stage-specific presentation. */
-fun specificRootSetupFailure(
-    result: CreateSpaceResult,
-    res: StringResolver,
-): String? = when (result) {
-    CreateSpaceResult.RootUnavailable,
-    is CreateSpaceResult.CapReached,
-    CreateSpaceResult.ManagedProfileLimitReached,
-    is CreateSpaceResult.ConvergenceTimeout,
-    CreateSpaceResult.StateRefreshFailed -> provisioningFeedback(result, res).message
-    else -> null
-}
-
+/** Java bridge for the setup Activity shell: one failure dialog from the one presenter. */
 object ProvisioningFeedbackBridge {
-    @JvmStatic fun specificRootSetupFailure(context: Context, result: CreateSpaceResult): String? =
-        specificRootSetupFailure(result, prismResolver(context))
+    @JvmStatic fun showCreateFailure(activity: Activity, result: CreateSpaceResult) {
+        createSpaceFailure(result)?.let { FailureDialog.show(activity, it) }
+    }
+
+    /** The tapped button's channel could not be obtained: say which; never fall back to the other. */
+    @JvmStatic fun showChannelUnavailable(activity: Activity, reason: PrivilegedResolution.Unavailable.Reason) =
+        FailureDialog.show(activity, Failure(reason.failure, CREATE_OPERATION, "button channel $reason"))
 }

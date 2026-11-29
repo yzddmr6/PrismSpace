@@ -94,7 +94,7 @@ data class HomeUiModel(
     val pendingInstallLabels: List<String> = emptyList(),
     // 前往安装 gate — same usability source as clone launch/uninstall.
     val installEntryEnabled: Boolean = true,
-    val installEntryGuidance: String? = null,
+    val installEntryFailure: com.yzddmr6.prismspace.failure.Failure? = null,
     // 空间概览: first few clone packages (icons) + labels, and the latest transfer line.
     val overviewClonePkgs: List<String> = emptyList(),
     val overviewCloneLabels: List<String> = emptyList(),
@@ -348,8 +348,9 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 		}.getOrDefault(false)
 
 		val health = spaceHealth(state)
-        DiagnosticLog.d(
+        DiagnosticLog.onChange(
 			TAG,
+			"home_state",
 			"home state profile=${profile?.toId() ?: Users.NULL_ID} " +
 				"profileOwner=$profileOwner running=$running quietMode=$quietMode state=$state health=$health",
 		)
@@ -385,7 +386,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         // 前往安装 gate — the same usability source as clone launch/uninstall/continue-install.
         val dual = spaceRepo.dualSpace()
         val usability = dual?.let { spaceRepo.usabilityOf(it) } ?: SpaceUsability.NotProvisioned
-        val installGate = continueInstallGate(usability) { id, args -> PrismLocale.wrap(context).getString(id, *args) }
+        val installGate = spaceActionGate(usability, "space.open_install_entry")
 
         // Same row model as the Files page, so "Sent · Dual space" reads identically on both surfaces.
         val recentTransferText = runCatching {
@@ -427,7 +428,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         ).copy(
             pendingInstallLabels = pendingLabels,
             installEntryEnabled = installGate.enabled,
-            installEntryGuidance = installGate.guidance,
+            installEntryFailure = installGate.failure,
             overviewClonePkgs = overviewClones.map { it.packageName },
             overviewCloneLabels = overviewClones.map { it.label.toString() },
             recentTransferText = recentTransferText,

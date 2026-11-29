@@ -1,5 +1,9 @@
 package com.yzddmr6.prismspace.setup.compose
 
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.failure.failureDetail
+import com.yzddmr6.prismspace.prism.failure.FailureDialog
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -161,12 +165,8 @@ class SetupController(
                 com.yzddmr6.prismspace.prism.compose.vm.DiagnosticsExporter.launchShare(activity, subject, intent)
                 DiagnosticLog.i(TAG, "setup diagnostic export shared file=$fileName")
             } catch (e: Exception) {
-                DiagnosticLog.e(TAG, "setup diagnostic export failed", e)
-                android.widget.Toast.makeText(
-                    activity,
-                    activity.getString(R.string.lz_setvm_export_failed, e.message ?: e.javaClass.simpleName),
-                    android.widget.Toast.LENGTH_LONG,
-                ).show()
+                val host = Activities.findActivityFrom(activity) ?: return@launch
+                FailureDialog.show(host, Failure(FailureReason.DiagnosticsUnavailable, "diagnostics.export", e.failureDetail()))
             }
         }
     }

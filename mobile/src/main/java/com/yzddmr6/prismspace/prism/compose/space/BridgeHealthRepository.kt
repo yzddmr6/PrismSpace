@@ -68,12 +68,6 @@ internal class SpaceBridgeHealthStore(
     }
 }
 
-/** Only a ping failure against a running, awake, unlocked profile is a bridge-transient
- *  candidate for debounce. Grant/authority losses (NotReady) are structural and present
- *  immediately; environment facts (not running / quiet / locked / skipped) likewise. */
-internal fun ShuttleHealth.isTransientBridgeFailure(): Boolean =
-    running && !quietMode && unlocked &&
-        (ping is ShuttleOutcome.Failed || ping is ShuttleOutcome.TimedOut)
 
 internal object SpaceBridgeHealthStores {
     val app = SpaceBridgeHealthStore()
@@ -93,7 +87,8 @@ internal class BridgeHealthRepository(
     fun refreshHealth(profile: UserHandle): ShuttleHealth {
         val health = ShuttleProvider.health(appContext, profile)
         val written = store.update(health, nowMs())
-        DiagnosticLog.i(TAG, "bridge health refreshed ${health.diagnosticLine()}${if (written) "" else " held_last_good=true"}")
+        // A state snapshot: written only when the measured health (or the debounce verdict) changed.
+        DiagnosticLog.onChange(TAG, "bridge_health:${health.profileId}", "bridge health refreshed ${health.diagnosticLine()}${if (written) "" else " held_last_good=true"}")
         return if (written) health else store.cached(profile.toId(), nowMs()) ?: health
     }
 

@@ -2,7 +2,13 @@ package com.yzddmr6.prismspace.settings.profile
 
 import android.content.Context
 import android.os.Build
-import android.widget.Toast
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.prism.compose.vm.prismResolver
+import com.yzddmr6.prismspace.prism.failure.ActivityFailureHost
+import com.yzddmr6.prismspace.prism.failure.FailureCenter
+import com.yzddmr6.prismspace.prism.failure.codeLine
+import com.yzddmr6.prismspace.prism.failure.presentFailure
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -106,6 +112,8 @@ fun PrismProfileEntryScreen() {
                 TopAppBar(title = { Text(stringResource(R.string.lz_pf_entry_topbar)) },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background))
             },
+            // The dual space's failure carrier: same presenter as the main space, persistent until closed.
+            bottomBar = { ActivityFailureHost() },
         ) { padding ->
             Column(
                 modifier = Modifier
@@ -179,7 +187,11 @@ fun PrismProfileEntryScreen() {
                                 if (prepareSystemFilePickerUsable(context)) {
                                     sendFiles.launch(arrayOf("*/*"))
                                 } else {
-                                    Toast.makeText(context, R.string.lz_xfer_picker_unavailable, Toast.LENGTH_LONG).show()
+                                    FailureCenter.report(
+                                        context,
+                                        Failure(FailureReason.ExternalAppUnavailable, "xfer.open_picker", "system picker not usable"),
+                                        subject = context.getString(R.string.lz_xfer_subject_file_picker),
+                                    )
                                 }
                             },
                         )
@@ -251,50 +263,34 @@ fun PrismProfileEntryScreen() {
 private fun ProfileInstallOutcomeDialog() {
     val context = LocalContext.current
     val outcome by ProfileApkInstaller.lastOutcome.collectAsState()
-    val reportHint = stringResource(R.string.lz_pf_install_report_hint)
-    val howToReport: @Composable () -> Unit = {
-        TextButton(onClick = { Toast.makeText(context, reportHint, Toast.LENGTH_LONG).show() }) {
-            Text(stringResource(R.string.lz_pf_install_refused_how_to_report))
-        }
-    }
-    when (val current = outcome) {
-        is ProfileInstallOutcome.Refused -> AlertDialog(
-            onDismissRequest = { ProfileApkInstaller.consumeOutcome() },
-            title = { Text(stringResource(R.string.lz_pf_install_refused_title)) },
-            text = {
-                val body = stringResource(R.string.lz_pf_install_refused_body, current.installerLabel ?: "?")
-                // A split suite cannot be installed by a file manager at all — say so instead of
-                // offering a button that would fail.
-                Text(if (current.singleApk) body else body + "\n\n" + stringResource(R.string.lz_pf_install_refused_split))
-            },
-            confirmButton = {
-                if (current.singleApk) {
-                    TextButton(onClick = {
-                        ProfileApkInstaller.consumeOutcome()
-                        ProfileApkInstaller.openRefusedWithSystemInstaller(context)
-                    }) { Text(stringResource(R.string.lz_pf_install_open_with_system)) }
-                } else {
-                    TextButton(onClick = { ProfileApkInstaller.consumeOutcome() }) {
-                        Text(stringResource(android.R.string.ok))
-                    }
-                }
-            },
-            dismissButton = howToReport,
+    val current = outcome as? ProfileInstallOutcome.Refused ?: return
+    // The installer's own refusal: the failure presenter's copy, plus the one way out this space has
+    // for a single-file package (hand the copied APK to the system installer directly).
+    val res = remember(context) { prismResolver(context) }
+    val shown = remember(current) {
+        presentFailure(
+            Failure(FailureReason.InstallRejectedBySystem, "install.session", "refused installer=${current.installerLabel ?: "-"}"),
+            res = res,
         )
-        is ProfileInstallOutcome.Failed -> AlertDialog(
-            onDismissRequest = { ProfileApkInstaller.consumeOutcome() },
-            title = { Text(stringResource(R.string.lz_pf_install_failed_title)) },
-            // Full system message, untruncated: it is the only evidence the user can forward.
-            text = { Text(current.message) },
-            confirmButton = {
-                TextButton(onClick = { ProfileApkInstaller.consumeOutcome() }) {
-                    Text(stringResource(android.R.string.ok))
-                }
-            },
-            dismissButton = howToReport,
-        )
-        else -> Unit
     }
+    AlertDialog(
+        onDismissRequest = { ProfileApkInstaller.consumeOutcome() },
+        title = { Text(shown.title) },
+        text = {
+            Text(listOfNotNull(shown.body, listOfNotNull(shown.attributionLabel, shown.codeLine(res)).joinToString(" · ")).joinToString("\n\n"))
+        },
+        confirmButton = {
+            if (current.singleApk) {
+                TextButton(onClick = {
+                    ProfileApkInstaller.consumeOutcome()
+                    ProfileApkInstaller.openRefusedWithSystemInstaller(context)
+                }) { Text(stringResource(R.string.lz_pf_install_open_with_system)) }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { ProfileApkInstaller.consumeOutcome() }) { Text(stringResource(R.string.fail_dismiss)) }
+        },
+    )
 }
 
 /** State container for PrismProfileEntryScreen. Resolved synchronously from profile-local APIs. */

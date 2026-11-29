@@ -7,9 +7,9 @@
 # the dispatcher's first line but applies to all of its lines, so the
 # PrismAppClones$request$sheet$1 frame at 48:48 is the effective outermost frame.
 # Expected: fail, naming PrismAppClones$request$sheet$1.
-com.yzddmr6.prismspace.bridge.BridgeExecutionException -> com.yzddmr6.prismspace.bridge.BridgeExecutionException:
+com.yzddmr6.prismspace.failure.PrismFailureException -> com.yzddmr6.prismspace.failure.PrismFailureException:
 # {"id":"sourceFile","fileName":"BridgeDispatcher.kt"}
-    6:43:void <init>(com.yzddmr6.prismspace.bridge.BridgeError):14:14 -> <init>
+    6:43:void <init>(com.yzddmr6.prismspace.failure.FailureReason,java.lang.String,java.lang.Throwable):14:14 -> <init>
 com.yzddmr6.prismspace.AdbShell$dropUpTo$1 -> com.yzddmr6.prismspace.AdbShell$dropUpTo$1:
 # {"id":"sourceFile","fileName":"AdbShell.kt"}
     32:32:java.lang.Object com.yzddmr6.prismspace.prism.compose.component.UpdateAvailableDialogKt$UpdateAvailableDialog$4$1$1.invoke(java.lang.Object) -> invoke
