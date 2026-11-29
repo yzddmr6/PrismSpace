@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- FileBridgeService user-facing transfer results (were hardcoded Chinese) -->
-    <string name="fb_apk_transferred">Installer copied to the dual space: %1$s</string>
+    <string name="fb_apk_transferred">Install package copied to the dual space: %1$s</string>
     <string name="fb_opened_downloads">Opened the dual-space Downloads folder</string>
-    <string name="fb_opened_profile_entry">Opened Prism-Dual Space</string>
+    <string name="fb_opened_profile_entry">Opened PrismSpace in the dual space</string>
 </resources>

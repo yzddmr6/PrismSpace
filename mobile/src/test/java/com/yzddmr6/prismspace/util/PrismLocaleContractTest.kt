@@ -37,18 +37,36 @@ class PrismLocaleContractTest {
     }
 
     @Test
-    fun `traditional chinese covers chrome home app and space strings`() {
-        // zh-TW completeness: navigation/home/app-action/space strings must not fall back
-        // (simplified-Chinese fallback is a stopgap, not the shipped state). Keys may live in any
-        // values-zh-rTW file — coverage is what matters, not placement.
-        val tw = file("mobile/src/main/res/values-zh-rTW").listFiles().orEmpty()
-            .filter { it.extension == "xml" }
-            .flatMap { stringsIn(it).keys }
-            .toSet()
-        listOf("strings_chrome", "strings_home", "strings_app", "strings_space", "strings_xfer").forEach { family ->
-            val zhKeys = stringsIn("mobile/src/main/res/values-zh/$family.xml").keys
-            val missing = zhKeys - tw
-            assertEquals("values-zh-rTW missing $family keys: $missing", emptySet<String>(), missing)
+    fun `the three locales translate exactly the same keys in every resource file of every module`() {
+        // Simplified Chinese is the source of truth; English and Traditional Chinese carry the same
+        // translatable keys, file by file (no Traditional Chinese string falls back to Simplified).
+        // A file holding only translatable="false" entries (preferences, constants) is locale-free.
+        StringResourceFiles.MODULES.forEach { module ->
+            val byLocale = StringResourceFiles.LOCALES.associateWith { locale ->
+                StringResourceFiles.files(module, locale)
+                    .associate { it.name to StringResourceFiles.strings(it).keys }
+                    .filterValues { it.isNotEmpty() }
+            }
+            val zh = byLocale.getValue("values-zh")
+            if (zh.isEmpty()) return@forEach
+            StringResourceFiles.LOCALES.forEach { locale ->
+                assertEquals("$module/$locale has other string files than values-zh", zh.keys, byLocale.getValue(locale).keys)
+                zh.forEach { (name, keys) ->
+                    val other = byLocale.getValue(locale).getValue(name)
+                    assertEquals("$module/$locale/$name missing keys", emptySet<String>(), keys - other)
+                    assertEquals("$module/$locale/$name extra keys", emptySet<String>(), other - keys)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `every module with Simplified Chinese strings also has the other two locales`() {
+        StringResourceFiles.MODULES.forEach { module ->
+            if (StringResourceFiles.strings(module, "values-zh").isEmpty()) return@forEach
+            StringResourceFiles.LOCALES.forEach { locale ->
+                assertTrue("$module has no $locale strings", StringResourceFiles.strings(module, locale).isNotEmpty())
+            }
         }
     }
 

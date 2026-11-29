@@ -13,31 +13,31 @@
     <string name="prism_setup_hero_title">欢迎使用 PrismSpace</string>
     <string name="prism_setup_hero_body">在手机上创建一个与主空间系统级隔离的双开空间：独立的应用、独立的账号、独立的数据。</string>
     <string name="prism_setup_feature_clone_title">应用分身</string>
-    <string name="prism_setup_feature_clone_body">把已安装的应用复制到独立的双开空间，数据互不干扰。</string>
+    <string name="prism_setup_feature_clone_body">为主空间里已安装的应用添加分身，分身在双开空间运行，数据互不干扰。</string>
     <string name="prism_setup_feature_isolation_title">系统级隔离</string>
-    <string name="prism_setup_feature_isolation_body">双开空间使用独立的账号和存储，与主空间应用相互隔离。</string>
+    <string name="prism_setup_feature_isolation_body">双开空间使用独立的账号和存储，与主空间的应用相互隔离。</string>
     <string name="prism_setup_feature_files_title">跨空间传文件</string>
-    <string name="prism_setup_feature_files_body">在主空间与双开空间之间，按需安全地传输文件。</string>
+    <string name="prism_setup_feature_files_body">在主空间与双开空间之间，按需传输文件，每次都由你确认。</string>
     <string name="prism_setup_privacy_title">工作原理 · 隐私</string>
-    <string name="prism_setup_privacy_body">PrismSpace 通过 Android 工作资料创建双开空间。应用双开、安装和文件传输等核心流程在设备本地完成；打开应用时会自动检查更新；PrismProbe 网络测试和诊断分享只会在你主动使用时发起。</string>
+    <string name="prism_setup_privacy_body">PrismSpace 使用 Android 系统自带的隔离功能创建双开空间。添加分身、安装和文件传输都在本机完成；打开应用时会自动检查更新；PrismProbe 网络测试和诊断分享只会在你主动使用时发起。</string>
     <string name="prism_setup_cta_primary">开始创建双开空间</string>
     <string name="prism_setup_cta_help">遇到问题？</string>
     <string name="prism_setup_error_title">无法继续</string>
     <string name="setup_root_profile_progress">正在创建双开空间…</string>
-    <string name="setup_error_managed_profile_not_supported">抱歉，此设备不支持必需的“Android 工作资料”特性。</string>
-    <string name="setup_error_provisioning_incomplete">双开空间的创建不完整，此前的创建尝试可能并未成功。\n\n<b>如果您的设备或其它三方工具施加了“自启动”（或类似的）限制，请务必首先将 PrismSpace 解除限制或加入白名单，然后再次创建双开空间。</b></string>
-    <string name="setup_error_managed_device">Android 当前不允许设备所有者（Device Owner）与工作资料共存，且互斥是双向的；Root 或其他特权模式也无法绕过这项平台规则。\n\n当前接管设备的应用：%1$s。\n\n如要创建双开空间，请先停用该设备管理应用（例如 Dhizuku），然后重试。双开空间存在期间，也无法再启用 Device Owner 类工具。</string>
-    <string name="setup_unknown_device_owner">未知设备管理应用</string>
-    <string name="setup_error_missing_managed_provisioning">抱歉，由于此设备并未完整支持必需的“Android 工作资料”特性。</string>
-    <string name="setup_error_provisioning_blocked_by_profile">检测到设备上已存在系统「应用双开」或其他工作资料，创建工作资料的入口可能被占用。请先在系统设置中关闭「应用双开」或「手机分身」（或移除其他工作资料）后重试；也可以通过 Shizuku / ROOT 直接创建。</string>
-    <string name="setup_error_provisioning_entry_stripped">此设备的系统创建工作资料入口不可用（相关组件可能被移除或精简），常规创建流程无法启动。但设备本身支持工作资料——你可以改用 Shizuku / ROOT 直接创建。</string>
-    <string name="setup_error_provisioning_disallowed_slot_occupied">系统报告当前无法创建工作资料：设备上已存在另一个资料（系统「应用分身」/「应用双开」用户，或其他工作资料），而 Android 每个用户只允许一个工作资料。请先在系统设置中关闭「应用分身」（移除全部分身应用）或移除其他工作资料，再重试。本次没有创建任何内容。</string>
-    <string name="setup_error_provisioning_disallowed_by_policy">系统报告此设备的系统策略禁止创建工作资料（限制项 no_add_managed_profile）。PrismSpace 无法解除该限制。本次没有创建任何内容。</string>
-    <string name="setup_error_provisioning_disallowed_unknown">系统报告当前无法创建工作资料，且没有向应用暴露原因。本次没有创建任何内容。你可以仍然尝试系统创建、改用 Shizuku / ROOT，或导出诊断让我们查看确切的系统状态。</string>
-    <string name="setup_error_existing_space_state">设备上已有尚未就绪的双开资料。请返回设置修复，或删除后再重新创建。</string>
-    <string name="setup_error_orphan_profile">Android 中已有一个没有创建完整的 PrismSpace 工作资料，它占用了名额。请返回 PrismSpace，在设置的「双开空间」分组中删除它后再创建。</string>
-    <string name="setup_solution_for_cancelled_provision">创建双开空间遇到了困难？\n\n如果创建过程被中断，请重新进入系统创建流程，并确保 PrismSpace 允许后台启动。部分深度定制系统还需要先关闭电池优化或安全限制，然后再重试。\n\nRoot 创建只作为高级兜底路径，普通用户路径不依赖 Root。</string>
-    <string name="setup_error_provisioning_not_healthy">Android 已从配置界面返回，但 PrismSpace 未能在限定时间内确认双开空间健康，因此没有记录成功。请返回 PrismSpace 查看准确状态，并使用对应的重试或修复入口。</string>
+    <string name="setup_error_managed_profile_not_supported">抱歉，这台设备不支持创建双开空间所需的系统功能。</string>
+    <string name="setup_error_provisioning_incomplete">双开空间没有创建完整，上次创建可能没有成功。\n\n<b>如果系统或第三方工具限制了 PrismSpace 的“自启动”（或类似功能），请先解除限制或把 PrismSpace 加入白名单，再重新创建双开空间。</b></string>
+    <string name="setup_error_managed_device">Android 不允许设备所有者（Device Owner）与双开空间同时存在，这条规则对双方都适用，Root 或其他特权方式也无法绕过。\n\n当前接管设备的应用：%1$s。\n\n如要创建双开空间，请先在该应用中取消它的设备所有者身份（例如 Dhizuku），然后重试。双开空间存在期间，也无法再启用设备所有者类工具。</string>
+    <string name="setup_unknown_device_owner">未知的设备管理应用</string>
+    <string name="setup_error_missing_managed_provisioning">抱歉，这台设备没有完整支持创建双开空间所需的系统功能。</string>
+    <string name="setup_error_provisioning_blocked_by_profile">设备上已有系统的「应用双开」或其它「工作资料」，系统创建双开空间的入口可能被占用。请先在系统设置中关闭「应用双开」或「手机分身」（或移除其它「工作资料」）后重试；也可以用 Shizuku 或 Root 直接创建。</string>
+    <string name="setup_error_provisioning_entry_stripped">这台设备上系统创建双开空间的入口不可用（相关组件可能被系统精简），无法走常规创建流程。设备本身支持这项功能，可以改用 Shizuku 或 Root 直接创建。</string>
+    <string name="setup_error_provisioning_disallowed_slot_occupied">系统报告现在无法创建双开空间：设备上已有另一个同类空间（系统的「应用分身」「应用双开」，或其它「工作资料」），而 Android 只允许存在一个。请先在系统设置中关闭「应用分身」（移除全部分身应用）或移除其它「工作资料」，再重试。本次没有创建任何内容。</string>
+    <string name="setup_error_provisioning_disallowed_by_policy">系统报告这台设备的系统策略禁止创建双开空间。PrismSpace 无法解除这项限制。本次没有创建任何内容。</string>
+    <string name="setup_error_provisioning_disallowed_unknown">系统报告现在无法创建双开空间，但没有说明原因。本次没有创建任何内容。你仍可以尝试系统创建、改用 Shizuku 或 Root 创建，或导出诊断信息让我们查看确切的系统状态。</string>
+    <string name="setup_error_existing_space_state">设备上已有一个还不能使用的双开空间。请回到设置处理它，或删除后再重新创建。</string>
+    <string name="setup_error_orphan_profile">Android 中已有一个没有创建完整的 PrismSpace 双开空间，它占用了名额。请回到 PrismSpace，在设置的「双开空间」分组中删除它后再创建。</string>
+    <string name="setup_solution_for_cancelled_provision">创建双开空间遇到了困难？\n\n如果创建过程被中断，请重新进入系统创建流程，并确保 PrismSpace 允许后台启动。部分深度定制系统还需要先关闭电池优化或安全限制，然后再重试。\n\n用 Root 创建只是常规创建被系统拦截时的备用方式，平时不需要 Root。</string>
+    <string name="setup_error_provisioning_not_healthy">系统已从创建界面返回，但 PrismSpace 没能在限定时间内确认双开空间可以使用，所以没有算作成功。请回到 PrismSpace 查看实际状态，并按提示继续。</string>
     <string name="button_return_to_prismspace">返回 PrismSpace</string>
 
 
@@ -47,26 +47,20 @@
     <string name="button_setup_space_root">用 Root 创建</string>
     <string name="button_setup_try_provision_anyway">仍要尝试系统创建</string>
     <string name="prism_help_setup_title">创建帮助</string>
-    <string name="prism_help_setup_body">PrismSpace 通过 Android 工作资料创建独立的双开空间。\n\n如果创建失败，先检查这些项目：\n· 允许 PrismSpace 后台运行和自启动。\n· 系统创建页面工作时不要手动关闭。\n· 关闭安全中心或电池策略对 PrismSpace 的限制后重试。\n· Root 创建仅作为普通创建被系统拦截后的高级兜底。</string>
-    <string name="prism_help_clone_title">复制应用帮助</string>
-    <string name="prism_help_clone_body">复制应用需要 Android 的已安装应用复制能力、可用的系统应用商店、Shizuku/ADB 授权，或 PrismSpace 安装器模块。\n\n如果当前路径被系统拦截，请先在主空间安装目标应用后再次复制，或在设置里启用 Shizuku/ADB 模式。</string>
-    <string name="prism_help_main_space_title">管理主空间</string>
-    <string name="prism_help_main_space_body">管理主空间会让 PrismSpace 获得整机范围的管理能力，不只是双开空间能力。只有当你需要冻结主空间应用、或把 ADB 安全限制应用到整台设备时才需要启用。\n\n这是可选能力。复制和启动双开应用不需要管理主空间。</string>
+    <string name="prism_help_setup_body">PrismSpace 使用 Android 系统自带的功能创建独立的双开空间。\n\n如果创建失败，先检查这些项目：\n· 允许 PrismSpace 后台运行和自启动。\n· 系统创建页面工作时不要手动关闭。\n· 关闭安全中心或电池策略对 PrismSpace 的限制后重试。\n· 用 Root 创建只是常规创建被系统拦截时的备用方式。</string>
 
 
 
 
-    <string name="dialog_reactivate_message">双开空间入口被意外关闭，请再次授予设备管理权限以重新开启。</string>
-    <string name="dialog_critical_app_kept_available">该系统组件由 PrismSpace 保持可用，以保证安装、文件与设置流程正常，无法暂停。</string>
+    <string name="dialog_reactivate_message">PrismSpace 的设备管理权限被关闭了，请再次授予以继续使用双开空间。</string>
+    <string name="dialog_critical_app_kept_available">这个系统组件由 PrismSpace 保持可用，以保证安装、文件和设置功能正常，不能冻结。</string>
 
 
-    <string name="toast_enable_disabled_system_app">请重新启用此分身</string>
+    <string name="toast_enable_disabled_system_app">请在打开的应用信息页中点「启用」，这个分身才能使用。</string>
 
-    <string name="toast_successfully_cloned">%1$s 已完成分身</string>
-    <string name="prompt_activating_space">正在启用双开空间…</string>
+    <string name="toast_successfully_cloned">已把 %1$s 添加到双开空间</string>
 
     <!-- General words -->
-    <string name="open_settings">打开系统设置</string>
 
     <!-- Settings -->
 
@@ -95,7 +89,7 @@
     <!-- 首次启动：创建方式说明 -->
     <string name="prism_setup_howto_title">创建方式</string>
     <string name="prism_setup_howto_system_title">由 Android 系统引导完成</string>
-    <string name="prism_setup_howto_system_body">创建过程会短暂离开 PrismSpace，进入系统配置界面，通常需要 30–90 秒。</string>
+    <string name="prism_setup_howto_system_body">创建过程会短暂离开 PrismSpace，进入系统的创建界面，通常需要 30–90 秒。</string>
     <string name="prism_setup_howto_delete_title">随时可删除</string>
-    <string name="prism_setup_howto_delete_body">双开空间只是手机上的一个工作资料，不需要时可以完整删除。</string>
+    <string name="prism_setup_howto_delete_body">不需要时可以把双开空间完整删除，主空间不受影响。</string>
 </resources>

@@ -11,12 +11,12 @@
     <string name="lz_home_dual_space">双开空间</string>
 
     <!-- HomeScreen: 信息行 -->
-    <string name="lz_home_run_mode">运行模式</string>
+    <string name="lz_home_run_mode">权限模式</string>
     <string name="lz_home_android_version">Android 版本</string>
     <string name="lz_home_device">设备</string>
     <string name="lz_home_pending_title_one">%1$s 等待安装确认</string>
     <string name="lz_home_pending_title_more">%1$s 等 %2$d 个应用等待安装确认</string>
-    <string name="lz_home_pending_body">安装包已传到双开空间，下一步在 Android 系统安装器中确认。</string>
+    <string name="lz_home_pending_body">安装包已复制到双开空间，下一步在系统安装器中确认。</string>
     <string name="lz_home_pending_action">前往安装</string>
     <string name="lz_home_task_add_clone">添加分身</string>
     <string name="lz_home_task_send_files">发送文件</string>
@@ -28,32 +28,32 @@
 
     <!-- HomeViewModel: 状态标题 / 正文 / 标签 / 主按钮 -->
     <string name="lz_home_status_normal_title">双开空间正常</string>
-    <string name="lz_home_status_normal_body">分身已就绪，随时可启动。</string>
+    <string name="lz_home_status_normal_body">分身已就绪，随时可以打开。</string>
     <string name="lz_home_tag_normal">正常</string>
 
     <string name="lz_home_status_notcreated_title">双开空间未创建</string>
-    <string name="lz_home_status_notcreated_body">请前往设置创建双开空间。</string>
+    <string name="lz_home_status_notcreated_body">创建双开空间后才能添加和使用分身。</string>
     <string name="lz_home_tag_notcreated">未创建</string>
 
-    <string name="lz_home_status_provisioning_title">双开空间配置进行中</string>
-    <string name="lz_home_status_provisioning_body">Android 与 PrismSpace 正在完成工作资料配置。</string>
-    <string name="lz_home_tag_provisioning">配置中</string>
+    <string name="lz_home_status_provisioning_title">正在创建双开空间</string>
+    <string name="lz_home_status_provisioning_body">系统和 PrismSpace 正在完成双开空间的创建。</string>
+    <string name="lz_home_tag_provisioning">创建中</string>
 
     <string name="lz_home_status_suspended_title">双开空间已暂停</string>
-    <string name="lz_home_status_suspended_body">双开空间已暂停，分身应用暂不可用。</string>
+    <string name="lz_home_status_suspended_body">双开空间已暂停，恢复后才能使用分身。</string>
     <string name="lz_home_tag_suspended">已暂停</string>
 
     <string name="lz_home_status_locked_title">双开空间已锁定</string>
-    <string name="lz_home_status_locked_body">双开空间需先解锁（输入锁屏密码）后才能使用分身。</string>
-    <string name="lz_home_tag_locked">未解锁</string>
+    <string name="lz_home_status_locked_body">双开空间需要先解锁（输入锁屏密码）才能使用分身。</string>
+    <string name="lz_home_tag_locked">已锁定</string>
 
     <string name="lz_home_status_checking_title">正在检查双开空间</string>
-    <string name="lz_home_status_checking_body">正在确认主空间与双开空间的连接状态。</string>
+    <string name="lz_home_status_checking_body">正在确认主空间与双开空间之间的连接。</string>
     <string name="lz_home_tag_checking">检查中</string>
 
-    <string name="lz_home_status_needsrepair_title">双开空间需要修复</string>
-    <string name="lz_home_status_needsrepair_body">双开空间连接需要修复。点击“修复”并完成可见的空间内步骤；即使拒绝通知权限，此入口仍可使用。</string>
-    <string name="lz_home_tag_needsrepair">需要修复</string>
+    <string name="lz_home_status_needsrepair_title">双开空间需要处理</string>
+    <string name="lz_home_status_needsrepair_body">双开空间现在不能正常使用。点下方按钮，按提示完成处理。</string>
+    <string name="lz_home_tag_needsrepair">需要处理</string>
 
     <!-- HomeViewModel: 工作资料状态标签 -->
     <string name="lz_home_profile_not_created">未创建</string>
@@ -62,7 +62,7 @@
 
     <!-- 崩溃上报提示：发生未捕获崩溃后在首页提示一次 -->
     <string name="lz_home_crash_title">检测到异常退出</string>
-    <string name="lz_home_crash_message">PrismSpace 上次运行时异常退出。是否发送诊断日志帮助定位原因？日志仅包含运行状态，不包含个人数据。</string>
+    <string name="lz_home_crash_message">PrismSpace 上次运行时异常退出。是否发送诊断日志帮助定位原因？日志只包含运行状态，不包含个人数据。</string>
     <string name="lz_home_crash_send">发送诊断日志</string>
     <string name="lz_home_crash_dismiss">暂不发送</string>
 </resources>

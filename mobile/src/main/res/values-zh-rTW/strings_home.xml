@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- HomeScreen: 顶栏 + 内容描述 -->
+
+    <!-- HomeScreen: 状态主卡 -->
+    <string name="lz_home_loading">載入中…</string>
+    <string name="lz_home_repair_fallback">修復雙開空間</string>
+
+    <!-- HomeScreen: 统计卡片 -->
+    <string name="lz_home_main_space">主空間</string>
+    <string name="lz_home_dual_space">雙開空間</string>
+
+    <!-- HomeScreen: 信息行 -->
+    <string name="lz_home_run_mode">權限模式</string>
+    <string name="lz_home_android_version">Android 版本</string>
+    <string name="lz_home_device">裝置</string>
+    <string name="lz_home_pending_title_one">%1$s 等待安裝確認</string>
+    <string name="lz_home_pending_title_more">%1$s 等 %2$d 個應用程式等待安裝確認</string>
+    <string name="lz_home_pending_body">安裝套件已複製到雙開空間，下一步在系統安裝程式中確認。</string>
+    <string name="lz_home_pending_action">前往安裝</string>
+    <string name="lz_home_task_add_clone">新增分身</string>
+    <string name="lz_home_task_send_files">傳送檔案</string>
+    <string name="lz_home_overview_title">空間概覽</string>
+    <string name="lz_home_overview_clones">%1$d 個分身</string>
+    <string name="lz_home_recent_transfer">最近傳輸</string>
+    <string name="lz_home_no_transfer">暫無記錄</string>
+    <string name="lz_home_device_version">裝置與版本</string>
+
+    <!-- HomeViewModel: 状态标题 / 正文 / 标签 / 主按钮 -->
+    <string name="lz_home_status_normal_title">雙開空間正常</string>
+    <string name="lz_home_status_normal_body">分身已就緒，隨時可以開啟。</string>
+    <string name="lz_home_tag_normal">正常</string>
+
+    <string name="lz_home_status_notcreated_title">雙開空間未建立</string>
+    <string name="lz_home_status_notcreated_body">建立雙開空間後才能新增和使用分身。</string>
+    <string name="lz_home_tag_notcreated">未建立</string>
+
+    <string name="lz_home_status_provisioning_title">正在建立雙開空間</string>
+    <string name="lz_home_status_provisioning_body">系統和 PrismSpace 正在完成雙開空間的建立。</string>
+    <string name="lz_home_tag_provisioning">建立中</string>
+
+    <string name="lz_home_status_suspended_title">雙開空間已暫停</string>
+    <string name="lz_home_status_suspended_body">雙開空間已暫停，恢復後才能使用分身。</string>
+    <string name="lz_home_tag_suspended">已暫停</string>
+
+    <string name="lz_home_status_locked_title">雙開空間已鎖定</string>
+    <string name="lz_home_status_locked_body">雙開空間需要先解鎖（輸入螢幕鎖定密碼）才能使用分身。</string>
+    <string name="lz_home_tag_locked">已鎖定</string>
+
+    <string name="lz_home_status_checking_title">正在檢查雙開空間</string>
+    <string name="lz_home_status_checking_body">正在確認主空間與雙開空間之間的連線。</string>
+    <string name="lz_home_tag_checking">檢查中</string>
+
+    <string name="lz_home_status_needsrepair_title">雙開空間需要處理</string>
+    <string name="lz_home_status_needsrepair_body">雙開空間目前無法正常使用。點下方按鈕，依提示完成處理。</string>
+    <string name="lz_home_tag_needsrepair">需要處理</string>
+
+    <!-- HomeViewModel: 工作资料状态标签 -->
+    <string name="lz_home_profile_not_created">未建立</string>
+    <string name="lz_home_profile_suspended">已暫停</string>
+    <string name="lz_home_profile_ready">雙開空間已就緒</string>
+
+    <!-- 崩溃上报提示：发生未捕获崩溃后在首页提示一次 -->
+    <string name="lz_home_crash_title">偵測到異常結束</string>
+    <string name="lz_home_crash_message">PrismSpace 上次執行時異常結束。是否傳送診斷記錄協助找出原因？記錄只包含執行狀態，不包含個人資料。</string>
+    <string name="lz_home_crash_send">傳送診斷記錄</string>
+    <string name="lz_home_crash_dismiss">暫不傳送</string>
+</resources>

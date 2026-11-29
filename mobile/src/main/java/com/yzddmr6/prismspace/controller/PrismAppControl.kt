@@ -18,6 +18,8 @@ import com.yzddmr6.prismspace.bridge.SetPackagesFrozen
 import com.yzddmr6.prismspace.data.PrismAppInfo
 import com.yzddmr6.prismspace.failure.Failure
 import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.failure.PrismFailureException
+import com.yzddmr6.prismspace.failure.failureDetail
 import com.yzddmr6.prismspace.prism.failure.FailureCenter
 import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
 import com.yzddmr6.prismspace.prism.service.runProfileBridgeOperation
@@ -42,51 +44,60 @@ object PrismAppControl {
 			.send()
 	}
 
-	@JvmStatic fun launchSystemAppSettings(app: PrismAppInfo) {    // Stock app info activity requires the target app not hidden.
-		if (unfreezeIfNeeded(app))
+	/**
+	 * Opens the system app info page of [app]. That page requires the app not to be hidden, so a
+	 * frozen clone is unfrozen first. @return null once the page was started, else why it was not.
+	 */
+	@JvmStatic fun launchSystemAppSettings(app: PrismAppInfo): Failure? {
+		if (app.isHidden || app.isSuspended) {
+			// A suspension held by another manager does not keep the info page from opening.
+			changeFrozen(app, false)?.takeIf { it.reason != FailureReason.AppFrozenByOther }?.let { return it }
+		}
+		return try {
 			app.context().getSystemService(LauncherApps::class.java)!!.startAppDetailsActivity(ComponentName(app.packageName, ""), app.user, null, null)
+			null
+		} catch (e: RuntimeException) {
+			Failure(FailureReason.Unexpected, "app.open_info", "pkg=${app.packageName} ${e.failureDetail()}", app.user.toId())
+		}
 	}
 
-	/** @return true if not frozen (neither hidden nor suspended) or successfully unfrozen, false otherwise. */
-	private fun unfreezeIfNeeded(app: PrismAppInfo): Boolean {
-		return if (! app.isHidden && ! app.isSuspended) true else unfreeze(app) == true
-	}
-
-	@JvmStatic fun freeze(app: PrismAppInfo): Boolean {
+	/**
+	 * Freezes or unfreezes one clone without presenting anything; the caller presents the result.
+	 * @return null when the clone is now in the requested state, else the reason it is not.
+	 * Critical packages are kept available by provisioning convergence (enabled + unhidden +
+	 * unsuspended): a freeze would only leave them half-usable until the next convergence, so it is
+	 * refused outright. An unfreeze is verified on the suspended flag: a suspension imposed by the
+	 * system or the shell survives the profile owner's unsuspend, and DPM can report success while
+	 * the flag stays set (proven on device).
+	 */
+	@JvmStatic fun changeFrozen(app: PrismAppInfo, frozen: Boolean): Failure? {
 		val pkg = app.packageName
-		// Critical packages are kept available by provisioning convergence (enabled + unhidden + unsuspended);
-		// a freeze would only leave them half-usable until the next convergence, so it is refused outright.
-		if (app.isCritical) {
+		if (frozen && app.isCritical) {
 			DiagnosticLog.i(TAG, "freeze refused for critical pkg=$pkg")
-			return false
+			return Failure(FailureReason.PolicyRestricted, OPERATION_SET_FROZEN, "pkg=$pkg critical", app.user.toId())
 		}
-		return runAppControl(app.context(), app.user, SetAppFrozen(pkg, true)) ?: false
-	}
-
-	@JvmStatic fun unfreeze(app: PrismAppInfo) = unfreeze(app.context(), app.user, app.packageName)
-	private fun unfreeze(context: Context, profile: UserHandle, pkg: String): Boolean? {
-		val viaBridge = runAppControl(context, profile, SetAppFrozen(pkg, false))
-		// A suspension imposed by the system/shell survives the profile owner's DPM unsuspend —
-		// and worse, DPM can report success while the flag stays set (proven on-device). Never
-		// trust the call result; verify the flag. Bridge-down stays null for honest reporting.
-		if (viaBridge == true && CloneSuspendRecovery.isSuspended(context, profile, pkg) == false) return true
-		if (CloneSuspendRecovery.privilegedUnsuspend(context, profile, pkg, shell = null)) {
+		val result = runProfileBridgeOperation(app.context(), target = BridgeTargets.profile(app.user.toId()), command = SetAppFrozen(pkg, frozen))
+		if (result is ShuttleOutcome.Failed) return result.failure
+		if ((result as ShuttleOutcome.Value).value != true)
+			return Failure(FailureReason.FreezeRejectedBySystem, OPERATION_SET_FROZEN, "pkg=$pkg frozen=$frozen", app.user.toId())
+		if (frozen || CloneSuspendRecovery.isSuspended(app.context(), app.user, pkg) != true) return null
+		if (CloneSuspendRecovery.privilegedUnsuspend(app.context(), app.user, pkg, shell = null)) {
 			DiagnosticLog.i(TAG, "unfreeze pkg=$pkg recovered via privileged unsuspend")
-			return true
+			return null
 		}
-		return viaBridge
+		return Failure(FailureReason.AppFrozenByOther, OPERATION_SET_FROZEN, "pkg=$pkg still suspended", app.user.toId())
 	}
 
 	@OwnerUser @ProfileUser internal fun setAppFrozenLocally(context: Context, pkg: String, hidden: Boolean): Boolean {
 		val policies = DevicePolicies(context)
-		// Same hide+suspend hybrid as the whole-space freeze. Only toast on genuine failure.
+		// Same hide+suspend hybrid as the whole-space freeze.
 		if (applyFrozenWithFallback(policies, pkg, hidden)) return true
 		val activeAdmins = policies.manager.activeAdmins
-		// Raised in the dual space, where this handler runs: the device-policy refusal is the reason.
+		// Decided in the dual space, where this handler runs: the device-policy refusal is the reason.
+		// It crosses the bridge as the command's failure and is presented where the user tapped.
 		val reason = if (activeAdmins != null && activeAdmins.any { pkg == it.packageName }) FailureReason.PolicyRestricted
 			else FailureReason.FreezeRejectedBySystem
-		FailureCenter.report(context, Failure(reason, "app.set_frozen", "pkg=$pkg hidden=$hidden"), subject = pkg)
-		return false
+		throw PrismFailureException(reason, "pkg=$pkg hidden=$hidden")
 	}
 
 	@JvmStatic fun setSuspended(app: PrismAppInfo, suspended: Boolean): Boolean {
@@ -160,6 +171,7 @@ object PrismAppControl {
 		}
 
 	private const val TAG = "Prism.AppControl"
+	private const val OPERATION_SET_FROZEN = "app.set_frozen"
 }
 
 /** Real app classification for uninstall diagnostics — never a hardcoded constant. */

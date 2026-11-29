@@ -68,7 +68,7 @@ class SettingsMapTest {
     }
 
     // -----------------------------------------------------------------------
-    // shizukuAuthorized=true -> level Ok, body mentions Shizuku/ADB
+    // shizukuAuthorized=true -> level Ok, body mentions Shizuku
     // -----------------------------------------------------------------------
     @Test
     fun `shizukuAuthorized true - level Ok and body mentions Shizuku`() {
@@ -101,7 +101,7 @@ class SettingsMapTest {
     }
 
     // -----------------------------------------------------------------------
-    // Shizuku/ADB mode isActive only when selected and available
+    // Shizuku mode isActive only when selected and available
     // -----------------------------------------------------------------------
     @Test
     fun `shizukuAdb mode isActive when shizuku capability Available`() {

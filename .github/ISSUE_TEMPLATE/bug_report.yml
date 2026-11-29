@@ -35,12 +35,12 @@ body:
   - type: dropdown
     id: mode
     attributes:
-      label: 权限模式 / Mode
-      description: 见「设置 → 添加分身方式」；普通模式在该处显示为“系统确认安装”。/ See Settings → How clones are added; Normal mode is shown there as "System-confirmed installation".
+      label: 权限模式 / Permission mode
+      description: 见「设置 → 权限模式」。/ See Settings → Permission mode.
       options:
         - 普通模式 / Normal mode
-        - Shizuku/ADB
-        - Root
+        - Shizuku 模式 / Shizuku mode
+        - Root 模式 / Root mode
         - 不确定 / Not sure
     validations:
       required: true

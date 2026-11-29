@@ -22,6 +22,10 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
 import com.yzddmr6.prismspace.util.Apps
+import com.yzddmr6.prismspace.util.Toasts
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.failure.record
 import com.yzddmr6.prismspace.engine.PrismManager
 import com.yzddmr6.prismspace.notification.NotificationIds
 import com.yzddmr6.prismspace.notification.post
@@ -72,11 +76,15 @@ import java.util.*
 		finally { freeze(context, pkg) }
 	}
 
-	/** In-process equivalent of the removed ACTION_FREEZE handler for a single package: same call, failures only logged. */
+	/** In-process equivalent of the removed ACTION_FREEZE handler for a single package. The tap gets its
+	 *  result: the notification goes away once the clone is frozen; otherwise a toast says it is not. */
 	private fun freeze(context: Context, pkg: String) {
 		val result = try { if (PrismManager.ensureAppHiddenState(context, pkg, true)) null else "Failed: $pkg" }
 		catch (e: RuntimeException) { "Internal exception: $e" }     // PrismSpace might have been deactivated or not set up yet.
 		Log.i(TAG, "Refreeze $pkg result: ${result ?: "Success"}")
+		if (result == null) return NotificationIds.PrismAppWatcher.cancel(context, pkg)
+		Failure(FailureReason.FreezeRejectedBySystem, "watcher.refreeze", result).record()
+		Toasts.showLong(context, context.getString(R.string.toast_refreeze_failed, Apps.of(context).getAppName(pkg)))
 	}
 
 	private fun notifyGrantedPermissions(context: Context, pkg: String, watching_permissions: List<String>?) {

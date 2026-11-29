@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="lz_space_detail_added">Clone already in dual space</string>
-    <string name="lz_space_detail_pending">Installation files copied to dual space</string>
-    <string name="lz_space_detail_not_added">No clone added yet</string>
-    <string name="lz_shell_enhanced_method">Automatic installation when authorized; otherwise uses system confirmation</string>
+    <string name="lz_space_detail_added">Clone added</string>
+    <string name="lz_space_detail_pending">Install package copied to the dual space</string>
+    <string name="lz_space_detail_not_added">No clone yet</string>
+    <string name="lz_shell_enhanced_method">Installs directly into the dual space while authorized; otherwise copies the install package for you to confirm in the system installer</string>
     <string name="lz_shell_current_version">Current version %1$s</string>
-    <string name="lz_shell_profile_identity">You are in dual space</string>
-    <string name="lz_shell_profile_isolation">Apps and data here are isolated from main space.</string>
-    <string name="lz_shell_profile_pick_files">Choose files from dual space</string>
-    <string name="lz_shell_prepare_read">1 · Installation files collected, including all splits</string>
-    <string name="lz_shell_prepare_copy">2 · Copying to dual space</string>
-    <string name="lz_shell_prepare_copied">2 · Copied to dual space</string>
-    <string name="lz_shell_prepare_confirm">3 · Confirm installation in the Android installer</string>
+    <string name="lz_shell_profile_identity">You are in the dual space</string>
+    <string name="lz_shell_profile_isolation">Apps and data here are kept apart from the main space.</string>
+    <string name="lz_shell_profile_pick_files">Choose files in the dual space</string>
+    <string name="lz_shell_prepare_read">1 · Read the complete install files, including every split</string>
+    <string name="lz_shell_prepare_copy">2 · Copying to the dual space</string>
+    <string name="lz_shell_prepare_copied">2 · Copied to the dual space</string>
+    <string name="lz_shell_prepare_confirm">3 · Confirm the install in the system installer</string>
     <string name="lz_shell_space_details">Space details</string>
-    <string name="lz_shell_space_details_summary">%1$d clones in dual space. Apps, accounts and files are isolated from main space.</string>
-    <string name="lz_shell_pending_unavailable">Cannot read pending installations. Reconnect from PrismSpace in main space and try again.</string>
-    <string name="lz_space_detail_unknown">Clone status not yet confirmed</string>
-    <string name="lz_space_cached_list">Dual space is unavailable. Clone status in this list may be out of date.</string>
+    <string name="lz_shell_space_details_summary">%1$d clones in the dual space. Apps, accounts and files are kept apart from the main space.</string>
+    <string name="lz_shell_pending_unavailable">Pending installs cannot be read right now. Reconnect the dual space from PrismSpace in the main space and try again.</string>
+    <string name="lz_space_detail_unknown">Clone status not confirmed yet</string>
+    <string name="lz_space_cached_list">The dual space cannot be read right now; the clone status in this list may be out of date.</string>
 </resources>

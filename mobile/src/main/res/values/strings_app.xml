@@ -2,24 +2,24 @@
 <resources>
     <!-- AppActionSheet -->
     <string name="lz_app_launch">Open app</string>
-    <string name="lz_app_launch_frozen_subtitle">Frozen — will be unfrozen before launch</string>
-    <string name="lz_app_freeze">Pause clone</string>
-    <string name="lz_app_unfreeze">Resume clone</string>
-    <string name="lz_app_create_shortcut">Add shortcut to Home screen</string>
+    <string name="lz_app_launch_frozen_subtitle">Frozen — it will be unfrozen first</string>
+    <string name="lz_app_freeze">Freeze</string>
+    <string name="lz_app_unfreeze">Unfreeze</string>
+    <string name="lz_app_create_shortcut">Add to home screen</string>
     <string name="lz_app_app_info">App info</string>
     <string name="lz_app_uninstall_clone">Uninstall clone</string>
-    <string name="lz_app_go_to_dual_space">Go to dual space</string>
-    <string name="lz_app_clone_to_dual_space">Clone to dual space</string>
+    <string name="lz_app_go_to_dual_space">View in the dual space</string>
+    <string name="lz_app_clone_to_dual_space">Add clone</string>
 
     <!-- AppClonesBottomSheet -->
 
     <!-- Clone install method labels (were hardcoded Chinese in PrismAppClones.request — i18n fix) -->
-    <string name="lz_app_method_filesync_title">System-confirmed installation</string>
-    <string name="lz_app_method_filesync_summary">Recommended · Android asks you to confirm each installation</string>
-    <string name="lz_app_method_shizuku_title">Shizuku auto-install</string>
-    <string name="lz_app_method_shizuku_summary_ready">Silently install into the dual space via Shizuku</string>
-    <string name="lz_app_method_root_title">Root auto-install</string>
-    <string name="lz_app_method_root_summary_ready">Silently install into the dual space via Root</string>
+    <string name="lz_app_method_filesync_title">Normal mode</string>
+    <string name="lz_app_method_filesync_summary">Copies the install package to the dual space; you confirm in the system installer</string>
+    <string name="lz_app_method_shizuku_title">Shizuku mode</string>
+    <string name="lz_app_method_shizuku_summary_ready">Installs directly into the dual space via Shizuku</string>
+    <string name="lz_app_method_root_title">Root mode</string>
+    <string name="lz_app_method_root_summary_ready">Installs directly into the dual space via Root</string>
     <string name="lz_app_filesync_install_later">Install later</string>
     <string name="lz_app_continue_install">Continue installation</string>
 
@@ -28,21 +28,26 @@
     <string name="lz_app_continue_delete">Continue</string>
     <string name="lz_app_cancel">Cancel</string>
     <string name="lz_app_final_confirmation">Final confirmation</string>
-    <string name="lz_app_delete_final_warning">Once confirmed, the dual space is deleted immediately and all cloned data is unrecoverable.</string>
+    <string name="lz_app_delete_final_warning">Once confirmed, the dual space is deleted at once and the data of every clone in it is gone for good.</string>
     <string name="lz_app_permanently_delete">Permanently delete</string>
     <!-- Clone confirmation sheet: configured method + live capability, no per-add picker -->
     <string name="lz_clone_confirm_title">Add a clone of "%1$s"</string>
-    <string name="lz_clone_confirm_body_filesync">PrismSpace copies the complete install package into the dual space, then Android asks you to confirm the install.</string>
-    <string name="lz_clone_confirm_body_auto">Installs into the dual space automatically via the current method (%1$s).</string>
+    <string name="lz_clone_confirm_body_filesync">PrismSpace copies the complete install package into the dual space, then the system installer asks you to confirm the install.</string>
+    <string name="lz_clone_confirm_body_auto">Installs directly into the dual space with %1$s.</string>
     <string name="lz_clone_change_method">Change</string>
     <string name="lz_clone_prepare_packages">Prepare install package</string>
-    <string name="lz_clone_confirm_body_system">System apps are simply enabled inside the dual space — no package copy is needed.</string>
+    <string name="lz_clone_confirm_body_system">A system app is simply enabled inside the dual space; no install package is copied.</string>
     <string name="lz_clone_enable_system">Enable</string>
-    <string name="lz_clone_auto_install">Install automatically</string>
+    <string name="lz_clone_auto_install">Install directly</string>
     <string name="lz_clone_step_checking">Checking how to add it…</string>
     <string name="lz_clone_step_installing">Installing into the dual space with %1$s…</string>
     <string name="lz_clone_step_enabling">Enabling it in the dual space…</string>
     <string name="lz_clone_fallback_note">%1$s not used: %2$s</string>
     <string name="lz_clone_done">Done</string>
-    <string name="lz_app_delete_dual_space_warning_count">Permanently deletes %1$d clones together with their accounts, app data and in-space files. This cannot be undone.</string>
+    <string name="lz_app_delete_dual_space_warning_count">Permanently deletes %1$d clones together with their accounts, app data and the files in the space. This cannot be undone.</string>
+    <string name="lz_app_freeze_subtitle">A frozen clone does not run or show on the home screen; its data is kept and you can unfreeze it any time</string>
+    <string name="lz_app_frozen_ok">%1$s is frozen</string>
+    <string name="lz_app_unfrozen_ok">%1$s is unfrozen</string>
+    <string name="lz_app_app_info_frozen_subtitle">This clone will be unfrozen first</string>
+    <string name="lz_app_shortcut_requested">Asked the launcher to add a shortcut for %1$s; confirm on the launcher if it asks</string>
 </resources>

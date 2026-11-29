@@ -7,27 +7,27 @@
     <string name="lz_space_row_not_selected">未选中</string>
     <string name="lz_space_select_all">全选</string>
     <string name="lz_space_deselect_all">取消全选</string>
-    <string name="lz_space_exit_multiselect">退出多选</string>
+    <string name="lz_space_exit_multiselect">退出批量管理</string>
     <string name="lz_space_batch_manage">批量管理</string>
     <string name="lz_space_view_controls">列表视图</string>
     <string name="lz_space_row_open">打开</string>
-    <string name="lz_space_row_resume">恢复</string>
+    <string name="lz_space_row_resume">解冻</string>
     <string name="lz_space_row_add_clone">添加分身</string>
     <string name="lz_space_row_install">去安装</string>
 
     <!-- SpaceScreen: batch action bar -->
     <string name="lz_space_batch_copy_to_dual">添加分身</string>
-    <string name="lz_space_batch_freeze">暂停</string>
+    <string name="lz_space_batch_freeze">冻结</string>
     <string name="lz_space_batch_uninstall">卸载</string>
     <string name="lz_space_batch_cancel">取消</string>
 
     <!-- SpaceScreen: batch confirm dialogs -->
-    <string name="lz_space_batch_uninstall_title">卸载 %1$d 个应用？</string>
-    <string name="lz_space_batch_uninstall_body">将在双开空间内卸载选中的 %1$d 个应用，其账号与应用数据会一并删除且不可恢复；主空间中的同名应用不受影响。系统会逐个弹出卸载确认。</string>
+    <string name="lz_space_batch_uninstall_title">卸载 %1$d 个分身？</string>
+    <string name="lz_space_batch_uninstall_body">将在双开空间里卸载选中的 %1$d 个分身，它们的账号与应用数据会一并删除且无法恢复；主空间中的同名应用不受影响。系统会逐个弹出卸载确认。</string>
     <string name="lz_space_batch_uninstall_confirm">卸载</string>
-    <string name="lz_space_batch_clone_title">克隆 %1$d 个应用到双开空间？</string>
-    <string name="lz_space_batch_clone_body">将按当前运行模式依次把选中的 %1$d 个应用克隆到双开空间。普通模式会逐个传输安装包，需在双开空间手动安装。</string>
-    <string name="lz_space_batch_clone_confirm">开始克隆</string>
+    <string name="lz_space_batch_clone_title">为 %1$d 个应用添加分身？</string>
+    <string name="lz_space_batch_clone_body">将按当前的权限模式，依次为选中的 %1$d 个应用添加分身。普通模式会逐个复制安装包，之后需要在双开空间中确认安装。</string>
+    <string name="lz_space_batch_clone_confirm">开始添加</string>
     <string name="lz_space_dialog_cancel">取消</string>
 
     <!-- SpaceScreen: per-space delete -->
@@ -42,36 +42,28 @@
     <string name="lz_space_menu_sort_cloned">已添加优先</string>
     <string name="lz_space_menu_filter">筛选</string>
     <string name="lz_space_menu_filter_all">全部应用</string>
-    <string name="lz_space_menu_filter_cloned_only">仅已双开</string>
-    <string name="lz_space_menu_filter_not_cloned_only">仅未双开</string>
+    <string name="lz_space_menu_filter_cloned_only">仅已添加分身</string>
+    <string name="lz_space_menu_filter_not_cloned_only">仅未添加分身</string>
     <string name="lz_space_menu_show_system">显示系统应用</string>
     <string name="lz_space_menu_refresh">刷新</string>
 
     <!-- SpaceScreen: empty states -->
     <string name="lz_space_empty_no_match">没有匹配的应用</string>
-    <string name="lz_space_empty_dual_locked">双开空间已锁定</string>
-    <string name="lz_space_empty_dual_suspended">双开空间已暂停</string>
-    <string name="lz_space_empty_dual_bridge">双开空间需要重新连接</string>
-    <string name="lz_space_empty_dual_unknown">双开空间需要修复</string>
-    <string name="lz_space_empty_dual_none">还没有双开应用</string>
+    <string name="lz_space_empty_dual_none">还没有分身</string>
     <string name="lz_space_empty_none">没有可显示的应用</string>
     <string name="lz_space_empty_no_match_hint">尝试其他搜索词</string>
-    <string name="lz_space_empty_dual_locked_hint">请先解锁双开空间（锁屏密码）后再查看分身</string>
-    <string name="lz_space_empty_dual_suspended_hint">在设置中恢复双开空间</string>
-    <string name="lz_space_empty_dual_bridge_hint">请到设置中修复双开空间连接</string>
-    <string name="lz_space_empty_dual_unknown_hint">请到设置中修复双开空间</string>
-    <string name="lz_space_empty_dual_none_hint">到「主空间」点按应用，克隆到双开空间</string>
+    <string name="lz_space_empty_dual_none_hint">到「主空间」点按一个应用，为它添加分身。</string>
     <string name="lz_space_empty_none_hint">调整筛选或搜索条件</string>
     <string name="lz_space_main_copy_lost_title">主空间应用已不存在</string>
-    <string name="lz_space_main_copy_lost_body">完成 %1$s 的系统卸载流程后，检测到它在主空间中的副本已不存在。这是 Android 当前返回的真实状态；如有需要，请从备份恢复应用及其数据。</string>
+    <string name="lz_space_main_copy_lost_body">完成 %1$s 的系统卸载流程后，它在主空间中的应用也不存在了。这是 Android 当前返回的真实状态；如有需要，请从备份恢复应用及其数据。</string>
 
     <!-- 暂停恢复：恢复操作无法解除他人施加的暂停时展示。 -->
-    <string name="lz_space_suspend_recovery_title">分身仍被暂停</string>
-    <string name="lz_space_suspend_recovery_body">该分身被 %1$s 暂停，Android 只允许暂停者本人解除，应用内恢复对它无效。可以通过 Shizuku/Root 重装分身强制恢复（分身内的数据会被清除），也可以手动卸载后重新克隆。</string>
+    <string name="lz_space_suspend_recovery_title">分身仍被冻结</string>
+    <string name="lz_space_suspend_recovery_body">这个分身被 %1$s 冻结了。Android 只允许冻结它的一方解除，PrismSpace 在这里解冻对它无效。可以用 Shizuku 模式或 Root 模式重装分身来解除（分身里的数据会被清除），也可以卸载后重新添加分身。</string>
     <string name="lz_space_suspend_recovery_reinstall">重装分身（清除数据）</string>
     <string name="lz_space_suspend_recovery_cancel">取消</string>
     <string name="lz_space_suspend_unknown_suspender">系统组件</string>
-    <string name="lz_space_suspend_reinstall_ok">%1$s 已恢复，暂停状态已清除</string>
+    <string name="lz_space_suspend_reinstall_ok">%1$s 已解冻</string>
 
     <!-- 分身卸载门禁：双开空间无法呈现系统卸载确认时展示的引导。 -->
 
@@ -88,14 +80,14 @@
 
     <!-- System app policy: selection page, membership actions, launchability -->
     <string name="lz_sysapp_picker_title">选择要带入的系统应用</string>
-    <string name="lz_sysapp_picker_intro">双开空间已创建。勾选要在双开空间内使用的应用，之后可在「空间」页随时修改。</string>
+    <string name="lz_sysapp_picker_intro">双开空间已创建。勾选要在双开空间里使用的系统应用，之后可在「空间」页随时修改。</string>
     <string name="lz_sysapp_picker_group_system">系统应用</string>
     <string name="lz_sysapp_picker_group_system_hint">确认后直接在双开空间内启用，不复制安装包。</string>
     <string name="lz_sysapp_picker_group_preinstalled">预装应用（需安装）</string>
-    <string name="lz_sysapp_picker_group_preinstalled_hint">会把安装包复制到双开空间，需在双开空间入口页由系统安装器确认安装。</string>
+    <string name="lz_sysapp_picker_group_preinstalled_hint">会把安装包复制到双开空间，之后需在双开空间的 PrismSpace 中由系统安装器确认安装。</string>
     <string name="lz_sysapp_picker_needs_install">需安装</string>
     <string name="lz_sysapp_picker_waiting">正在等待双开空间就绪…</string>
-    <string name="lz_sysapp_picker_unavailable">双开空间尚未就绪，可稍后在「空间」页的「添加系统应用」中设置。</string>
+    <string name="lz_sysapp_picker_unavailable">双开空间还不能使用。之后可以在「空间」页「双开空间」分段的菜单中选择「添加系统应用」。</string>
     <string name="lz_sysapp_picker_later">稍后</string>
     <string name="lz_sysapp_picker_confirm">确认</string>
     <string name="lz_sysapp_picker_result">已启用 %1$d 个系统应用；%2$d 个预装应用待安装</string>
@@ -107,7 +99,9 @@
     <string name="lz_space_row_add">添加</string>
     <string name="lz_app_add_system_to_space">添加到双开空间</string>
     <string name="lz_app_remove_system_from_space">从双开空间移除</string>
-    <string name="lz_app_remove_system_from_space_subtitle">隐藏并停用，不删除数据，可随时再添加</string>
+    <string name="lz_app_remove_system_from_space_subtitle">在双开空间里隐藏，数据保留，随时可以再添加</string>
     <string name="lz_app_no_launcher_entry">此应用没有桌面入口，无法直接打开</string>
     <string name="lz_app_removed_system_from_space">已从双开空间移除 %1$s</string>
+    <string name="lz_space_batch_unfreeze">解冻</string>
+    <string name="lz_sysapp_picker_submitting">正在应用所选的系统应用…</string>
 </resources>

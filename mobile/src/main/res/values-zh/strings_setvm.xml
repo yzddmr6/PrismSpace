@@ -3,10 +3,10 @@
     <!-- SettingsViewModel: mapSettingsUiModel mode card -->
     <string name="lz_setvm_mode_title">当前模式</string>
     <string name="lz_setvm_mode_body_not_created">双开空间未创建，请先完成初始设置。</string>
-    <string name="lz_setvm_mode_body_shizuku">Shizuku/Sui 模式可用，增强能力已启用。</string>
-    <string name="lz_setvm_mode_body_root">Root 模式当前可用，可执行增强操作。</string>
-    <string name="lz_setvm_mode_body_preference_unavailable">已选择%1$s，但当前不可用；在语义等价且安全时会改用普通模式。</string>
-    <string name="lz_setvm_mode_body_normal">普通模式运行中，核心双开功能可用。</string>
+    <string name="lz_setvm_mode_body_shizuku">Shizuku 模式可用。</string>
+    <string name="lz_setvm_mode_body_root">Root 模式可用。</string>
+    <string name="lz_setvm_mode_body_preference_unavailable">已选择%1$s，但现在用不了；添加分身会改用普通模式的方式。</string>
+    <string name="lz_setvm_mode_body_normal">普通模式。</string>
 
     <!-- SettingsViewModel: mode switching feedback -->
     <string name="lz_setvm_switched_normal">已切换到普通模式</string>
@@ -15,17 +15,17 @@
     <string name="lz_setvm_root_granted">已获得 Root 授权，已切换到 Root 模式</string>
 
     <!-- SettingsViewModel: space suspend / resume -->
-    <string name="lz_setvm_space_suspended">整个空间已冻结</string>
-    <string name="lz_setvm_space_resumed">整个空间已解冻</string>
-    <string name="lz_setvm_no_apps_to_suspend">还没有分身可冻结——先到主空间克隆一个应用</string>
-    <string name="lz_setvm_no_apps_to_resume">双开空间内暂无可恢复的应用</string>
-    <string name="lz_setvm_partial_fail_suspend">%1$d 个分身未能冻结（通常是设备管理员应用或正在前台运行的应用）。关闭这些应用后重试。</string>
-    <string name="lz_setvm_partial_fail_resume">%1$d 个分身未能解冻，请稍后重试。</string>
+    <string name="lz_setvm_space_suspended">全部分身已冻结</string>
+    <string name="lz_setvm_space_resumed">全部分身已解冻</string>
+    <string name="lz_setvm_no_apps_to_suspend">还没有可冻结的分身。先到主空间添加分身。</string>
+    <string name="lz_setvm_no_apps_to_resume">双开空间里没有可解冻的分身</string>
+    <string name="lz_setvm_partial_fail_suspend">%1$d 个分身没有冻结，它们可能是设备管理器应用（系统不允许冻结）。</string>
+    <string name="lz_setvm_partial_fail_resume">%1$d 个分身没有解冻，请稍后重试。</string>
     <string name="lz_setvm_update_checking">正在检查更新…</string>
     <string name="lz_setvm_update_latest">已是最新版本（%1$s）</string>
 
     <!-- SettingsViewModel: repair space -->
-    <string name="lz_setvm_state_refresh_failed">无法确认双开空间的最新状态，请稍后重试。未执行任何更改。</string>
+    <string name="lz_setvm_state_refresh_failed">无法确认双开空间的最新状态，请稍后重试。没有做任何更改。</string>
 
     <!-- SettingsViewModel: diagnostic report export -->
     <string name="lz_setvm_report_subject">PrismSpace 诊断报告</string>

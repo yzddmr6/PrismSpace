@@ -38,7 +38,7 @@
     <string name="fail_app_frozen_by_other_title">Frozen by another app</string>
     <string name="fail_app_frozen_by_other_body">%1$s is still frozen by another app or system feature, and PrismSpace cannot unfreeze it. Lift it in the app that froze it, then try again.</string>
     <string name="fail_launch_denied_by_system_title">The system refused to open it</string>
-    <string name="fail_launch_denied_by_system_body">The system refused the request to open %1$s. This is a limit of the current system version; PrismSpace cannot work around it.</string>
+    <string name="fail_launch_denied_by_system_body">The system refused the request to open %1$s, and the other ways PrismSpace tried did not work either.</string>
     <string name="fail_launch_failed_title">Could not open the clone</string>
     <string name="fail_launch_failed_body">%1$s could not be opened because something went wrong inside PrismSpace. Please export diagnostics and send them to us.</string>
     <string name="fail_freeze_rejected_by_system_title">Freeze state unchanged</string>
@@ -48,7 +48,7 @@
     <string name="fail_unknown_sources_not_allowed_title">Allow installing unknown apps</string>
     <string name="fail_unknown_sources_not_allowed_body">PrismSpace in the dual space cannot install apps yet. Allow it to install unknown apps in system settings, then tap Install again.</string>
     <string name="fail_install_rejected_by_system_title">The system installer did not finish</string>
-    <string name="fail_install_rejected_by_system_body">The system installer did not finish installing %1$s; you did not cancel it. You can open the package with the system installer directly, or go back to the main space and add it another way.</string>
+    <string name="fail_install_rejected_by_system_body">The system installer did not finish installing %1$s; you did not cancel it. You can open the package with the system installer directly, or go back to the main space, change the permission mode and add the clone again.</string>
     <string name="fail_install_cancelled_title">Installation cancelled</string>
     <string name="fail_install_cancelled_body">You cancelled the installation on the system confirmation page. Tap Install again when you are ready.</string>
     <string name="fail_root_denied_title">Root not granted</string>
@@ -74,9 +74,9 @@
     <string name="fail_space_entry_unreachable_title">Cannot open the dual space automatically</string>
     <string name="fail_space_entry_unreachable_body">PrismSpace cannot open the dual space automatically. Find the PrismSpace icon with the work badge on your launcher and open it once.</string>
     <string name="fail_delete_needs_system_settings_title">Delete it in system settings</string>
-    <string name="fail_delete_needs_system_settings_body">PrismSpace cannot delete this space from here. Open system settings and choose \"Remove work profile\" under Accounts or Work profile; the names of these entries differ between systems.</string>
+    <string name="fail_delete_needs_system_settings_body">PrismSpace cannot delete this space from here. Open system settings and choose "Remove work profile" under Accounts or Work profile; the names of these entries differ between systems.</string>
     <string name="fail_space_inventory_unreadable_title">Cannot read the space list</string>
-    <string name="fail_space_inventory_unreadable_body">PrismSpace read the system user list through the selected enhanced mode, but this device\'s output could not be understood, so no space is cleaned up based on it.</string>
+    <string name="fail_space_inventory_unreadable_body">PrismSpace read the system user list in the selected mode, but could not understand this device\'s output, so no space is cleaned up based on it.</string>
     <string name="fail_diagnostics_unavailable_title">Cannot create diagnostics</string>
     <string name="fail_diagnostics_unavailable_body">Diagnostics could not be created this time. Try again in a moment.</string>
     <string name="fail_policy_restricted_title">The system does not allow this</string>
@@ -85,8 +85,8 @@
     <string name="fail_update_check_failed_body">The update server could not be reached. Check the network and try again.</string>
     <string name="fail_shortcut_invalid_title">The shortcut no longer works</string>
     <string name="fail_shortcut_invalid_body">This shortcut no longer works. Create it again in PrismSpace.</string>
-    <string name="fail_shortcut_not_supported_title">Cannot create a shortcut</string>
-    <string name="fail_shortcut_not_supported_body">The current launcher does not support creating shortcuts.</string>
+    <string name="fail_shortcut_not_supported_title">Cannot add the shortcut</string>
+    <string name="fail_shortcut_not_supported_body">The current launcher does not support adding shortcuts. The clone\'s own icon is still on your launcher (with the work badge); open it from there.</string>
 
     <string name="fail_subject_app">this clone</string>
     <string name="fail_subject_file">this file</string>
@@ -111,11 +111,12 @@
     <string name="fail_action_unfreeze_app">Unfreeze</string>
     <string name="fail_action_open_install_entry">Install</string>
     <string name="fail_action_allow_unknown_sources">Allow</string>
-    <string name="fail_action_change_clone_mode">Change add method</string>
-    <string name="fail_action_open_root_manager_hint">View run mode</string>
+    <string name="fail_action_change_clone_mode">Change permission mode</string>
+    <string name="fail_action_open_root_manager_hint">View permission mode</string>
     <string name="fail_action_open_shizuku">Open Shizuku</string>
     <string name="fail_action_open_system_profile_settings">Open system settings</string>
     <string name="fail_action_delete_space">Delete dual space</string>
     <string name="fail_dismiss">Close</string>
     <string name="fail_export_in_main_hint">Go back to the main space and export from Settings → Export diagnostics.</string>
+    <string name="fail_subject_browser">a web browser</string>
 </resources>

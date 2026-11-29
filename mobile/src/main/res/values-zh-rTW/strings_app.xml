@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AppActionSheet -->
+    <string name="lz_app_launch">開啟應用程式</string>
+    <string name="lz_app_launch_frozen_subtitle">已凍結，將先解凍再開啟</string>
+    <string name="lz_app_freeze">凍結</string>
+    <string name="lz_app_unfreeze">解凍</string>
+    <string name="lz_app_create_shortcut">新增主畫面捷徑</string>
+    <string name="lz_app_app_info">應用程式資訊</string>
+    <string name="lz_app_uninstall_clone">解除安裝分身</string>
+    <string name="lz_app_go_to_dual_space">在雙開空間中查看</string>
+    <string name="lz_app_clone_to_dual_space">新增分身</string>
+
+    <!-- AppClonesBottomSheet -->
+
+    <!-- 克隆安装方式标签 -->
+    <string name="lz_app_method_filesync_title">一般模式</string>
+    <string name="lz_app_method_filesync_summary">將安裝套件複製到雙開空間，由你在系統安裝程式中確認</string>
+    <string name="lz_app_method_shizuku_title">Shizuku 模式</string>
+    <string name="lz_app_method_shizuku_summary_ready">透過 Shizuku 直接安裝到雙開空間</string>
+    <string name="lz_app_method_root_title">Root 模式</string>
+    <string name="lz_app_method_root_summary_ready">透過 Root 直接安裝到雙開空間</string>
+    <string name="lz_app_filesync_install_later">稍後安裝</string>
+    <string name="lz_app_continue_install">繼續安裝</string>
+
+    <!-- DeleteSpaceSheets -->
+    <string name="lz_app_delete_dual_space">刪除雙開空間</string>
+    <string name="lz_app_continue_delete">繼續刪除</string>
+    <string name="lz_app_cancel">取消</string>
+    <string name="lz_app_final_confirmation">最終確認</string>
+    <string name="lz_app_delete_final_warning">確認後雙開空間會立即刪除，其中所有分身的資料都無法找回。</string>
+    <string name="lz_app_permanently_delete">確認永久刪除</string>
+    <!-- 克隆确认面板：当前方式 + 实时能力，不再每次询问 -->
+    <string name="lz_clone_confirm_title">新增「%1$s」分身</string>
+    <string name="lz_clone_confirm_body_filesync">PrismSpace 會把完整的安裝套件複製到雙開空間，再由系統安裝程式詢問你是否安裝。</string>
+    <string name="lz_clone_confirm_body_auto">將用 %1$s 直接安裝到雙開空間。</string>
+    <string name="lz_clone_change_method">更改</string>
+    <string name="lz_clone_prepare_packages">準備安裝包</string>
+    <string name="lz_clone_confirm_body_system">系統應用程式只需在雙開空間裡啟用，不用複製安裝套件。</string>
+    <string name="lz_clone_enable_system">啟用</string>
+    <string name="lz_clone_auto_install">直接安裝</string>
+    <string name="lz_clone_step_checking">正在檢查用哪種方式新增…</string>
+    <string name="lz_clone_step_installing">正在用 %1$s 安裝到雙開空間…</string>
+    <string name="lz_clone_step_enabling">正在雙開空間中啟用…</string>
+    <string name="lz_clone_fallback_note">未使用 %1$s：%2$s</string>
+    <string name="lz_clone_done">完成</string>
+    <string name="lz_app_delete_dual_space_warning_count">將永久刪除 %1$d 個分身，以及其中的帳號、應用程式資料和空間內檔案。此操作無法復原。</string>
+    <string name="lz_app_freeze_subtitle">凍結後分身不執行、不出現在主畫面，資料保留，隨時可解凍</string>
+    <string name="lz_app_frozen_ok">已凍結 %1$s</string>
+    <string name="lz_app_unfrozen_ok">已解凍 %1$s</string>
+    <string name="lz_app_app_info_frozen_subtitle">將先解凍此分身</string>
+    <string name="lz_app_shortcut_requested">已請主畫面新增「%1$s」的捷徑，如有提示請在主畫面上確認</string>
+</resources>

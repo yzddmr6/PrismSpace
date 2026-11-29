@@ -49,7 +49,7 @@
     <string name="lz_xfer_share_missing">The files to share no longer exist</string>
     <string name="lz_xfer_share_no_target">No app can receive these files</string>
     <string name="lz_xfer_share_failed">Couldn\'t open the share sheet in the %1$s</string>
-    <string name="lz_xfer_clone_notice">This phone has system-level dual apps. If the share sheet freezes after you pick a main-space app, use PrismSpace\'s \"Send to other space\" and then \"Continue sharing in the other space\".</string>
+    <string name="lz_xfer_clone_notice">This phone has the system\'s own app-twin feature turned on. If the share sheet hangs after you pick a main-space app, use PrismSpace\'s "Send to other space" and then "Continue sharing in the other space".</string>
     <string name="lz_xfer_open_unrecorded">This record was removed in the %1$s, so it can\'t be opened there</string>
     <string name="lz_xfer_subject_file_picker">the system file picker</string>
 </resources>

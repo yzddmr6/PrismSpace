@@ -1,5 +1,9 @@
 package com.yzddmr6.prismspace.prism.compose.vm
 
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.failure.failureDetail
+import com.yzddmr6.prismspace.prism.failure.FailureCenter
 import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
@@ -223,6 +227,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 // Keep the marker: a failed share must not destroy the only crash scene copy.
                 DiagnosticLog.e(TAG, "pending crash report share failed", e)
                 _pendingCrashReport.value = false
+                // The tap that closed the dialog gets its result: the share did not open.
+                FailureCenter.report(
+                    context,
+                    Failure(FailureReason.DiagnosticsUnavailable, "diagnostics.crash_report", e.failureDetail()),
+                    retry = ::sendCrashReport,
+                )
             }
         }
     }

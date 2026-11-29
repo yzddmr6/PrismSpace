@@ -7,27 +7,27 @@
     <string name="lz_space_row_not_selected">Not selected</string>
     <string name="lz_space_select_all">Select all</string>
     <string name="lz_space_deselect_all">Deselect all</string>
-    <string name="lz_space_exit_multiselect">Exit selection</string>
+    <string name="lz_space_exit_multiselect">Exit batch management</string>
     <string name="lz_space_batch_manage">Manage in batch</string>
     <string name="lz_space_view_controls">List view</string>
     <string name="lz_space_row_open">Open</string>
-    <string name="lz_space_row_resume">Resume</string>
+    <string name="lz_space_row_resume">Unfreeze</string>
     <string name="lz_space_row_add_clone">Add clone</string>
     <string name="lz_space_row_install">Install</string>
 
     <!-- SpaceScreen: batch action bar -->
     <string name="lz_space_batch_copy_to_dual">Add clones</string>
-    <string name="lz_space_batch_freeze">Pause</string>
+    <string name="lz_space_batch_freeze">Freeze</string>
     <string name="lz_space_batch_uninstall">Uninstall</string>
     <string name="lz_space_batch_cancel">Cancel</string>
 
     <!-- SpaceScreen: batch confirm dialogs -->
-    <string name="lz_space_batch_uninstall_title">Uninstall %1$d apps?</string>
-    <string name="lz_space_batch_uninstall_body">The selected %1$d apps will be uninstalled inside the dual space, deleting their accounts and app data — the same-named apps in the main space are not affected. The system will prompt for confirmation for each one.</string>
+    <string name="lz_space_batch_uninstall_title">Uninstall %1$d clones?</string>
+    <string name="lz_space_batch_uninstall_body">The %1$d selected clones will be uninstalled inside the dual space, deleting their accounts and app data for good; the same apps in the main space are not affected. The system asks you to confirm each one.</string>
     <string name="lz_space_batch_uninstall_confirm">Uninstall</string>
-    <string name="lz_space_batch_clone_title">Clone %1$d apps to the dual space?</string>
-    <string name="lz_space_batch_clone_body">The selected %1$d apps will be cloned to the dual space one by one according to the current run mode. In standard mode the installation packages are transferred one by one and must be installed manually in the dual space.</string>
-    <string name="lz_space_batch_clone_confirm">Start cloning</string>
+    <string name="lz_space_batch_clone_title">Add clones of %1$d apps?</string>
+    <string name="lz_space_batch_clone_body">Clones of the %1$d selected apps are added one by one in the current permission mode. In Normal mode the install packages are copied one by one and you confirm each install in the dual space.</string>
+    <string name="lz_space_batch_clone_confirm">Add</string>
     <string name="lz_space_dialog_cancel">Cancel</string>
 
     <!-- SpaceScreen: per-space delete -->
@@ -42,36 +42,28 @@
     <string name="lz_space_menu_sort_cloned">Added first</string>
     <string name="lz_space_menu_filter">Filter</string>
     <string name="lz_space_menu_filter_all">All apps</string>
-    <string name="lz_space_menu_filter_cloned_only">Cloned only</string>
-    <string name="lz_space_menu_filter_not_cloned_only">Not cloned only</string>
+    <string name="lz_space_menu_filter_cloned_only">With a clone only</string>
+    <string name="lz_space_menu_filter_not_cloned_only">Without a clone only</string>
     <string name="lz_space_menu_show_system">Show system apps</string>
     <string name="lz_space_menu_refresh">Refresh</string>
 
     <!-- SpaceScreen: empty states -->
     <string name="lz_space_empty_no_match">No matching apps</string>
-    <string name="lz_space_empty_dual_locked">Dual space is locked</string>
-    <string name="lz_space_empty_dual_suspended">Dual space is paused</string>
-    <string name="lz_space_empty_dual_bridge">Dual space needs to reconnect</string>
-    <string name="lz_space_empty_dual_unknown">Dual space needs repair</string>
-    <string name="lz_space_empty_dual_none">No cloned apps yet</string>
+    <string name="lz_space_empty_dual_none">No clones yet</string>
     <string name="lz_space_empty_none">No apps to display</string>
     <string name="lz_space_empty_no_match_hint">Try a different search term</string>
-    <string name="lz_space_empty_dual_locked_hint">Unlock the dual space (lock-screen password) first, then view the clones</string>
-    <string name="lz_space_empty_dual_suspended_hint">Resume the dual space in Settings</string>
-    <string name="lz_space_empty_dual_bridge_hint">Open Settings and repair the dual-space connection</string>
-    <string name="lz_space_empty_dual_unknown_hint">Open Settings and repair the dual space</string>
-    <string name="lz_space_empty_dual_none_hint">Go to “Main space”, tap an app, and clone it to the dual space</string>
+    <string name="lz_space_empty_dual_none_hint">Go to "Main space", tap an app and add a clone of it.</string>
     <string name="lz_space_empty_none_hint">Adjust the filter or search criteria</string>
     <string name="lz_space_main_copy_lost_title">Main-space app is no longer installed</string>
-    <string name="lz_space_main_copy_lost_body">After the system uninstall flow for %1$s, its main-space copy is no longer present. This is the state reported by Android. Restore the app and its data from your backup if needed.</string>
+    <string name="lz_space_main_copy_lost_body">After the system uninstall flow for %1$s, the app is no longer present in the main space either. This is the state Android reports; restore the app and its data from your backup if needed.</string>
 
     <!-- Suspend recovery: shown when a restore could not lift a suspension imposed by someone else. -->
-    <string name="lz_space_suspend_recovery_title">Clone still suspended</string>
-    <string name="lz_space_suspend_recovery_body">This clone was suspended by %1$s, and Android only lets that same component lift it — in-app restore cannot work here. You can force a recovery by reinstalling the clone via Shizuku/Root (the clone\'s data will be erased), or uninstall it and clone again manually.</string>
+    <string name="lz_space_suspend_recovery_title">The clone is still frozen</string>
+    <string name="lz_space_suspend_recovery_body">This clone was frozen by %1$s, and Android only lets whoever froze it lift that, so unfreezing it from PrismSpace has no effect. You can reinstall the clone in Shizuku mode or Root mode to lift it (the clone\'s data is erased), or uninstall it and add the clone again.</string>
     <string name="lz_space_suspend_recovery_reinstall">Reinstall (erase data)</string>
     <string name="lz_space_suspend_recovery_cancel">Cancel</string>
     <string name="lz_space_suspend_unknown_suspender">a system component</string>
-    <string name="lz_space_suspend_reinstall_ok">%1$s recovered; suspension cleared</string>
+    <string name="lz_space_suspend_reinstall_ok">%1$s is unfrozen</string>
 
     <!-- Clone uninstall gate: guidance shown when the dual space cannot present the uninstaller. -->
 
@@ -88,14 +80,14 @@
 
     <!-- System app policy: selection page, membership actions, launchability -->
     <string name="lz_sysapp_picker_title">Choose system apps for the dual space</string>
-    <string name="lz_sysapp_picker_intro">The dual space is ready. Check the apps you want to use inside it. You can change this any time from the Space page.</string>
+    <string name="lz_sysapp_picker_intro">The dual space is ready. Check the system apps you want to use inside it; you can change this any time on the Spaces page.</string>
     <string name="lz_sysapp_picker_group_system">System apps</string>
     <string name="lz_sysapp_picker_group_system_hint">Enabled directly inside the dual space after you confirm. No APK is copied.</string>
     <string name="lz_sysapp_picker_group_preinstalled">Preinstalled apps (install required)</string>
-    <string name="lz_sysapp_picker_group_preinstalled_hint">The APK is copied into the dual space; confirm the install with the system installer from the dual space entry page.</string>
+    <string name="lz_sysapp_picker_group_preinstalled_hint">The install package is copied into the dual space; confirm the install with the system installer from PrismSpace in the dual space.</string>
     <string name="lz_sysapp_picker_needs_install">Install required</string>
     <string name="lz_sysapp_picker_waiting">Waiting for the dual space…</string>
-    <string name="lz_sysapp_picker_unavailable">The dual space is not ready yet. You can set this later under “Add system apps” on the Space page.</string>
+    <string name="lz_sysapp_picker_unavailable">The dual space cannot be used yet. Later, choose "Add system apps" from the menu of the Dual space tab on the Spaces page.</string>
     <string name="lz_sysapp_picker_later">Later</string>
     <string name="lz_sysapp_picker_confirm">Confirm</string>
     <string name="lz_sysapp_picker_result">Enabled %1$d system apps; %2$d preinstalled apps waiting to install</string>
@@ -107,7 +99,9 @@
     <string name="lz_space_row_add">Add</string>
     <string name="lz_app_add_system_to_space">Add to the dual space</string>
     <string name="lz_app_remove_system_from_space">Remove from the dual space</string>
-    <string name="lz_app_remove_system_from_space_subtitle">Hidden and stopped, data is kept; add it back any time</string>
+    <string name="lz_app_remove_system_from_space_subtitle">Hidden in the dual space, data kept; add it back any time</string>
     <string name="lz_app_no_launcher_entry">This app has no launcher entry and cannot be opened directly</string>
     <string name="lz_app_removed_system_from_space">%1$s was removed from the dual space</string>
+    <string name="lz_space_batch_unfreeze">Unfreeze</string>
+    <string name="lz_sysapp_picker_submitting">Applying the selected system apps…</string>
 </resources>

@@ -13,6 +13,15 @@ object AppLaunchSignals {
     val openRunMode: Flow<Unit> = runModeChannel.receiveAsFlow()
     fun signalOpenRunMode() { runModeChannel.trySend(Unit) }
 
+    // 「更改」 in the add-clone sheet and the 「更改权限模式」/「查看权限模式」 failure buttons:
+    // the Settings tab with the mode sheet open. One-shot, so a recreated Settings screen never reopens it.
+    private val modeSheetSignal = OneShotSignal<Unit>()
+    val openModeSheet: Flow<Unit> = modeSheetSignal.requests
+    fun signalOpenModeSheet() {
+        modeSheetSignal.emit(Unit)
+        signalOpenRunMode()
+    }
+
     // Multi-select on the Space screen owns the whole screen (batch bar at top + per-app checks).
     // The global 4-tab bottom nav must hide so it doesn't compete with the batch context. SpaceScreen
     // mirrors its multi-select state here; PrismNavHost observes it to gate the bottom bar.

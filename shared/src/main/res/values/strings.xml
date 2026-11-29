@@ -3,23 +3,23 @@
     <string name="notification_channel_ongoing_task">Ongoing task</string>
     <string name="notification_channel_important">Important</string>
     <string name="notification_channel_app_install">App Installation</string>
-    <string name="notification_channel_space_watcher">PrismSpace Watcher</string>
-    <string name="notification_channel_app_watcher">App Watcher</string>
+    <string name="notification_channel_space_watcher">Dual space status</string>
+    <string name="notification_channel_app_watcher">Unfrozen clones</string>
     <string name="notification_channel_debug">Diagnostics</string>
 
-    <string name="device_admin_support_message_short">To disable this restriction, please refer to corresponding setting in PrismSpace.</string>
-    <string name="device_admin_support_message_long">When PrismSpace is activated, you may see \"device is managed by your organization\" or similar information around the system UI. It\'s the standard transparency notice of Android for Work (the underlying Android feature used by PrismSpace), which cannot be removed.\n\nPrismSpace does not upload personal data automatically. Core space-management, install and file-transfer flows run locally; updates are checked automatically when you open the app; PrismProbe network tests and diagnostic sharing only run when you choose them.\n\nIf you get message \"xxx feature disabled by admin\", you may have enabled one of the restriction features in PrismSpace, please refer to corresponding setting in PrismSpace.\n\nTo uninstall PrismSpace, you must deactivate it first, go to PrismSpace - Settings - Scoped Settings - Destroy / Deactivate.</string>
+    <string name="device_admin_support_message_short">To lift this restriction, change the matching setting in PrismSpace.</string>
+    <string name="device_admin_support_message_long">You may see "This device is managed by your organization" or a similar notice in the system UI. Android shows this fixed notice once a dual space exists; it cannot be hidden.\n\nPrismSpace does not upload personal data automatically. Space management, installing and file transfer run on this phone; updates are checked automatically when you open the app; PrismProbe network tests and diagnostic sharing only run when you choose them.\n\nIf you see "This feature has been disabled by your admin", you may have turned on a related restriction in PrismSpace; change the matching setting in PrismSpace.</string>
 
     <string name="prompt_failed_preserving_app_ops">App Ops was not preserved due to internal error.</string>
 
-    <string name="notification_profile_shuttle_pending_title">Dual-space functionality is limited</string>
-    <string name="notification_profile_shuttle_pending_text">Tap to restore</string>
+    <string name="notification_profile_shuttle_pending_title">Disconnected from the main space</string>
+    <string name="notification_profile_shuttle_pending_text">Tap to reconnect</string>
 
     <string name="mainland_name">main space</string>
-    <string name="default_space_name">PrismSpace</string>
-    <string name="default_space0_name">Clone space 1</string>
-    <string name="default_space1_name">Clone space 2</string>
-    <string name="default_space2_name">Clone space 3</string>
-    <string name="default_space3_name">Clone space 4</string>
-    <string name="default_spaceN_name">PrismSpace %d</string>
+    <string name="default_space_name">Dual space</string>
+    <string name="default_space0_name">Dual space 1</string>
+    <string name="default_space1_name">Dual space 2</string>
+    <string name="default_space2_name">Dual space 3</string>
+    <string name="default_space3_name">Dual space 4</string>
+    <string name="default_spaceN_name">Dual space %d</string>
 </resources>

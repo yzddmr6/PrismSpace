@@ -29,14 +29,17 @@ import com.yzddmr6.prismspace.prism.compose.theme.PrismSpacing
 import com.yzddmr6.prismspace.prism.compose.vm.PrismMode
 
 // ---------------------------------------------------------------------------
-// ModeGuideSheet: bottom sheet for run-mode selection.
-// Shows three options: 普通模式 / Shizuku-ADB / Root
+// ModeGuideSheet: bottom sheet for choosing how clones are added.
+// Three options: 普通模式 / Shizuku 模式 / Root 模式. Each states exactly what the mode changes; a mode
+// that cannot be selected right now also says why and how to get it ([SettingsModeRow.unavailable]).
 // ---------------------------------------------------------------------------
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ModeGuideSheet(
     currentMode: PrismMode,
+    shizukuUnavailable: String?,
+    rootUnavailable: String?,
     onDismiss: () -> Unit,
     onSetNormal: () -> Unit,
     onCheckShizuku: () -> Boolean,
@@ -50,6 +53,8 @@ fun ModeGuideSheet(
     ) {
         ModeListPanel(
             currentMode = currentMode,
+            shizukuUnavailable = shizukuUnavailable,
+            rootUnavailable = rootUnavailable,
             onDismiss = onDismiss,
             onSetNormal = {
                 onSetNormal()
@@ -72,6 +77,8 @@ private fun activeCheck(active: Boolean): (@Composable () -> Unit)? =
 @Composable
 private fun ModeListPanel(
     currentMode: PrismMode,
+    shizukuUnavailable: String?,
+    rootUnavailable: String?,
     onDismiss: () -> Unit,
     onSetNormal: () -> Unit,
     onRequestRoot: () -> Unit,
@@ -96,7 +103,7 @@ private fun ModeListPanel(
         // 普通模式.
         GroupCard {
             ActionRow(
-                title = stringResource(R.string.lz_set_mode_normal_title),
+                title = stringResource(R.string.lz_mode_normal),
                 summary = stringResource(R.string.lz_set_mode_normal_summary),
                 leadingIcon = PrismIcons.Key,
                 trailing = activeCheck(currentMode == PrismMode.Normal),
@@ -110,7 +117,7 @@ private fun ModeListPanel(
         GroupCard {
             ActionRow(
                 title = stringResource(R.string.lz_mode_shizuku),
-                summary = stringResource(R.string.lz_set_mode_shizuku_summary),
+                summary = modeSummary(stringResource(R.string.lz_set_mode_shizuku_summary), shizukuUnavailable),
                 leadingIcon = PrismIcons.Adb,
                 trailing = activeCheck(currentMode == PrismMode.Shizuku),
                 onClick = {
@@ -132,8 +139,8 @@ private fun ModeListPanel(
         // Root.
         GroupCard {
             ActionRow(
-                title = "Root",
-                summary = stringResource(R.string.lz_set_mode_root_summary),
+                title = stringResource(R.string.lz_mode_root),
+                summary = modeSummary(stringResource(R.string.lz_set_mode_root_summary), rootUnavailable),
                 leadingIcon = PrismIcons.Shield,
                 trailing = activeCheck(currentMode == PrismMode.Root),
                 onClick = onRequestRoot,
@@ -141,6 +148,10 @@ private fun ModeListPanel(
         }
     }
 }
+
+/** What the mode does, then — only when it cannot be selected now — why, and how to get it. */
+private fun modeSummary(description: String, unavailable: String?): String =
+    if (unavailable == null) description else "$description\n$unavailable"
 
 @Composable
 private fun ShizukuGuideInline(

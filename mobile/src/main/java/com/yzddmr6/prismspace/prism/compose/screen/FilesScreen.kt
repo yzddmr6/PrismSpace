@@ -60,6 +60,7 @@ import com.yzddmr6.prismspace.prism.compose.component.TransferHistoryList
 import com.yzddmr6.prismspace.prism.compose.component.TransferSheetHost
 import com.yzddmr6.prismspace.prism.compose.theme.PrismSpacing
 import com.yzddmr6.prismspace.prism.compose.vm.FilesViewModel
+import com.yzddmr6.prismspace.prism.compose.component.SpaceUnavailableNotice
 import com.yzddmr6.prismspace.prism.compose.vm.TransferSheetViewModel
 import com.yzddmr6.prismspace.prism.service.prepareSystemFilePickerUsable
 import com.yzddmr6.prismspace.prism.transfer.TransferEntry
@@ -77,6 +78,7 @@ fun FilesScreen() {
     val activity = context as? Activity
     val history by vm.history.collectAsState()
     val vendorCloneNotice by vm.vendorCloneNotice.collectAsState()
+    val dualUnavailable by vm.dualUnavailable.collectAsState()
     val transferVm: TransferSheetViewModel = viewModel()
     var showReturnGuide by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -140,7 +142,13 @@ fun FilesScreen() {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = PrismSpacing.Xs),
                     )
+                    // Unusable dual space: the entry is shown disabled with the real reason and the
+                    // state's primary action right here; the tap-time gate below stays as the backstop.
+                    dualUnavailable?.let { notice ->
+                        SpaceUnavailableNotice(notice, Modifier.padding(top = PrismSpacing.Md))
+                    }
                     Button(
+                        enabled = dualUnavailable == null,
                         onClick = {
                             scope.launch {
                                 // 空间门禁预检：与启动分身同一可用性来源，不可用即引导不发请求。

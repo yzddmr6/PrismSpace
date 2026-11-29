@@ -17,7 +17,7 @@ class FileTransferResourceContractTest {
         listOf(
             "mobile/src/main/res/values/strings_pf.xml",
             "mobile/src/main/res/values-zh/strings_pf.xml",
-            "mobile/src/main/res/values-zh-rTW/strings_pf_transfer.xml",
+            "mobile/src/main/res/values-zh-rTW/strings_pf.xml",
         ).forEach { relativePath ->
             val summary = readString(root.resolve(relativePath), "lz_pf_files_send_other_summary")
             assertTrue("summary should describe multi-file transfer in $relativePath", summary.isNotBlank())
@@ -31,7 +31,7 @@ class FileTransferResourceContractTest {
         listOf(
             "mobile/src/main/res/values/strings_pf.xml",
             "mobile/src/main/res/values-zh/strings_pf.xml",
-            "mobile/src/main/res/values-zh-rTW/strings_pf_transfer.xml",
+            "mobile/src/main/res/values-zh-rTW/strings_pf.xml",
         ).forEach { relativePath ->
             val path = root.resolve(relativePath)
             val targetHint = readString(path, "lz_pf_files_tab_hint")

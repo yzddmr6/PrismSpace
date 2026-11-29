@@ -38,7 +38,7 @@
     <string name="fail_app_frozen_by_other_title">分身被其它应用冻结</string>
     <string name="fail_app_frozen_by_other_body">%1$s 仍被其它应用或系统功能冻结，PrismSpace 无法解冻它。请在冻结它的应用里解除后再试。</string>
     <string name="fail_launch_denied_by_system_title">系统拒绝打开</string>
-    <string name="fail_launch_denied_by_system_body">系统拒绝了打开 %1$s 的请求。这是当前系统版本的限制，PrismSpace 无法绕过。</string>
+    <string name="fail_launch_denied_by_system_body">系统拒绝了打开 %1$s 的请求，PrismSpace 已尝试其它方式仍未成功。</string>
     <string name="fail_launch_failed_title">没能打开分身</string>
     <string name="fail_launch_failed_body">没能打开 %1$s，PrismSpace 内部出了错。请导出诊断信息反馈给我们。</string>
     <string name="fail_freeze_rejected_by_system_title">冻结状态没有改变</string>
@@ -48,7 +48,7 @@
     <string name="fail_unknown_sources_not_allowed_title">需要允许安装未知应用</string>
     <string name="fail_unknown_sources_not_allowed_body">双开空间里的 PrismSpace 还不能安装应用。请在系统设置里允许它「安装未知应用」，然后再点「安装」。</string>
     <string name="fail_install_rejected_by_system_title">系统安装器没有完成安装</string>
-    <string name="fail_install_rejected_by_system_body">系统安装器没有完成 %1$s 的安装，这不是你取消的。可以改用系统安装器直接打开安装包，或回到主空间换一种添加方式。</string>
+    <string name="fail_install_rejected_by_system_body">系统安装器没有完成 %1$s 的安装，这不是你取消的。可以改用系统安装器直接打开安装包，或回到主空间更换权限模式后重新添加分身。</string>
     <string name="fail_install_cancelled_title">已取消安装</string>
     <string name="fail_install_cancelled_body">你在系统确认页取消了安装。需要时可以再点「安装」。</string>
     <string name="fail_root_denied_title">没有获得 Root 授权</string>
@@ -76,7 +76,7 @@
     <string name="fail_delete_needs_system_settings_title">需要在系统设置中删除</string>
     <string name="fail_delete_needs_system_settings_body">PrismSpace 无法从这里删除这个空间。请打开系统设置，在「账号」或「工作资料」里选择「移除工作资料」；不同系统的入口名称可能不同。</string>
     <string name="fail_space_inventory_unreadable_title">无法读取空间列表</string>
-    <string name="fail_space_inventory_unreadable_body">PrismSpace 已用所选的增强方式读取系统的用户列表，但无法识别这台设备的输出格式，因此不会据此清理任何空间。</string>
+    <string name="fail_space_inventory_unreadable_body">PrismSpace 已用所选的模式读取系统的用户列表，但无法识别这台设备的输出格式，因此不会据此清理任何空间。</string>
     <string name="fail_diagnostics_unavailable_title">无法生成诊断信息</string>
     <string name="fail_diagnostics_unavailable_body">这次没能生成诊断信息。稍后再试一次。</string>
     <string name="fail_policy_restricted_title">系统不允许这样做</string>
@@ -85,8 +85,8 @@
     <string name="fail_update_check_failed_body">没能连上更新服务器。检查网络后再试一次。</string>
     <string name="fail_shortcut_invalid_title">快捷方式已失效</string>
     <string name="fail_shortcut_invalid_body">这个快捷方式已失效。请在 PrismSpace 里重新创建。</string>
-    <string name="fail_shortcut_not_supported_title">无法创建快捷方式</string>
-    <string name="fail_shortcut_not_supported_body">当前桌面不支持创建快捷方式。</string>
+    <string name="fail_shortcut_not_supported_title">无法添加快捷方式</string>
+    <string name="fail_shortcut_not_supported_body">当前桌面不支持添加快捷方式。分身本身的图标仍在桌面上（带工作标识），可以直接从那里打开。</string>
 
     <string name="fail_subject_app">这个分身</string>
     <string name="fail_subject_file">这个文件</string>
@@ -111,11 +111,12 @@
     <string name="fail_action_unfreeze_app">解冻</string>
     <string name="fail_action_open_install_entry">去安装</string>
     <string name="fail_action_allow_unknown_sources">去允许</string>
-    <string name="fail_action_change_clone_mode">更改添加方式</string>
-    <string name="fail_action_open_root_manager_hint">查看运行模式</string>
+    <string name="fail_action_change_clone_mode">更改权限模式</string>
+    <string name="fail_action_open_root_manager_hint">查看权限模式</string>
     <string name="fail_action_open_shizuku">打开 Shizuku</string>
     <string name="fail_action_open_system_profile_settings">打开系统设置</string>
     <string name="fail_action_delete_space">删除双开空间</string>
     <string name="fail_dismiss">关闭</string>
     <string name="fail_export_in_main_hint">请回到主空间，在 设置 → 导出诊断信息 中导出。</string>
+    <string name="fail_subject_browser">浏览器</string>
 </resources>

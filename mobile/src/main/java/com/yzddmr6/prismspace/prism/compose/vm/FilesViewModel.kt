@@ -3,7 +3,13 @@ package com.yzddmr6.prismspace.prism.compose.vm
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.yzddmr6.prismspace.prism.compose.space.SpaceStateRepository
+import com.yzddmr6.prismspace.prism.compose.space.SpaceUnavailable
 import com.yzddmr6.prismspace.prism.compose.space.SpaceUsability
+import com.yzddmr6.prismspace.prism.compose.space.currentSpaceUnavailable
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import com.yzddmr6.prismspace.prism.transfer.TransferLedger
 import com.yzddmr6.prismspace.prism.transfer.TransferLedgerRecord
 import com.yzddmr6.prismspace.prism.transfer.currentDualUsability
@@ -36,9 +42,16 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     /** True only when a vendor CLONE profile (system-level dual apps) is positively identified. */
     val vendorCloneNotice: StateFlow<Boolean> = _vendorCloneNotice
 
+    /** Why files cannot be sent to the dual space right now, with the state's primary action; null when they can. */
+    val dualUnavailable: StateFlow<SpaceUnavailable?> = SpaceStateRepository(app).state
+        .map { currentSpaceUnavailable(getApplication()) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, currentSpaceUnavailable(app))
+
     init { refresh() }
 
     fun refresh() {
+        // Fresh space facts on show / resume, so the send card's notice follows a space resumed elsewhere.
+        viewModelScope.launch { SpaceStateRepository(getApplication()).refresh("files_resumed") }
         viewModelScope.launch {
             _history.value = withContext(Dispatchers.IO) { TransferLedger.load(getApplication()) }
             _vendorCloneNotice.value = withContext(Dispatchers.IO) { VendorCloneNotice.show(getApplication()) }

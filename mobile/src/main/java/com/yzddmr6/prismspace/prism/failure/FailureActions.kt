@@ -64,9 +64,10 @@ fun failureDispatch(activity: Activity, host: FailureHostKind): (PendingFailure,
             })
             FailureHostKind.DualSpace -> null
         }
+        // The button names the mode sheet, so it opens the mode sheet (not only the Settings tab).
         FailureAction.ChangeCloneMode, FailureAction.OpenRootManagerHint ->
-            if (host == FailureHostKind.MainShell) ({ AppLaunchSignals.signalOpenRunMode() }) else null
-        FailureAction.OpenSystemProfileSettings -> systemProfileSettingsIntent(activity)?.let { intent -> { openSystemProfileSettings(activity, intent) } }
+            if (host == FailureHostKind.MainShell) ({ AppLaunchSignals.signalOpenModeSheet() }) else null
+        FailureAction.OpenSystemProfileSettings -> systemProfileSettingsIntent(activity)?.let { intent -> { openSystemSettingsScreen(activity, intent) } }
         FailureAction.OpenInstallEntry -> if (main) ({ openInstallEntry(activity) }) else null
         FailureAction.AllowUnknownSources -> ({ openUnknownSourcesSettings(activity) })
     }
@@ -85,11 +86,28 @@ fun openInstallEntry(activity: Activity) {
     if (result is FileTransferResult.Failed) FailureCenter.report(activity, result.failure)
 }
 
-private fun openSystemProfileSettings(activity: Activity, intent: Intent) {
+/**
+ * Opens a web page in the user's browser; a phone where no app can open it gets the failure
+ * presenter instead of nothing.
+ */
+fun openWebPage(context: Context, url: String) {
     try {
-        activity.startActivity(intent)
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (e: RuntimeException) {
-        FailureCenter.report(activity, Failure(FailureReason.Unexpected, "settings.open_system_profile_settings", e.failureDetail()))
+        FailureCenter.report(
+            context,
+            Failure(FailureReason.ExternalAppUnavailable, "external.open_url", e.failureDetail()),
+            subject = prismResolver(context)(R.string.fail_subject_browser, emptyArray()),
+        )
+    }
+}
+
+/** Opens a system settings screen; when it cannot be started the failure presenter says so. */
+fun openSystemSettingsScreen(context: Context, intent: Intent) {
+    try {
+        context.startActivity(intent)
+    } catch (e: RuntimeException) {
+        FailureCenter.report(context, Failure(FailureReason.Unexpected, "settings.open_system_profile_settings", e.failureDetail()))
     }
 }
 

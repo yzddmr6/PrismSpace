@@ -1,3 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- FileBridgeService 用户可见的传输结果 -->
+    <string name="fb_apk_transferred">安裝套件已複製到雙開空間：%1$s</string>
+    <string name="fb_opened_downloads">已開啟雙開空間的下載資料夾</string>
+    <string name="fb_opened_profile_entry">已開啟雙開空間裡的 PrismSpace</string>
 </resources>

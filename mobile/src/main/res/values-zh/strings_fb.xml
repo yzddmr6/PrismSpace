@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- FileBridgeService 用户可见的传输结果 -->
-    <string name="fb_apk_transferred">安装包已传到双开空间：%1$s</string>
+    <string name="fb_apk_transferred">安装包已复制到双开空间：%1$s</string>
     <string name="fb_opened_downloads">已打开双开空间下载目录</string>
-    <string name="fb_opened_profile_entry">已打开 PrismSpace 双开空间</string>
+    <string name="fb_opened_profile_entry">已打开双开空间里的 PrismSpace</string>
 </resources>

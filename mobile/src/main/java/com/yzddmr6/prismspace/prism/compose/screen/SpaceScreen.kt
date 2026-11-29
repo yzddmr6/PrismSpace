@@ -87,6 +87,8 @@ import com.yzddmr6.prismspace.prism.compose.component.SuspendRecoveryDialog
 import com.yzddmr6.prismspace.prism.compose.nav.AppLaunchSignals
 import com.yzddmr6.prismspace.prism.compose.nav.SYSTEM_APP_PICKER_ORIGIN_SPACE
 import com.yzddmr6.prismspace.prism.compose.space.SpaceUsability
+import com.yzddmr6.prismspace.prism.compose.space.SpaceUnavailable
+import com.yzddmr6.prismspace.prism.compose.component.SpaceUnavailableNotice
 import com.yzddmr6.prismspace.prism.compose.space.spaceChips
 import com.yzddmr6.prismspace.prism.compose.theme.LocalPrismExtraColors
 import com.yzddmr6.prismspace.prism.compose.theme.PrismRadius
@@ -124,6 +126,8 @@ fun SpaceScreen() {
     val uninstallEntry = spaceActionGate(uiState.dualUsability, "app.uninstall")
     // Pending-install (待安装) continue entry: same usability gate, record stays untouched.
     val installEntry = spaceActionGate(uiState.dualUsability, "space.open_install_entry")
+    // Freezing and unfreezing clones runs through the dual space: the same usability gate as uninstall.
+    val freezeEntry = spaceActionGate(uiState.dualUsability, "app.set_frozen")
 
     // Uninstall (分身) goes through the system uninstaller (async, in another task). Refresh the list
     // whenever we come back to the foreground so a just-uninstalled clone disappears instead of lingering.
@@ -211,6 +215,7 @@ fun SpaceScreen() {
                 selectedCount = uiState.selectedCount,
                 allSelected = allSelected,
                 onSelectAll = { vm.selectAll() },
+                onClearSelection = { vm.clearSelection() },
                 onExit = { vm.exitMultiSelect() },
                 onEnterBatch = { vm.enterMultiSelect(entryDomainRows) },
                 canEnterBatch = !uiState.calculating,
@@ -222,15 +227,16 @@ fun SpaceScreen() {
                     segment = uiState.segment,
                     batchProgress = uiState.batchProgress,
                     uninstallEntry = uninstallEntry,
+                    freezeEntry = freezeEntry,
                     selectionEmpty = uiState.selectedCount == 0,
                     onAction = { action ->
                         when (action) {
                             // Confirm once before destructive uninstall / before the serial clone run.
                             BatchAction.Uninstall, BatchAction.CopyToDual -> pendingBatch = action
-                            BatchAction.Freeze -> vm.executeBatch(action)
+                            BatchAction.Freeze, BatchAction.Unfreeze -> vm.executeBatch(action)
                         }
                     },
-                    onUninstallBlocked = { uninstallEntry.failure?.let { vm.reportFailure(it) } },
+                    onBlocked = { gate -> gate.failure?.let { vm.reportFailure(it) } },
                     onCancel = { vm.exitMultiSelect() },
                 )
             }
@@ -296,6 +302,11 @@ fun SpaceScreen() {
             }
             if (uiState.spaces.any { it.kind == PrismSpaceKind.Dual } && uiState.dualUsability != SpaceUsability.Usable &&
                 uiState.current is SpaceSegmentState.Content) {
+                // The dual list is a cached projection: say why it is not live and offer the way out.
+                val notice = uiState.dualUnavailable
+                if (uiState.segment == SpaceSegment.Dual && !systemAppsOpen && notice != null) {
+                    SpaceUnavailableNotice(notice, Modifier.padding(horizontal = PrismSpacing.Lg, vertical = PrismSpacing.Sm))
+                }
                 Text(stringResource(R.string.lz_space_cached_list), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = PrismSpacing.Lg))
@@ -316,6 +327,7 @@ fun SpaceScreen() {
                     selectedPkgs = uiState.selectedPkgs,
                     searchQuery = if (systemAppsOpen) systemSearchQuery else searchQuery,
                     dualUsability = uiState.dualUsability,
+                    dualUnavailable = uiState.dualUnavailable,
                     onToggleSelect = { vm.toggleSelect(it) },
                     onEnterMultiSelect = { vm.enterMultiSelect(it, entryDomainRows) },
                     onRowSelected = { selectedRow = it },
@@ -353,6 +365,7 @@ fun SpaceScreen() {
                 vm = vm,
                 uninstallEntry = uninstallEntry,
                 installEntry = installEntry,
+                freezeEntry = freezeEntry,
                 onDismiss = { selectedRow = null },
                 onJumpDual = {
                     vm.selectSegment(SpaceSegment.Dual)
@@ -367,7 +380,8 @@ fun SpaceScreen() {
         CloneSheet(
             state = sheet,
             onConfirm = vm::confirmClone,
-            onChangeMethod = { vm.dismissClone(); AppLaunchSignals.signalOpenRunMode() },
+            // 更改 opens the mode sheet itself (Settings tab + sheet), not just the Settings tab.
+            onChangeMethod = { vm.dismissClone(); AppLaunchSignals.signalOpenModeSheet() },
             onOpenInstallEntry = { if (activity != null) vm.openInstallEntry(activity) },
             onDismiss = vm::dismissClone,
         )
@@ -437,6 +451,7 @@ private fun SpaceTopBar(
     selectedCount: Int,
     allSelected: Boolean,
     onSelectAll: () -> Unit,
+    onClearSelection: () -> Unit,
     onExit: () -> Unit,
     onEnterBatch: () -> Unit,
     canEnterBatch: Boolean,
@@ -454,8 +469,9 @@ private fun SpaceTopBar(
         },
         actions = {
             if (isMultiSelect) {
-                // 全选 toggles to 取消全选 once everything is selected; clearing all leaves multi-select.
-                PrismTextButton(onClick = if (allSelected) onExit else onSelectAll) {
+                // 全选 toggles to 取消全选 once everything is selected; 取消全选 clears the selection and
+                // stays in batch management — leaving it is the close icon and the bar's 退出.
+                PrismTextButton(onClick = if (allSelected) onClearSelection else onSelectAll) {
                     Text(if (allSelected) stringResource(R.string.lz_space_deselect_all) else stringResource(R.string.lz_space_select_all))
                 }
                 IconButton(onClick = onExit) {
@@ -496,6 +512,7 @@ private fun AppListSection(
     selectedPkgs: Set<String>?,
     searchQuery: String,
     dualUsability: SpaceUsability,
+    dualUnavailable: SpaceUnavailable?,
     onToggleSelect: (String) -> Unit,
     onEnterMultiSelect: (String) -> Unit,
     onRowSelected: (SpaceRow) -> Unit,
@@ -518,6 +535,13 @@ private fun AppListSection(
         currentState is SpaceSegmentState.Loading -> {
             LoadingPlaceholder()
         }
+        // An unusable dual space is not "the list could not be read": its reason and primary action.
+        currentState is SpaceSegmentState.Unavailable && segment == SpaceSegment.Dual && !systemAppsMode &&
+            dualUsability != SpaceUsability.Usable && dualUnavailable != null -> {
+            Box(modifier = Modifier.fillMaxSize().padding(PrismSpacing.Xxl), contentAlignment = Alignment.Center) {
+                SpaceUnavailableNotice(dualUnavailable, centered = true)
+            }
+        }
         currentState is SpaceSegmentState.Unavailable -> {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
@@ -533,7 +557,7 @@ private fun AppListSection(
                 segment = segment,
                 hasQuery = searchQuery.isNotBlank(),
                 systemAppsMode = systemAppsMode,
-                dualUsability = dualUsability,
+                dualUnavailable = dualUnavailable.takeIf { dualUsability != SpaceUsability.Usable },
             )
         }
         else -> {
@@ -576,8 +600,8 @@ private fun AppListSection(
 
 // ---------------------------------------------------------------------------
 // Bottom batch action bar.
-// Main:  复制到双开 / 取消
-// Dual:  冻结 / 卸载 / 取消
+// Main:  添加分身 / 退出
+// Dual:  冻结 / 解冻 / 卸载 / 退出 (each dual action gated on dual-space usability)
 // ---------------------------------------------------------------------------
 
 @Composable
@@ -585,9 +609,10 @@ private fun BatchBar(
     segment: SpaceSegment,
     batchProgress: String?,
     uninstallEntry: SpaceActionGate,
+    freezeEntry: SpaceActionGate,
     selectionEmpty: Boolean,
     onAction: (BatchAction) -> Unit,
-    onUninstallBlocked: () -> Unit,
+    onBlocked: (SpaceActionGate) -> Unit,
     onCancel: () -> Unit,
 ) {
     // While a batch is running the whole action row is inert (progress stays visible above);
@@ -631,28 +656,28 @@ private fun BatchBar(
                                 onClick = { if (actionsEnabled) onAction(action) },
                             )
                         }
-                        BatchAction.Freeze -> {
+                        // Gated on dual-space usability: a disabled button stays tappable and surfaces
+                        // the state-specific guidance instead of firing any request.
+                        BatchAction.Freeze, BatchAction.Unfreeze, BatchAction.Uninstall -> {
+                            val gate = if (action == BatchAction.Uninstall) uninstallEntry else freezeEntry
                             BatchBarButton(
-                                icon = PrismIcons.Snow,
-                                label = stringResource(R.string.lz_space_batch_freeze),
-                                danger = false,
-                                enabled = actionsEnabled,
-                                onClick = { if (actionsEnabled) onAction(action) },
-                            )
-                        }
-                        BatchAction.Uninstall -> {
-                            // Gated on dual-space usability: a disabled button stays tappable and
-                            // surfaces the state-specific guidance instead of firing any request.
-                            BatchBarButton(
-                                icon = PrismIcons.Trash,
-                                label = stringResource(R.string.lz_space_batch_uninstall),
-                                danger = true,
-                                enabled = actionsEnabled && uninstallEntry.enabled,
+                                icon = when (action) {
+                                    BatchAction.Freeze -> PrismIcons.Snow
+                                    BatchAction.Unfreeze -> PrismIcons.Sun
+                                    else -> PrismIcons.Trash
+                                },
+                                label = stringResource(when (action) {
+                                    BatchAction.Freeze -> R.string.lz_space_batch_freeze
+                                    BatchAction.Unfreeze -> R.string.lz_space_batch_unfreeze
+                                    else -> R.string.lz_space_batch_uninstall
+                                }),
+                                danger = action == BatchAction.Uninstall,
+                                enabled = actionsEnabled && gate.enabled,
                                 onClick = {
                                     when {
                                         !actionsEnabled -> Unit
-                                        uninstallEntry.enabled -> onAction(action)
-                                        else -> onUninstallBlocked()
+                                        gate.enabled -> onAction(action)
+                                        else -> onBlocked(gate)
                                     }
                                 },
                             )
@@ -1225,7 +1250,7 @@ private fun EmptyPlaceholder(
     segment: SpaceSegment,
     hasQuery: Boolean,
     systemAppsMode: Boolean,
-    dualUsability: SpaceUsability,
+    dualUnavailable: SpaceUnavailable?,
 ) {
     Box(
         modifier = Modifier
@@ -1233,6 +1258,12 @@ private fun EmptyPlaceholder(
             .padding(PrismSpacing.Xxl),
         contentAlignment = Alignment.Center,
     ) {
+        // An unusable dual space: its reason and the state's primary action (resume, unlock,
+        // reconnect, continue creating, create), the same table as the Home button.
+        if (segment == SpaceSegment.Dual && !systemAppsMode && !hasQuery && dualUnavailable != null) {
+            SpaceUnavailableNotice(dualUnavailable, centered = true)
+            return@Box
+        }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             // A light icon makes the empty state feel considered rather than like a blank string
             // (search glyph when filtering; the apps-grid otherwise to nudge toward cloning).
@@ -1248,14 +1279,6 @@ private fun EmptyPlaceholder(
                     systemAppsMode && !hasQuery -> stringResource(R.string.lz_system_apps_empty_search_title)
                     systemAppsMode -> stringResource(R.string.lz_system_apps_empty_result_title)
                     hasQuery -> stringResource(R.string.lz_space_empty_no_match)
-                    segment == SpaceSegment.Dual &&
-                        dualUsability == SpaceUsability.LockedNeedsUnlock -> stringResource(R.string.lz_space_empty_dual_locked)
-                    segment == SpaceSegment.Dual &&
-                        dualUsability == SpaceUsability.Suspended -> stringResource(R.string.lz_space_empty_dual_suspended)
-                    segment == SpaceSegment.Dual &&
-                        dualUsability == SpaceUsability.BridgeNotReady -> stringResource(R.string.lz_space_empty_dual_bridge)
-                    segment == SpaceSegment.Dual &&
-                        dualUsability == SpaceUsability.Unknown -> stringResource(R.string.lz_space_empty_dual_unknown)
                     segment == SpaceSegment.Dual -> stringResource(R.string.lz_space_empty_dual_none)
                     else -> stringResource(R.string.lz_space_empty_none)
                 },
@@ -1268,14 +1291,6 @@ private fun EmptyPlaceholder(
                     systemAppsMode && !hasQuery -> stringResource(R.string.lz_system_apps_empty_search_hint)
                     systemAppsMode -> stringResource(R.string.lz_system_apps_empty_result_hint)
                     hasQuery -> stringResource(R.string.lz_space_empty_no_match_hint)
-                    segment == SpaceSegment.Dual &&
-                        dualUsability == SpaceUsability.LockedNeedsUnlock -> stringResource(R.string.lz_space_empty_dual_locked_hint)
-                    segment == SpaceSegment.Dual &&
-                        dualUsability == SpaceUsability.Suspended -> stringResource(R.string.lz_space_empty_dual_suspended_hint)
-                    segment == SpaceSegment.Dual &&
-                        dualUsability == SpaceUsability.BridgeNotReady -> stringResource(R.string.lz_space_empty_dual_bridge_hint)
-                    segment == SpaceSegment.Dual &&
-                        dualUsability == SpaceUsability.Unknown -> stringResource(R.string.lz_space_empty_dual_unknown_hint)
                     segment == SpaceSegment.Dual -> stringResource(R.string.lz_space_empty_dual_none_hint)
                     else -> stringResource(R.string.lz_space_empty_none_hint)
                 },

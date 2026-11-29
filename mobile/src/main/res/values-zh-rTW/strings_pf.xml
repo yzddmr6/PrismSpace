@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- PrismProfileEntryScreen (profile-side entry) -->
+    <string name="lz_pf_entry_hero_title_warn">PrismSpace 未就緒</string>
+    <string name="lz_pf_entry_hero_body_warn">PrismSpace 不是這個空間的管理者，這裡的功能都不能使用。請回到主空間的 PrismSpace 查看雙開空間的狀態。</string>
+    <string name="lz_pf_entry_hero_tag_warn">異常</string>
+    <string name="lz_pf_entry_footer">管理與設定請在主空間的 PrismSpace 中進行。</string>
+    <string name="lz_pf_entry_topbar">雙開空間</string>
+    <string name="lz_pf_entry_back_hint">想回到主空間？用系統的「最近使用的應用程式」或主畫面的個人 / 工作切換器切回即可。</string>
+
+    <!-- FilesScreen -->
+    <string name="lz_pf_files_title">檔案</string>
+    <string name="lz_pf_files_send_other_summary">選擇檔案複製到雙開空間：圖片放入 Pictures/PrismSpace，其他檔案放入 Download/PrismSpace。</string>
+    <string name="lz_pf_files_step1">在雙開空間開啟 PrismSpace，點「傳到主空間」。</string>
+    <string name="lz_pf_files_step2">或在任意應用程式中點「分享」→「傳到另一空間」。</string>
+    <string name="lz_pf_files_step3">確認後等待結果，檔案會出現在主空間的 Download/PrismSpace（圖片在 Pictures/PrismSpace）。</string>
+    <string name="lz_pf_files_tab_hint">PrismSpace 依檔案來源自動決定目標：一律傳到另一個空間，與分享面板顯示「個人」還是「工作」標籤無關。</string>
+    <string name="lz_pf_files_return_title">如何從雙開空間傳回檔案</string>
+    <string name="lz_pf_choose_files">選擇檔案</string>
+    <string name="lz_pf_files_history_title">傳送記錄</string>
+    <string name="lz_pf_files_clear">清除</string>
+    <string name="lz_pf_files_clear_confirm_title">清除傳送記錄？</string>
+    <string name="lz_pf_files_clear_confirm_body">只會清除下方的記錄清單，已傳送的檔案不會被刪除。</string>
+    <!-- 普通模式前台安装 -->
+    <string name="lz_pf_install">安裝</string>
+    <string name="lz_pf_entry_pending_installs">待安裝</string>
+    <string name="lz_pf_entry_pending_ready">安裝套件已就緒 · 點「安裝」後由系統安裝程式確認</string>
+    <string name="lz_pf_install_success">已安裝到雙開空間。</string>
+    <string name="lz_pf_install_source_need_perm">請允許這個檔案應用程式安裝不明應用程式，然後回到 PrismSpace 再開啟 APK。</string>
+    <string name="lz_pf_install_use_prismspace">系統檔案應用程式無法取得安裝 APK 的授權，請在這裡點「安裝」繼續。</string>
+    <!-- 安装结果分类（系统拒绝 / 用户取消） -->
+    <string name="lz_pf_install_open_with_system">用系統安裝器開啟</string>
+    <string name="lz_pf_install_busy">正在安裝…</string>
+    <string name="lz_pf_install_done_title">「%1$s」已安裝</string>
+    <string name="lz_pf_delete_title">刪除此雙開空間</string>
+    <string name="lz_pf_delete_summary">在這裡直接刪除這個雙開空間及其中的全部分身和資料，不需要連線主空間。</string>
+    <string name="lz_pf_delete_not_owner_title">無法在這裡刪除</string>
+    <string name="lz_pf_delete_not_owner_body">PrismSpace 不是這個空間的管理者，不能刪除它。請在系統設定的「帳戶」或「工作設定檔」中選擇「移除工作設定檔」；不同系統的入口名稱可能不同。</string>
+    <string name="lz_pf_open_system_settings">開啟系統設定</string>
+    <string name="lz_pf_conn_checking">正在確認與主空間的連線…</string>
+    <string name="lz_pf_conn_ok">已與主空間連線</string>
+    <string name="lz_pf_conn_ok_summary">主空間可以管理這裡的分身了。</string>
+    <string name="lz_pf_conn_down">暫未連上主空間</string>
+    <string name="lz_pf_conn_down_summary">回到主空間後點「重新連線雙開空間」再試一次。</string>
+</resources>

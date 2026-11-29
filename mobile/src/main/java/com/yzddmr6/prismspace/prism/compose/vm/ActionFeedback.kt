@@ -1,6 +1,8 @@
 package com.yzddmr6.prismspace.prism.compose.vm
 
 import android.content.Context
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
 import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.util.PrismLocale
 
@@ -30,15 +32,33 @@ fun prismResolver(context: Context): StringResolver =
  */
 fun batchActionFeedback(action: BatchAction, succeeded: Int, failed: Int, res: StringResolver): ActionFeedback {
     val msg = when (action) {
-        BatchAction.Freeze ->
-            if (failed == 0) res(R.string.lz_vm_batch_freeze_ok, arrayOf(succeeded))
-            else res(R.string.lz_vm_batch_freeze_partial, arrayOf(succeeded, failed))
         BatchAction.Uninstall ->
             if (failed == 0) res(R.string.lz_vm_batch_uninstall_ok, arrayOf(succeeded))
             else res(R.string.lz_vm_batch_uninstall_partial, arrayOf(succeeded, failed))
+        BatchAction.Freeze, BatchAction.Unfreeze -> error("Batch freeze uses batchFreezeFeedback (per-cause counts)")
         BatchAction.CopyToDual -> error("Batch clone uses batchCloneFeedback (real per-package results)")
     }
     return ActionFeedback(msg, isError = failed > 0)
+}
+
+/** One batch freeze / unfreeze by cause: done, refused by policy (device admin apps, kept-available system components), failed otherwise. */
+data class BatchFreezeCounts(val done: Int, val policyRefused: Int, val failed: Int)
+
+/** Per-item results (null = done) counted by cause; [FailureReason.PolicyRestricted] is its own cause. */
+fun batchFreezeCounts(results: List<Failure?>): BatchFreezeCounts = BatchFreezeCounts(
+    done = results.count { it == null },
+    policyRefused = results.count { it?.reason == FailureReason.PolicyRestricted },
+    failed = results.count { it != null && it.reason != FailureReason.PolicyRestricted },
+)
+
+/** Pure: the batch freeze / unfreeze summary; items the policy refuses are counted apart and their reason is said. */
+fun batchFreezeFeedback(frozen: Boolean, counts: BatchFreezeCounts, res: StringResolver): ActionFeedback {
+    val headline = when {
+        counts.failed == 0 -> res(if (frozen) R.string.lz_vm_batch_freeze_ok else R.string.lz_vm_batch_unfreeze_ok, arrayOf(counts.done))
+        else -> res(if (frozen) R.string.lz_vm_batch_freeze_partial else R.string.lz_vm_batch_unfreeze_partial, arrayOf(counts.done, counts.failed))
+    }
+    val policy = if (counts.policyRefused > 0) res(R.string.lz_vm_batch_freeze_policy, arrayOf(counts.policyRefused)) else null
+    return ActionFeedback(listOfNotNull(headline, policy).joinToString("\n"), isError = counts.failed > 0 || counts.policyRefused > 0)
 }
 
 /** Pure, truthful summary for the system-uninstaller queue. */

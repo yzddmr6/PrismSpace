@@ -86,6 +86,10 @@ import kotlinx.coroutines.launch
 		if (context.getSystemService<UserManager>()?.isUserUnlocked == false) return    // Not unlocked yet
 		val canRestart = policies.isManagedProfile && ! policies.invoke(DPM::isUsingUnifiedPassword)
 				&& policies.manager.storageEncryptionStatus == ENCRYPTION_STATUS_ACTIVE_PER_USER
+		// Since Android 10 this side cannot pause its own space: the action hands the user to the
+		// system settings page instead, so it says so — and is not offered when no such page resolves.
+		val pauseInSettings = SDK_INT >= Q
+		val canPause = ! pauseInSettings || Intent(Settings.ACTION_SYNC_SETTINGS).resolveActivity(context.packageManager) != null
 
 		NotificationIds.PrismWatcher.post(context) {
 			setOngoing(true).setGroup(GROUP).setGroupSummary(true).setCategory(CATEGORY_STATUS).setVisibility(VISIBILITY_PUBLIC)
@@ -93,10 +97,14 @@ import kotlinx.coroutines.launch
 			setLargeIcon(Icon.createWithBitmap(getAppIcon(context)))
 			setColor(context.getColor(com.yzddmr6.prismspace.shared.R.color.primary))
 			setContentTitle(context.getString(R.string.notification_space_watcher_title, PrismNameManager.getName(context)))
-			setContentText(context.getText(if (canRestart) R.string.notification_space_watcher_text_for_restart
-				else R.string.notification_space_watcher_text_for_deactivate))
+			// Each action is named by its real effect: "Lock" evicts the space's key (unlock again to use
+			// the clones); "Pause" stops the space, here or through system settings.
+			when {
+				canRestart -> setContentText(context.getText(R.string.notification_space_watcher_text_for_restart))
+				canPause -> setContentText(context.getText(R.string.notification_space_watcher_text_for_deactivate))
+			}
 			if (canRestart) addServiceAction(context, R.string.action_restart_space, Intent.ACTION_REBOOT)
-			addServiceAction(context, R.string.action_deactivate_space)
+			if (canPause) addServiceAction(context, if (pauseInSettings) R.string.action_pause_in_settings else R.string.action_deactivate_space)
 			addAction(Notification.Action.Builder(null, context.getText(R.string.action_settings), PendingIntent.getActivity(context, 0,
 				NotificationIds.PrismWatcher.buildChannelSettingsIntent(context), FLAG_UPDATE_CURRENT or FLAG_IMMUTABLE)).build()) }
 	}

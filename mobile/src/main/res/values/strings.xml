@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">PrismSpace</string>
-    <string name="prism_profile_entry_label">Prism-Dual Space</string>
-    <string name="label_searchable">Apps in PrismSpace</string>
+    <string name="prism_profile_entry_label">PrismSpace dual space</string>
+    <string name="label_searchable">Apps in the dual space</string>
 
 
 
@@ -18,33 +18,33 @@
 
     <!-- Compose setup wizard strings -->
     <string name="prism_setup_hero_title">Welcome to PrismSpace</string>
-    <string name="prism_setup_hero_body">Create a dual space isolated by Android, with independent apps, accounts and data.</string>
+    <string name="prism_setup_hero_body">Create a dual space that Android keeps apart from your main space, with its own apps, accounts and data.</string>
     <string name="prism_setup_feature_clone_title">App clones</string>
-    <string name="prism_setup_feature_clone_body">Copy installed apps into a separate clone space with its own data.</string>
+    <string name="prism_setup_feature_clone_body">Add clones of the apps installed in your main space. Clones run in the dual space with their own data.</string>
     <string name="prism_setup_feature_isolation_title">System-level isolation</string>
-    <string name="prism_setup_feature_isolation_body">Clone space uses its own accounts and storage, separated from your main apps.</string>
+    <string name="prism_setup_feature_isolation_body">The dual space has its own accounts and storage, kept apart from your main-space apps.</string>
     <string name="prism_setup_feature_files_title">Transfer files across spaces</string>
-    <string name="prism_setup_feature_files_body">Move files between main space and clone space with explicit consent.</string>
+    <string name="prism_setup_feature_files_body">Send files between the main space and the dual space, confirmed by you each time.</string>
     <string name="prism_setup_privacy_title">How it works · Privacy</string>
-    <string name="prism_setup_privacy_body">PrismSpace creates the clone space via Android Work Profile. Core clone, install and file-transfer flows run locally; updates are checked automatically when you open the app; PrismProbe network tests and diagnostic sharing only run when you choose them.</string>
-    <string name="prism_setup_cta_primary">Create clone space</string>
+    <string name="prism_setup_privacy_body">PrismSpace creates the dual space with the isolation feature built into Android. Adding clones, installing and transferring files all happen on this phone; updates are checked automatically when you open the app; PrismProbe network tests and diagnostic sharing only run when you choose them.</string>
+    <string name="prism_setup_cta_primary">Create dual space</string>
     <string name="prism_setup_cta_help">Having trouble?</string>
-    <string name="prism_setup_error_title">Setup error</string>
-    <string name="setup_root_profile_progress">Setting up PrismSpace...</string>
-    <string name="setup_error_managed_profile_not_supported">Sorry, the required feature \"Managed Profile\" is not supported on this device.</string>
-    <string name="setup_error_provisioning_incomplete">PrismSpace setup is incomplete, the previous attempt might be unsuccessful.\n\nIf your device ROM or 3rd-party tool enforce auto-start control (or similar background-restriction functionality), please whitelist PrismSpace in related settings, then continue the setup.</string>
-    <string name="setup_error_managed_device">Android currently does not allow a Device Owner and a work profile to coexist; this restriction applies in both directions and cannot be bypassed with Root or another privileged mode.\n\nThis device is currently managed by %1$s.\n\nTo create a dual space, first deactivate that device manager (such as Dhizuku), then try again. While the dual space exists, Device Owner tools cannot be activated.</string>
-    <string name="setup_unknown_device_owner">Unknown device-management app</string>
-    <string name="setup_error_missing_managed_provisioning">Sorry, the required \"Android for Work\" feature may not be fully supported on your device.</string>
-    <string name="setup_error_provisioning_blocked_by_profile">Another app-clone or work profile already exists on this device and may be occupying the provisioning entry. Turn off the system \"Dual apps\" / \"Second space\" feature (or remove the other work profile), then retry — or create via Shizuku / ROOT.</string>
-    <string name="setup_error_provisioning_entry_stripped">The system entry for creating work profiles is unavailable on this device (the component may have been removed or stripped by the ROM), so the normal setup flow cannot start. The device itself supports work profiles — you can create the space directly via Shizuku / ROOT instead.</string>
-    <string name="setup_error_provisioning_disallowed_slot_occupied">Android reports that a work profile cannot be created right now. This device already has another profile (a vendor \"app clone\" / \"dual apps\" user, or another work profile) and Android allows only one work profile per user. Turn off the system app-clone feature (remove all cloned apps) or remove the other work profile, then try again. Nothing was created.</string>
-    <string name="setup_error_provisioning_disallowed_by_policy">Android reports that creating a work profile is blocked by a system policy on this device (restriction \"no_add_managed_profile\"). PrismSpace cannot lift this restriction. Nothing was created.</string>
-    <string name="setup_error_provisioning_disallowed_unknown">Android reports that a work profile cannot be created right now, and the reason is not exposed to apps. Nothing was created. You can still try the system setup, use Shizuku / ROOT, or export diagnostics so we can look at the exact platform state.</string>
-    <string name="setup_error_existing_space_state">A dual-space profile already exists but is not ready. Return to Settings to repair it or remove it before creating another.</string>
-    <string name="setup_error_orphan_profile">Android already has an incompletely created PrismSpace work profile that takes the slot. Return to PrismSpace and delete it in the Dual space group of Settings, then create again.</string>
-    <string name="setup_solution_for_cancelled_provision">Trouble setting up PrismSpace?\n\nIf setup was interrupted, return to the system setup screen and keep PrismSpace allowed to start in the background. On heavily customized ROMs, also disable battery or security restrictions for PrismSpace before retrying.\n\nRoot setup is available as an advanced fallback only when normal setup is blocked.</string>
-    <string name="setup_error_provisioning_not_healthy">Android returned from setup, but PrismSpace could not confirm a healthy dual space in time. No success was recorded. Return to PrismSpace to inspect the exact state and use its retry or repair action.</string>
+    <string name="prism_setup_error_title">Cannot continue</string>
+    <string name="setup_root_profile_progress">Creating the dual space…</string>
+    <string name="setup_error_managed_profile_not_supported">Sorry, this device does not support the system feature a dual space needs.</string>
+    <string name="setup_error_provisioning_incomplete">The dual space was not fully created; the previous attempt may not have succeeded.\n\nIf your system or a third-party tool restricts auto-start (or similar background activity) for PrismSpace, lift the restriction or allow PrismSpace, then create the dual space again.</string>
+    <string name="setup_error_managed_device">Android does not allow a Device Owner and a dual space on the same device; the rule applies both ways and cannot be bypassed with Root or any other privilege.\n\nThis device is currently managed by %1$s.\n\nTo create a dual space, first remove that app\'s Device Owner role (for example in Dhizuku), then try again. While the dual space exists, Device Owner tools cannot be turned on either.</string>
+    <string name="setup_unknown_device_owner">An unknown device-management app</string>
+    <string name="setup_error_missing_managed_provisioning">Sorry, this device does not fully support the system feature a dual space needs.</string>
+    <string name="setup_error_provisioning_blocked_by_profile">This device already has the system "Dual apps" feature or another "Work profile", which may be occupying the entry for creating a dual space. Turn off "Dual apps" / "Second space" (or remove the other "Work profile") in system settings and try again, or create the space directly with Shizuku or Root.</string>
+    <string name="setup_error_provisioning_entry_stripped">The system entry for creating a dual space is unavailable on this device (the component may have been stripped from the ROM), so the usual setup cannot start. The device itself supports the feature: create the space with Shizuku or Root instead.</string>
+    <string name="setup_error_provisioning_disallowed_slot_occupied">Android reports that a dual space cannot be created right now: the device already has another space of this kind (the system "App twin" / "Dual apps" user, or another "Work profile"), and Android allows only one. Turn off "App twin" (remove all twinned apps) or remove the other "Work profile" in system settings, then try again. Nothing was created.</string>
+    <string name="setup_error_provisioning_disallowed_by_policy">Android reports that a system policy on this device forbids creating a dual space. PrismSpace cannot lift this restriction. Nothing was created.</string>
+    <string name="setup_error_provisioning_disallowed_unknown">Android reports that a dual space cannot be created right now, without saying why. Nothing was created. You can still try the system setup, create it with Shizuku or Root, or export diagnostics so we can see the exact system state.</string>
+    <string name="setup_error_existing_space_state">A dual space that is not usable yet already exists. Go back to Settings to deal with it, or delete it before creating another.</string>
+    <string name="setup_error_orphan_profile">Android already has a PrismSpace dual space that was not fully created, and it takes the slot. Go back to PrismSpace, delete it in the Dual space group of Settings, then create again.</string>
+    <string name="setup_solution_for_cancelled_provision">Trouble creating the dual space?\n\nIf creation was interrupted, start the system setup again and keep PrismSpace allowed to start in the background. On heavily customized systems, also turn off battery optimization or security restrictions for PrismSpace before retrying.\n\nCreating with Root is only a fallback for when the system blocks the usual setup; you do not need Root otherwise.</string>
+    <string name="setup_error_provisioning_not_healthy">The system returned from setup, but PrismSpace could not confirm in time that the dual space is usable, so it is not counted as a success. Go back to PrismSpace to see the actual state and follow its next step.</string>
     <string name="button_return_to_prismspace">Return to PrismSpace</string>
 
 
@@ -54,26 +54,20 @@
     <string name="button_setup_space_root">Create with Root</string>
     <string name="button_setup_try_provision_anyway">Try system setup anyway</string>
     <string name="prism_help_setup_title">Setup help</string>
-    <string name="prism_help_setup_body">PrismSpace creates a managed clone space through Android work profile setup.\n\nIf setup fails, check these items first:\n· Keep PrismSpace allowed to run in the background.\n· Do not close the system provisioning screen while it is working.\n· Disable aggressive security or battery restrictions for PrismSpace, then retry.\n· Use root setup only as an advanced fallback when normal setup is blocked.</string>
-    <string name="prism_help_clone_title">Copy app help</string>
-    <string name="prism_help_clone_body">App copy needs either Android\'s install-existing path, an available system app store, Shizuku/ADB permission, or the PrismSpace installer module.\n\nIf this device blocks the current path, enable Shizuku/ADB mode in Settings or install the app in main space first, then copy it again.</string>
-    <string name="prism_help_main_space_title">Main-space management</string>
-    <string name="prism_help_main_space_body">Main-space management gives PrismSpace device-wide control, not just clone-space control. Use it only if you need features such as freezing main-space apps or applying ADB protection to the whole device.\n\nThis is optional. Clone-space app copy and launch do not require main-space management.</string>
+    <string name="prism_help_setup_body">PrismSpace creates the dual space with a feature built into Android.\n\nIf creation fails, check these first:\n· Allow PrismSpace to run and start in the background.\n· Do not close the system setup screen while it is working.\n· Lift security-center or battery restrictions on PrismSpace, then retry.\n· Creating with Root is only a fallback for when the system blocks the usual setup.</string>
 
 
 
 
-    <string name="dialog_reactivate_message">PrismSpace was unexpectedly deactivated, please grant the Device Admin permission to re-activate.</string>
-    <string name="dialog_critical_app_kept_available">This system component is kept available by PrismSpace so that installation, file and settings flows keep working. It cannot be paused.</string>
+    <string name="dialog_reactivate_message">PrismSpace\'s device admin permission was turned off. Grant it again to keep using the dual space.</string>
+    <string name="dialog_critical_app_kept_available">PrismSpace keeps this system component available so that installing, files and settings keep working. It cannot be frozen.</string>
 
 
-    <string name="toast_enable_disabled_system_app">Please re-enable this clone.</string>
+    <string name="toast_enable_disabled_system_app">Tap "Enable" on the app info page that opened so this clone can be used.</string>
 
-    <string name="toast_successfully_cloned">%1$s is successfully cloned.</string>
-    <string name="prompt_activating_space">Activating PrismSpace…</string>
+    <string name="toast_successfully_cloned">%1$s was added to the dual space</string>
 
     <!-- General words -->
-    <string name="open_settings">Open Settings</string>
 
     <!-- Settings -->
 
@@ -95,7 +89,7 @@
     <!-- Setup: how the space is created -->
     <string name="prism_setup_howto_title">How it is created</string>
     <string name="prism_setup_howto_system_title">Guided by the Android system</string>
-    <string name="prism_setup_howto_system_body">Creation briefly leaves PrismSpace for the system provisioning screens and usually takes 30–90 seconds.</string>
+    <string name="prism_setup_howto_system_body">Creation briefly leaves PrismSpace for the system setup screens and usually takes 30–90 seconds.</string>
     <string name="prism_setup_howto_delete_title">Removable anytime</string>
-    <string name="prism_setup_howto_delete_body">The dual space is just a work profile on the phone — delete it completely whenever you no longer need it.</string>
+    <string name="prism_setup_howto_delete_body">Delete the dual space completely whenever you no longer need it; the main space is not affected.</string>
 </resources>

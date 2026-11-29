@@ -4,7 +4,7 @@ import com.yzddmr6.prismspace.prism.failure.failureSentence
 import com.yzddmr6.prismspace.prism.failure.FailureCenter
 import android.content.Intent
 import android.graphics.drawable.Drawable
-import android.net.Uri
+import com.yzddmr6.prismspace.prism.failure.openWebPage
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -119,13 +119,8 @@ fun HomeScreen(nav: NavHostController) {
                 ),
                 actions = {
                     // GitHub icon — normal web Intent (external browser, no embedded WebView)
-                    IconButton(onClick = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse(PRISM_GITHUB_URL))
-                            )
-                        }
-                    }) {
+                    // No browser = the failure presenter says so (never a silent tap).
+                    IconButton(onClick = { openWebPage(context, PRISM_GITHUB_URL) }) {
                         Icon(
                             painter = painterResource(R.drawable.ic_github),
                             contentDescription = "GitHub",
