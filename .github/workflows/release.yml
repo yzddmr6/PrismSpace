@@ -17,11 +17,6 @@ on:
           - patch
           - minor
           - major
-      draft:
-        description: 'Create the GitHub Release as a draft.'
-        required: true
-        default: false
-        type: boolean
       prerelease:
         description: 'Mark the GitHub Release as a prerelease.'
         required: true
@@ -42,7 +37,7 @@ env:
 
 jobs:
   release:
-    name: Build signed APK and publish release
+    name: Build signed APK and create draft release
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     steps:
@@ -64,7 +59,7 @@ jobs:
         id: version
         run: ./scripts/resolve-release-version.sh --bump "${{ inputs.bump }}" --version "${{ inputs.version }}" --write-env "$GITHUB_OUTPUT"
 
-      - name: Ensure release tag does not exist
+      - name: Ensure release tag and release do not exist
         run: |
           set -euo pipefail
           git fetch --tags origin
@@ -76,6 +71,13 @@ jobs:
             echo "Tag ${{ steps.version.outputs.tag }} already exists on origin." >&2
             exit 1
           fi
+          # A draft has no tag yet; a leftover draft for this version must be deleted first.
+          if gh release view "${{ steps.version.outputs.tag }}" >/dev/null 2>&1; then
+            echo "A release or draft named ${{ steps.version.outputs.tag }} already exists." >&2
+            exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Run prismCheck gate before loading signing secrets
         run: ./gradlew --no-daemon --max-workers=2 prismCheck
@@ -171,14 +173,16 @@ jobs:
           git add version.properties
           git commit -m "chore: release ${{ steps.version.outputs.tag }}"
 
-      - name: Push release commit and tag
+      - name: Push release commit
+        id: target
         run: |
           set -euo pipefail
-          git tag -a "${{ steps.version.outputs.tag }}" -m "PrismSpace ${{ steps.version.outputs.tag }}"
+          # The tag is not pushed here: it is created at this commit when the maintainer
+          # publishes the draft after the device release gate reports RELEASE_READY.
           git push origin HEAD:main
-          git push origin "${{ steps.version.outputs.tag }}"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: Create GitHub Release
+      - name: Create draft GitHub Release
         run: |
           set -euo pipefail
           args=(
@@ -188,8 +192,9 @@ jobs:
             "${{ steps.assets.outputs.mapping }}"
             --title "PrismSpace ${{ steps.version.outputs.tag }}"
             --generate-notes
+            --draft
+            --target "${{ steps.target.outputs.commit }}"
           )
-          if [[ "${{ inputs.draft }}" == "true" ]]; then args+=(--draft); fi
           if [[ "${{ inputs.prerelease }}" == "true" ]]; then args+=(--prerelease); fi
           gh "${args[@]}"
         env:
