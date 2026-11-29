@@ -29,7 +29,6 @@
     <string name="lz_pf_install_source_need_perm">Allow this file app to install unknown apps, then return to PrismSpace and open the APK again.</string>
     <string name="lz_pf_install_use_prismspace">This system file app cannot be authorized for APK install. Tap Install here to continue with PrismSpace.</string>
     <!-- Install result classification (system refusal vs user cancel) -->
-    <string name="lz_pf_install_open_with_system">Open with system installer</string>
     <string name="lz_pf_install_busy">Installing…</string>
     <string name="lz_pf_install_done_title">%1$s is installed</string>
     <string name="lz_pf_delete_title">Delete this dual space</string>

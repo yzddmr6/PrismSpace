@@ -29,7 +29,6 @@
     <string name="lz_pf_install_source_need_perm">請允許這個檔案應用程式安裝不明應用程式，然後回到 PrismSpace 再開啟 APK。</string>
     <string name="lz_pf_install_use_prismspace">系統檔案應用程式無法取得安裝 APK 的授權，請在這裡點「安裝」繼續。</string>
     <!-- 安装结果分类（系统拒绝 / 用户取消） -->
-    <string name="lz_pf_install_open_with_system">用系統安裝器開啟</string>
     <string name="lz_pf_install_busy">正在安裝…</string>
     <string name="lz_pf_install_done_title">「%1$s」已安裝</string>
     <string name="lz_pf_delete_title">刪除此雙開空間</string>

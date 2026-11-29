@@ -13,15 +13,13 @@ class ProfileInstallSettlementTest {
 
     private class Recorder : InstallSettlement {
         val installed = mutableListOf<String>()
-        val refused = mutableListOf<ProfileInstallOutcome.Refused>()
         val failed = mutableListOf<Failure>()
         override fun installed(pkg: String) { installed += pkg }
-        override fun refused(outcome: ProfileInstallOutcome.Refused, detail: String) { refused += outcome }
         override fun failed(failure: Failure) { failed += failure }
     }
 
-    private fun finished(status: Int, installed: Long?, expected: Long? = 7, elapsedMs: Long? = 5_000, pkg: String? = "com.x") =
-        FinishedInstall(pkg, status, "msg", installed, expected, elapsedMs, apkCount = 2, installerLabel = null)
+    private fun finished(status: Int, installed: Long?, expected: Long? = 7, pkg: String? = "com.x") =
+        FinishedInstall(pkg, status, "msg", installed, expected, installerLabel = null)
 
     @Test fun aVerifiedSuccessClosesThePreparationOfExactlyThatPackage() {
         val to = Recorder()
@@ -32,7 +30,7 @@ class ProfileInstallSettlementTest {
 
     @Test fun anAbortedSessionThatInstalledTheAppTakesTheSameCompletionPath() {
         val to = Recorder()
-        settleInstall(finished(PackageInstaller.STATUS_FAILURE_ABORTED, installed = 7, elapsedMs = 100), to)
+        settleInstall(finished(PackageInstaller.STATUS_FAILURE_ABORTED, installed = 7), to)
         assertEquals(listOf("com.x"), to.installed)
     }
 
@@ -43,18 +41,14 @@ class ProfileInstallSettlementTest {
         assertEquals(FailureReason.InstallRejectedBySystem, to.failed.single().reason)
     }
 
-    @Test fun aUserCancelIsInstallCancelledAndKeepsTheItemPending() {
+    // V10: an abort without the app is "the installation did not finish" whoever ended it; its
+    // next step stays "install" and the item stays pending.
+    @Test fun anAbortWithoutTheAppIsNotCompletedAndKeepsTheItemPending() {
         val to = Recorder()
         settleInstall(finished(PackageInstaller.STATUS_FAILURE_ABORTED, installed = null), to)
         assertTrue(to.installed.isEmpty())
         assertEquals(FailureReason.InstallCancelled, to.failed.single().reason)
-    }
-
-    @Test fun anInstallerRefusalGoesToTheRefusalDialog() {
-        val to = Recorder()
-        settleInstall(finished(PackageInstaller.STATUS_FAILURE_ABORTED, installed = null, elapsedMs = 200), to)
-        assertEquals(listOf(ProfileInstallOutcome.Refused(null, singleApk = false)), to.refused)
-        assertTrue(to.failed.isEmpty())
+        assertEquals(com.yzddmr6.prismspace.failure.FailureAction.OpenInstallEntry, FailureReason.InstallCancelled.defaultAction)
     }
 
     // Install button lifecycle -----------------------------------------------------------------
