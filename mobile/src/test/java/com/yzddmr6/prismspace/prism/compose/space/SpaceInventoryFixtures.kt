@@ -38,6 +38,14 @@ internal object SpaceInventoryFixtures {
         |    State: -1
     """.trimMargin().lines()
 
+    /** A profile the system is removing (`<removing>`; it is marked partial and DISABLED meanwhile). */
+    val DUMPSYS_USER_WITH_REMOVING = DUMPSYS_USER_ANDROID16 + """
+        |  UserInfo{30: 双开空间 :1070} serialNo=1021 isPrimary=false parentId=0 <removing>  <partial>
+        |    Type: android.os.usertype.profile.MANAGED
+        |    Flags: 4208 (DISABLED|INITIALIZED|MANAGED_PROFILE|PROFILE)
+        |    State: -1
+    """.trimMargin().lines()
+
     /** Derived: no owners at all ("no owners" wording of `dpm list-owners`). */
     val DPM_NO_OWNERS = listOf("no owners")
 

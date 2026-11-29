@@ -68,7 +68,7 @@ object SpaceDeletionCoordinator {
                 privileged = { shell -> SpaceProvisioningEngine.deleteSpace(context, target.userId, target.visible, shell) },
             ),
             log = { DiagnosticLog.i(TAG, it) },
-        )
+        ).also { if (it == DeletionOutcome.Deleted) SpaceInventoryStore.forget(target.userId) }
     }
 
     private suspend fun deleteViaBridge(context: Context, userId: Int): RemovalRun {

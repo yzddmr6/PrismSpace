@@ -18,6 +18,9 @@ data class InventoryUser(
     /** `<partial>` on the UserInfo line or a PARTIAL flag: a half-created user. */
     val partial: Boolean,
     val state: String?,
+    /** `<removing>` on the UserInfo line: the system is removing this user (it is also marked partial and
+     *  disabled meanwhile). Not a leftover: it disappears by itself. */
+    val removing: Boolean = false,
 ) {
     /** A DISABLED flag: e.g. a profile left behind by an interrupted creation, invisible to the public profile list. */
     val disabled: Boolean? get() = flags?.contains("DISABLED")
@@ -62,6 +65,7 @@ fun parseDumpsysUsers(lines: List<String>?): List<InventoryUser> {
             parentId = PARENT_ID.find(attributes)?.groupValues?.get(1)?.toInt(),
             partial = "<partial>" in attributes || flags?.contains("PARTIAL") == true,
             state = state,
+            removing = "<removing>" in attributes,
         )
         i = j
     }
