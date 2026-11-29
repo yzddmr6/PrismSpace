@@ -10,6 +10,7 @@ import com.yzddmr6.prismspace.bridge.BridgeFileStore
 import com.yzddmr6.prismspace.bridge.BridgeInspectResult
 import com.yzddmr6.prismspace.bridge.BridgeOpenMode
 import com.yzddmr6.prismspace.bridge.CrossProfileForwardingKind
+import com.yzddmr6.prismspace.engine.CrossProfile
 import com.yzddmr6.prismspace.bridge.FileBridgePort
 import com.yzddmr6.prismspace.bridge.ImportApkSet
 import com.yzddmr6.prismspace.bridge.MAX_APK_PATH_COUNT
@@ -368,6 +369,8 @@ internal object MobileFileBridgePort : FileBridgePort {
                     ProfileDownloadsLauncher.crossProfilePreferredActivityComponent(context),
                 )
             }
+            // Same filter provisioning installs (revision 15); covers spaces not yet migrated.
+            CrossProfileForwardingKind.AppLaunch -> CrossProfile.installLaunchRelayForwarding(policies)
         }
         return true
     }

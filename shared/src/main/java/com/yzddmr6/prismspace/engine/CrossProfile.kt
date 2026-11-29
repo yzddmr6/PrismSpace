@@ -1,5 +1,6 @@
 package com.yzddmr6.prismspace.engine
 
+import android.app.admin.DevicePolicyManager.FLAG_MANAGED_CAN_ACCESS_PARENT
 import android.app.admin.DevicePolicyManager.FLAG_PARENT_CAN_ACCESS_MANAGED
 import android.content.*
 import com.yzddmr6.prismspace.util.DevicePolicies
@@ -17,6 +18,18 @@ object CrossProfile {
 	const val TRANSFER_OPEN_FROM_MAIN = "com.yzddmr6.prismspace.prism.transfer.TransferOpenFromMain"
 	/** Receives requests sent from the dual space; enabled in the main space, disabled in the dual space. */
 	const val TRANSFER_OPEN_FROM_DUAL = "com.yzddmr6.prismspace.prism.transfer.TransferOpenFromDual"
+
+	/** PrismSpace's own main → dual "open this clone" request, carried by the system intent forwarder to the
+	 *  dual space's relay page. It carries only a one-time nonce registered over the bridge beforehand. */
+	const val ACTION_LAUNCH_RELAY = "com.yzddmr6.prismspace.action.LAUNCH_RELAY"
+	const val EXTRA_LAUNCH_RELAY_NONCE = "com.yzddmr6.prismspace.extra.LAUNCH_RELAY_NONCE"
+	/** AOSP: FLAG_MANAGED_CAN_ACCESS_PARENT lets intents fired in the parent resolve in the managed profile. */
+	const val LAUNCH_RELAY_DIRECTION = FLAG_MANAGED_CAN_ACCESS_PARENT
+
+	/** The one definition of the launch-relay filter, installed by provisioning and by the runtime ensure path.
+	 *  No CATEGORY_DEFAULT: the request does not carry it; MATCH_DEFAULT_ONLY checks the target activity. */
+	@JvmStatic fun installLaunchRelayForwarding(policies: DevicePolicies) = policies.addCrossProfileIntentFilter(
+			IntentFilter(ACTION_LAUNCH_RELAY).apply { addCategory(CATEGORY_MANAGED_PROFILE) }, LAUNCH_RELAY_DIRECTION)
 
 	/** Ensure a cross-profile intent forwarder is registered for this action+CATEGORY_PARENT_PROFILE, then add
 	 *  the category to [intent] so the system routes it via the forwarder when startActivity is called.

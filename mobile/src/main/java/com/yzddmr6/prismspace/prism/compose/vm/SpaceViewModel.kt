@@ -19,9 +19,12 @@ import com.yzddmr6.prismspace.controller.PrismAppControl
 import com.yzddmr6.prismspace.controller.ClonePreparationStore
 import com.yzddmr6.prismspace.controller.SystemAppSelectionClient
 import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
-import com.yzddmr6.prismspace.engine.LAUNCH_OPERATION
+import com.yzddmr6.prismspace.engine.PrismManager
 import com.yzddmr6.prismspace.failure.Failure
 import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.failure.RouteResult
+import com.yzddmr6.prismspace.prism.launch.AppOpening
+import com.yzddmr6.prismspace.prism.launch.OpenResult
 import com.yzddmr6.prismspace.prism.failure.FailureCenter
 import com.yzddmr6.prismspace.data.PrismAppListProvider
 import com.yzddmr6.prismspace.prism.compose.space.ChannelSource
@@ -752,17 +755,17 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
 
     fun launch(context: Context, pkg: String, segment: SpaceSegment) {
         val app = appFor(pkg, segment) ?: return
-        if (segment == SpaceSegment.Dual) {
-            viewModelScope.launch checkSpace@{
-                spaceActionGate(selectedDualUsability(), LAUNCH_OPERATION).failure?.let {
-                    reportFailure(it, app.label.toString())
-                    return@checkSpace
-                }
-                PrismAppControl.launch(context, app)
+        val label = app.label.toString()
+        viewModelScope.launch {
+            val failure = if (segment == SpaceSegment.Dual) {
+                // The one opener: space gate, unfreeze and the launch ladder, all off the main thread.
+                (AppOpening.open(context, pkg) as? OpenResult.Failed)?.failure
+            } else {
+                // A main-space app is started in its own user; there is no clone to free.
+                (withContext(Dispatchers.IO) { PrismManager.launchApp(context, pkg, app.user) } as? RouteResult.Fail)?.failure
             }
-            return
+            failure?.let { reportFailure(it, label) }
         }
-        PrismAppControl.launch(context, app)
     }
 
     /** Fresh usability of the dual space — the single source both launch and uninstall

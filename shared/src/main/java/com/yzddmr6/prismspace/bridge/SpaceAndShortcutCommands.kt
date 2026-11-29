@@ -12,14 +12,6 @@ data class ProfileProvisioningFactsDto(
     val provisionComplete: Boolean,
 ) : Parcelable
 
-enum class LaunchOutcomeKind { Ok, AppMissing, Denied, Unknown }
-
-@Parcelize
-data class LaunchOutcomeDto(
-    val kind: LaunchOutcomeKind,
-    val reason: String? = null,
-) : Parcelable
-
 @Parcelize
 data class UpdateAllShortcutsInProfile(val dynamicLabel: Boolean) : ProfileCommand<Boolean> {
     override val id get() = "shortcut.update_all"
@@ -121,32 +113,6 @@ data class StartProfileDeactivation(val profileUserId: Int) : ParentCommand<Unit
 }
 
 @Parcelize
-data class UnfreezeAndLaunchApp(val packageName: String) : ProfileCommand<LaunchOutcomeDto> {
-    override val id get() = "app.unfreeze_and_launch"
-    override fun encodeResult(result: LaunchOutcomeDto, out: Bundle) = out.putParcelable(RESULT, result)
-    override fun decodeResult(src: Bundle): LaunchOutcomeDto = src.requireParcelableBridgeResult()
-}
-
-@Parcelize
-data class PrepareProfileShortcutLaunch(
-    val packageName: String,
-    val action: String?,
-    val dataUri: String?,
-    val categories: List<String>,
-) : ProfileCommand<Boolean> {
-    override val id get() = "shortcut.prepare_profile_launch"
-    override fun encodeResult(result: Boolean, out: Bundle) = out.putBoolean(RESULT, result)
-    override fun decodeResult(src: Bundle) = src.getBoolean(RESULT)
-}
-
-@Parcelize
-data object CancelProfileShortcutLaunch : ProfileCommand<Unit> {
-    override val id get() = "shortcut.cancel_profile_launch"
-    override fun encodeResult(result: Unit, out: Bundle) = Unit
-    override fun decodeResult(src: Bundle) = Unit
-}
-
-@Parcelize
 data class OpenAppDetailsInProfile(val packageName: String) : ProfileCommand<Unit> {
     override val id get() = "app.open_details_in_profile"
     override fun encodeResult(result: Unit, out: Bundle) = Unit
@@ -182,9 +148,6 @@ internal val SPACE_AND_SHORTCUT_COMMAND_SAMPLES: List<BridgeCommand<*>> = listOf
     EstablishBackwardGrant,
     SetAppOpMode("pkg", 1, 2, 10001),
     StartProfileDeactivation(10),
-    UnfreezeAndLaunchApp("pkg"),
-    PrepareProfileShortcutLaunch("pkg", "android.intent.action.VIEW", "https://example.test/path", listOf("cat")),
-    CancelProfileShortcutLaunch,
     OpenAppDetailsInProfile("pkg"),
     RequestAppUninstall("pkg"),
 )

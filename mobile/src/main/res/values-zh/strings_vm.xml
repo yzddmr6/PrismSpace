@@ -38,8 +38,6 @@
 
     <!-- Shared fallback for unknown reasons -->
 
-    <!-- LaunchFeedback -->
-
     <!-- PrismSettingsModeState: mode cards -->
     <string name="lz_vm_mode_normal_title">普通模式</string>
     <string name="lz_vm_mode_normal_status">可用</string>

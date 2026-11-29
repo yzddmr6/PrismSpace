@@ -1,7 +1,6 @@
 package com.yzddmr6.prismspace.shortcut
 
 import com.yzddmr6.prismspace.analytics.DiagnosticLog
-import android.app.Activity
 import android.app.ActivityManager
 import android.app.Service
 import android.content.*
@@ -24,14 +23,10 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Build.VERSION.SDK_INT
 import android.os.Build.VERSION_CODES.O
-import android.os.Build.VERSION_CODES.P
 import android.os.Build.VERSION_CODES.Q
 import android.os.Bundle
 import android.os.UserHandle
-import android.os.UserManager
 import android.util.Log
-import android.widget.Toast
-import android.widget.Toast.LENGTH_LONG
 import androidx.annotation.RequiresApi
 import androidx.core.content.getSystemService
 import androidx.core.content.pm.ShortcutInfoCompat
@@ -48,19 +43,15 @@ import com.yzddmr6.prismspace.data.helper.user
 import com.yzddmr6.prismspace.data.helper.userId
 import com.yzddmr6.prismspace.engine.PrismManager
 import com.yzddmr6.prismspace.mobile.R
-import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
-import com.yzddmr6.prismspace.prism.service.ProfileEntryLauncher
-import com.yzddmr6.prismspace.engine.LaunchResult
-import com.yzddmr6.prismspace.engine.launchReadinessFailure
 import com.yzddmr6.prismspace.failure.Failure
 import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.failure.RouteResult
 import com.yzddmr6.prismspace.failure.failureDetail
+import com.yzddmr6.prismspace.prism.launch.AppOpening
+import com.yzddmr6.prismspace.prism.launch.OpenResult
 import com.yzddmr6.prismspace.prism.failure.FailureCenter
 import com.yzddmr6.prismspace.bridge.Bridge
 import com.yzddmr6.prismspace.bridge.BridgeTargets
-import com.yzddmr6.prismspace.bridge.CancelProfileShortcutLaunch
-import com.yzddmr6.prismspace.bridge.EnsureAppFreeToLaunch
-import com.yzddmr6.prismspace.bridge.PrepareProfileShortcutLaunch
 import com.yzddmr6.prismspace.bridge.QueryDynamicShortcutLabelEnabled
 import com.yzddmr6.prismspace.bridge.RefreshShortcutInParent
 import com.yzddmr6.prismspace.bridge.RemoveShortcutsInParent
@@ -68,11 +59,9 @@ import com.yzddmr6.prismspace.bridge.ShortcutPort
 import com.yzddmr6.prismspace.bridge.UpdateAllShortcutsInProfile
 import com.yzddmr6.prismspace.bridge.isProfileProvisioningComplete
 import com.yzddmr6.prismspace.settings.PrismSettings
-import com.yzddmr6.prismspace.util.DevicePolicies
 import com.yzddmr6.prismspace.util.LifecycleActivity
 import com.yzddmr6.prismspace.util.OwnerUser
 import com.yzddmr6.prismspace.util.ProfileUser
-import com.yzddmr6.prismspace.util.Toasts
 import com.yzddmr6.prismspace.util.Users
 import com.yzddmr6.prismspace.util.Users.Companion.toId
 import kotlinx.coroutines.launch
@@ -84,14 +73,6 @@ object PrismAppShortcut {
 	private const val SCHEME_PACKAGE = "package"            // Introduced in PrismSpace 2.8 (deprecated)
 	private const val SCHEME_ANDROID_APP = "android-app"    // Introduced in PrismSpace 5.0 (deprecated)
 	private const val SCHEME_APP = "app"                    // Introduced in PrismSpace 5.3 (replacing "android-app" used before to avoid shortcut intent corruption after reboot)
-	private const val MAX_SHORTCUT_TEXT_LENGTH = 8_192
-	private const val MAX_SHORTCUT_CATEGORY_COUNT = 16
-	private const val PROFILE_LAUNCH_PREFS = "profile_shortcut_launch"
-	private const val KEY_PENDING = "pending"
-	private const val KEY_PACKAGE = "package"
-	private const val KEY_ACTION = "action"
-	private const val KEY_DATA = "data"
-	private const val KEY_CATEGORIES = "categories"
 
 	@OwnerUser @JvmStatic fun requestPin(context: Context, app: ApplicationInfo) {
 		val dynamic = isDynamicLabelEnabled(context)
@@ -269,98 +250,41 @@ object PrismAppShortcut {
 
 		companion object {
 
-			/** @return Whether to finish the launchpad activity */
-			@OwnerUser private fun prepareAndLaunch(activity: LifecycleActivity, pkg: String, intent: Intent? = null,
-													profile: UserHandle = Users.current()): Boolean =
-				doPrepareAndLaunch(activity, pkg, intent, profile) ?: true.also {
-					reportShortcutFailure(activity, Failure(FailureReason.AppMissing, SHORTCUT_OPERATION, "pkg=$pkg", profile.toId()), pkg) }
-
 			/** Shortcut taps run with no PrismSpace screen in front: the failure center shows the
 			 *  "what happened" sentence as a long toast and keeps the one log record. */
 			private fun reportShortcutFailure(context: Context, failure: Failure, pkg: String) =
 				FailureCenter.report(context, failure, subject = Apps.of(context).getAppName(pkg).toString())
 
-			/** @return Whether to finish the launchpad activity, or null for failure. */
-			@OwnerUser private fun doPrepareAndLaunch(activity: LifecycleActivity, pkg: String, intent: Intent?,
-			                                          profile: UserHandle): Boolean? {
-				val context = activity.applicationContext; val la = LauncherAppsCompat(context)
-				val app = la.getApplicationInfoNoThrows(pkg, MATCH_UNINSTALLED_PACKAGES, profile) ?: return null
-
-				val um = context.getSystemService<UserManager>()!!
-				if (SDK_INT < P || um.isUserUnlocked(profile))      // Quiet mode was introduced in Android P
-					return true.also { shuttleAndLaunch(activity, pkg, intent, profile, app.hidden) }
-
-				if (! app.hidden) la.get().run {    // Use LauncherApps to start non-frozen app within profile in Quiet Mode
-					val component = getActivityList(pkg, profile).getOrNull(0)?.componentName ?: return true.also {
-						// Same verdict as the list: no enabled launcher entry means "no UI", said out loud.
-						reportShortcutFailure(context, Failure(FailureReason.AppNoLauncherEntry, SHORTCUT_OPERATION, "pkg=$pkg", profile.toId()), pkg) }
-					startMainActivity(component, profile, null, null)
-					return true }
-
-				// PrismSpace is currently locked (deactivated), unlock it before launching shortcut
-				if (! DevicePolicies(context).isProfileOwner)   // Activating PrismSpace (to unfreeze app) requires managed MainSpace.
-					return true.also {
-						reportShortcutFailure(context, Failure(FailureReason.SpacePaused, SHORTCUT_OPERATION, "pkg=$pkg cannot activate", profile.toId()), pkg) }
-				val toast = Toast.makeText(context, R.string.prompt_activating_space, LENGTH_LONG).apply { show() }
-				return false.also { activity.lifecycleScope.launch {    // Do not finish the activity to keep coroutine running.
-					when(Users.requestQuietModeDisabled(context, profile)) {
-						true -> {
-							toast.cancel()    // Cancel as soon as shortcut is ready to launch
-							Log.i(TAG, "Launching shortcut...")
-							shuttleAndLaunch(activity, pkg, intent, profile, app.hidden) }
-						false -> reportShortcutFailure(
-							context, Failure(FailureReason.SpaceActivationDeclined, SHORTCUT_OPERATION, "pkg=$pkg", profile.toId()), pkg)
-					}
-					activity.finish() }}
+			/** @return Whether to finish the launchpad activity */
+			@OwnerUser private fun prepareAndLaunch(activity: LifecycleActivity, pkg: String, intent: Intent? = null,
+													profile: UserHandle = Users.current()): Boolean {
+				val context = activity.applicationContext
+				if (profile == Users.current()) {    // An app of this user: started here, no clone handling.
+					val app = LauncherAppsCompat(context).getApplicationInfoNoThrows(pkg, MATCH_UNINSTALLED_PACKAGES, profile)
+						?: return true.also { reportShortcutFailure(context, Failure(FailureReason.AppMissing, SHORTCUT_OPERATION, "pkg=$pkg", profile.toId()), pkg) }
+					if (app.hidden) PrismManager.ensureAppFreeToLaunch(context, pkg)
+					launch(context, pkg, intent)?.let { reportShortcutFailure(context, it, pkg) }
+					return true
 				}
-
-				private fun shuttleAndLaunch(activity: Activity, pkg: String, intent: Intent?, profile: UserHandle, frozen: Boolean) {
-					val context: Context = activity
-					val userId = profile.toId()
-					if (profile == Users.current()) {
-						if (frozen) PrismManager.ensureAppFreeToLaunch(context, pkg)
-						launch(context, pkg, intent)?.let { reportShortcutFailure(context, it, pkg) }
-						return
+				if (profile != Users.profile) return true.also {
+					reportShortcutFailure(context, Failure(FailureReason.SpaceMissing, SHORTCUT_OPERATION, "pkg=$pkg not the dual space", profile.toId()), pkg) }
+				// A dual-space clone opens through the one opener (gate, unfreeze, launch ladder), the same as in
+				// the app. A legacy deep-link shortcut opens the clone's main entry: its intent does not cross spaces.
+				if (intent != null) Log.i(TAG, "shortcut deep link opens the main entry pkg=$pkg")
+				activity.lifecycleScope.launch {    // This foreground activity stays until the open has settled.
+					when (val result = AppOpening.open(activity, pkg)) {
+						OpenResult.Ignored -> return@launch    // The open already in flight finishes this activity.
+						is OpenResult.Failed -> reportShortcutFailure(context, result.failure, pkg)
+						is OpenResult.Opened -> Unit
 					}
-					val target = BridgeTargets.profile(userId)
-					fun spaceMissing() = reportShortcutFailure(context, Failure(FailureReason.SpaceMissing, SHORTCUT_OPERATION, "pkg=$pkg", userId), pkg)
-					if (frozen) {
-						target ?: return spaceMissing()
-						// A home-screen tap gives this parent-side Activity foreground-launch authority. Android
-						// 16 blocks the profile provider process from starting an Activity after the Binder hop,
-						// so keep only the state mutation across the boundary and launch from this visible side.
-						when (val unfreeze = Bridge.inProfile(context, target).execute(EnsureAppFreeToLaunch(pkg))) {
-							is ShuttleOutcome.Failed -> return reportShortcutFailure(context, unfreeze.failure, pkg)
-							is ShuttleOutcome.Value -> launchReadinessFailure(unfreeze.value.orEmpty(), pkg, userId)
-								?.let { return reportShortcutFailure(context, it, pkg) }
-						}
-					}
-					if (intent == null) {
-						val launched = PrismManager.launchApp(context, pkg, profile)
-						if (launched is LaunchResult.Failed) reportShortcutFailure(context, launched.failure, pkg)
-						return
-					}
-					target ?: return spaceMissing()
-					val prepared = Bridge.inProfile(context, target).execute(PrepareProfileShortcutLaunch(
-						pkg,
-						intent.action,
-						intent.dataString,
-						intent.categories.orEmpty().toList(),
-					))
-					val accepted = prepared is ShuttleOutcome.Value && prepared.value == true
-					if (accepted && ProfileEntryLauncher.start(context, profile)) return
-					Bridge.inProfile(context, target).execute(CancelProfileShortcutLaunch)
-					val failure = when {
-						prepared is ShuttleOutcome.Failed -> prepared.failure
-						!accepted -> Failure(FailureReason.LaunchFailed, SHORTCUT_OPERATION, "pkg=$pkg entry request refused", userId)
-						else -> Failure(FailureReason.SpaceEntryUnreachable, SHORTCUT_OPERATION, "pkg=$pkg entry activity did not start", userId)
-					}
-					reportShortcutFailure(context, failure, pkg)
+					activity.finish()
 				}
+				return false
+			}
 
 			/** @return the failure, or null when the app was started. */
 			private fun launch(context: Context, pkg: String, intent: Intent?): Failure? {
-				if (intent == null) return (PrismManager.launchApp(context, pkg, Users.current()) as? LaunchResult.Failed)?.failure
+				if (intent == null) return (PrismManager.launchApp(context, pkg, Users.current()) as? RouteResult.Fail)?.failure
 				// Entrance activity may not contain CATEGORY_DEFAULT, component must be set in launch intent.
 				val resolve = context.packageManager.resolveActivity(intent, 0)
 					?: return Failure(FailureReason.AppNoLauncherEntry, SHORTCUT_OPERATION, "pkg=$pkg unresolved shortcut intent", Users.currentId())
@@ -414,77 +338,6 @@ object PrismAppShortcut {
 
 		override fun onCreate(savedInstanceState: Bundle?) = super.onCreate(savedInstanceState).also { onNewIntent(intent) }
 	}
-
-	internal fun launchPendingInProfile(activity: Activity): Boolean {
-		val request = consumeProfileLaunch(activity) ?: return false
-		return true.also {
-			runCatching {
-				val target = Intent(request.action, request.dataUri?.let(Uri::parse)).setPackage(request.packageName)
-				request.categories.forEach(target::addCategory)
-				val resolved = activity.packageManager.resolveActivity(target, 0)?.activityInfo
-					?.takeIf { it.packageName == request.packageName }
-					?: error("Unable to resolve shortcut target package=${request.packageName}")
-				target.component = ComponentName(resolved.packageName, resolved.name)
-				activity.startActivity(target.addFlags(FLAG_ACTIVITY_NEW_TASK))
-			}.onFailure {
-				// Runs in the dual space: the validated request could not be started there.
-				FailureCenter.report(
-					activity,
-					Failure(FailureReason.LaunchFailed, SHORTCUT_OPERATION, "pkg=${request.packageName} ${it.failureDetail()}"),
-					subject = Apps.of(activity).getAppName(request.packageName).toString(),
-				)
-			}
-		}
-	}
-
-	internal fun saveProfileLaunch(
-		context: Context,
-		packageName: String,
-		action: String?,
-		dataUri: String?,
-		categories: List<String>,
-	): Boolean {
-		if (!profileLaunchFieldsValid(packageName, action, dataUri, categories)) return false
-		return context.getSharedPreferences(PROFILE_LAUNCH_PREFS, Context.MODE_PRIVATE).edit()
-			.putBoolean(KEY_PENDING, true)
-			.putString(KEY_PACKAGE, packageName)
-			.putString(KEY_ACTION, action)
-			.putString(KEY_DATA, dataUri)
-			.putStringSet(KEY_CATEGORIES, categories.toSet())
-			.commit()
-	}
-
-	internal fun cancelProfileLaunch(context: Context) {
-		context.getSharedPreferences(PROFILE_LAUNCH_PREFS, Context.MODE_PRIVATE).edit().clear().commit()
-	}
-
-	private fun consumeProfileLaunch(context: Context): PendingProfileLaunch? {
-		val preferences = context.getSharedPreferences(PROFILE_LAUNCH_PREFS, Context.MODE_PRIVATE)
-		if (!preferences.getBoolean(KEY_PENDING, false)) return null
-		val packageName = preferences.getString(KEY_PACKAGE, null).orEmpty()
-		val action = preferences.getString(KEY_ACTION, null)
-		val dataUri = preferences.getString(KEY_DATA, null)
-		val categories = preferences.getStringSet(KEY_CATEGORIES, emptySet()).orEmpty().toList()
-		preferences.edit().clear().commit()
-		return PendingProfileLaunch(packageName, action, dataUri, categories)
-			.takeIf { profileLaunchFieldsValid(it.packageName, it.action, it.dataUri, it.categories) }
-	}
-
-	internal fun profileLaunchFieldsValid(
-		packageName: String,
-		action: String?,
-		dataUri: String?,
-		categories: List<String>,
-	): Boolean = packageName.isNotBlank() && packageName.length <= 255 &&
-		(action?.length ?: 0) <= 255 && (dataUri?.length ?: 0) <= MAX_SHORTCUT_TEXT_LENGTH &&
-		categories.size <= MAX_SHORTCUT_CATEGORY_COUNT && categories.all { it.length <= 255 }
-
-	private data class PendingProfileLaunch(
-		val packageName: String,
-		val action: String?,
-		val dataUri: String?,
-		val categories: List<String>,
-	)
 }
 
 class ShortcutsUpdater: BroadcastReceiver() {
@@ -505,16 +358,6 @@ class ShortcutsUpdater: BroadcastReceiver() {
 }
 
 internal object MobileShortcutPort : ShortcutPort {
-	override fun prepareProfileLaunch(
-		context: Context,
-		packageName: String,
-		action: String?,
-		dataUri: String?,
-		categories: List<String>,
-	) = PrismAppShortcut.saveProfileLaunch(context, packageName, action, dataUri, categories)
-
-	override fun cancelProfileLaunch(context: Context) = PrismAppShortcut.cancelProfileLaunch(context)
-
 	override fun updateAll(context: Context, dynamicLabel: Boolean): Boolean {
 		if (SDK_INT >= O) PrismAppShortcut.updateAll(context, dynamicLabel)
 		return true

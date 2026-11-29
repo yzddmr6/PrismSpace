@@ -1,6 +1,8 @@
 package com.yzddmr6.prismspace.prism.compose.vm
 
+import android.content.Context
 import android.content.pm.LauncherApps
+import android.os.UserHandle
 import com.yzddmr6.prismspace.data.PrismAppInfo
 import com.yzddmr6.prismspace.data.PrismAppListProvider
 import com.yzddmr6.prismspace.util.Users.Companion.isParentProfile
@@ -24,13 +26,26 @@ fun resolveLaunchability(hasEnabledLauncherEntry: Boolean?, hidden: Boolean, sus
  * now; a hidden package is invisible there, so the profile-side snapshot carried by the app list
  * page (enabled entries only, hidden packages included) is used instead.
  */
-internal fun dualLauncherEntry(app: PrismAppInfo, visibleLauncherPackages: Set<String>?): Boolean? {
+internal fun dualLauncherEntry(app: PrismAppInfo, visibleLauncherPackages: Set<String>?): Boolean? =
+    dualLauncherEntry(app.context(), app.user, app.packageName, app.isHidden, dualEntryAction(app), visibleLauncherPackages)
+
+/** The same fact from a package name alone (launcher shortcuts and the opener have no [PrismAppInfo]). */
+internal fun dualLauncherEntry(
+    context: Context,
+    profile: UserHandle,
+    pkg: String,
+    hidden: Boolean,
+    entryAction: String?,
+    visibleLauncherPackages: Set<String>?,
+): Boolean? {
     // An action entry (Settings without a launcher component on HyperOS) is an entry as well.
-    if (dualEntryAction(app) != null) return true
+    if (entryAction != null) return true
     return when {
-        !app.isHidden && visibleLauncherPackages != null -> app.packageName in visibleLauncherPackages
-        !app.isHidden -> hasLauncherActivity(app)
-        else -> PrismAppListProvider.getInstance(app.context()).snapshotLauncherEntry(app.user, app.packageName)
+        !hidden && visibleLauncherPackages != null -> pkg in visibleLauncherPackages
+        !hidden -> runCatching {
+            context.getSystemService(LauncherApps::class.java)!!.getActivityList(pkg, profile).isNotEmpty()
+        }.getOrNull()
+        else -> PrismAppListProvider.getInstance(context).snapshotLauncherEntry(profile, pkg)
     }
 }
 
@@ -38,13 +53,3 @@ internal fun dualLauncherEntry(app: PrismAppInfo, visibleLauncherPackages: Set<S
 internal fun dualEntryAction(app: PrismAppInfo): String? =
     if (app.user.isParentProfile()) null
     else PrismAppListProvider.getInstance(app.context()).snapshotEntryAction(app.user, app.packageName)
-
-internal fun hasLauncherActivity(app: PrismAppInfo): Boolean? = runCatching {
-    app.context().getSystemService(LauncherApps::class.java)!!.getActivityList(app.packageName, app.user).isNotEmpty()
-}.getOrNull()
-
-/** Fresh launchability of [app]; the parent user keeps its own launcher resolution. */
-internal fun currentLaunchability(app: PrismAppInfo): AppLaunchability =
-    if (app.user.isParentProfile()) {
-        if (app.isLaunchable) AppLaunchability.Launchable else AppLaunchability.NoLauncherEntry
-    } else resolveLaunchability(dualLauncherEntry(app, null), app.isHidden, app.isSuspended)
