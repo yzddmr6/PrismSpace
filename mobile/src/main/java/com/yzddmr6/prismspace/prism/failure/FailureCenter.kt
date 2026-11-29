@@ -92,10 +92,16 @@ internal fun spaceCauseOf(reason: FailureReason): SpaceUsability? = when (reason
     else -> null
 }
 
-/** Whether [item]'s cause is gone in [usability]; an unknown state proves nothing and resolves nothing. */
-internal fun isCauseResolved(item: PendingFailure, usability: SpaceUsability): Boolean {
+/**
+ * Whether [item]'s cause is gone in [usability] of the dual space [dualUserId]. An unknown state proves
+ * nothing and resolves nothing; a failure about another user (a shortcut to a deleted space) is not
+ * answered by this space's state.
+ */
+internal fun isCauseResolved(item: PendingFailure, usability: SpaceUsability, dualUserId: Int? = null): Boolean {
     if (usability == SpaceUsability.Unknown) return false
     val cause = spaceCauseOf(item.failure.reason) ?: return false
+    val target = item.failure.targetUser
+    if (target != null && dualUserId != null && target != dualUserId) return false
     return cause != usability
 }
 
@@ -164,8 +170,8 @@ object FailureCenter {
      * The classified dual-space state changed: every card whose cause it no longer is leaves the
      * queue for good (a resumed space drops "space paused"), so it can never come back later.
      */
-    fun onSpaceUsability(usability: SpaceUsability) =
-        _pending.update { queue -> queue.filterNot { isCauseResolved(it, usability) } }
+    fun onSpaceUsability(usability: SpaceUsability, dualUserId: Int? = null) =
+        _pending.update { queue -> queue.filterNot { isCauseResolved(it, usability, dualUserId) } }
 
     /** That screen is visible (started); returns the call for when it stops. */
     fun markHostVisible(): () -> Unit {

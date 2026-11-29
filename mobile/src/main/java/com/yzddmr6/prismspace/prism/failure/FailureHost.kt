@@ -66,13 +66,15 @@ fun FailureHost(
     }
     // A space card lives exactly as long as its cause: the classified space state is applied to the
     // queue (which drops resolved cards for good) and to what is drawn right now (no stale frame).
-    val usability by spaceUsabilityFlow().collectAsState(initial = SpaceUsability.Unknown)
-    LaunchedEffect(usability) { FailureCenter.onSpaceUsability(usability) }
+    val space by spaceUsabilityFlow().collectAsState(initial = SpaceUsability.Unknown to null)
+    val (usability, dualUserId) = space
+    LaunchedEffect(space) { FailureCenter.onSpaceUsability(usability, dualUserId) }
     val queue by FailureCenter.pending.collectAsState()
-    val head = queue.firstOrNull { !isCauseResolved(it, usability) } ?: return
+    val shown = queue.filterNot { isCauseResolved(it, usability, dualUserId) }
+    val head = shown.firstOrNull() ?: return
     FailureCard(
         item = head,
-        remaining = queue.count { !isCauseResolved(it, usability) } - 1,
+        remaining = shown.size - 1,
         dispatch = dispatch,
         hint = hint,
         onDismiss = { FailureCenter.dismiss(head.id) },
@@ -129,13 +131,16 @@ fun FailureCard(
  * classify its own space, so its hosts never auto-dismiss (Unknown resolves nothing).
  */
 @Composable
-private fun spaceUsabilityFlow(): Flow<SpaceUsability> {
+private fun spaceUsabilityFlow(): Flow<Pair<SpaceUsability, Int?>> {
     val app = LocalContext.current.applicationContext
     return remember(app) {
-        if (!runCatching { Users.isParentProfile() }.getOrDefault(false)) flowOf(SpaceUsability.Unknown)
+        if (!runCatching { Users.isParentProfile() }.getOrDefault(false)) flowOf(SpaceUsability.Unknown to null)
         else SpaceStateRepository(app).state.map { snapshot ->
-            if (snapshot !is SpaceSnapshot.Loaded) SpaceUsability.Unknown
-            else SpaceRepositoryProvider.get(app).let { repo -> repo.dualSpace()?.let(repo::usabilityOf) ?: SpaceUsability.NotProvisioned }
+            if (snapshot !is SpaceSnapshot.Loaded) SpaceUsability.Unknown to null
+            else SpaceRepositoryProvider.get(app).let { repo ->
+                val dual = repo.dualSpace()
+                (dual?.let(repo::usabilityOf) ?: SpaceUsability.NotProvisioned) to dual?.userId
+            }
         }
     }
 }

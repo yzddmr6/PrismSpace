@@ -87,6 +87,11 @@ class FailureCarrierTest {
         assertTrue(isCauseResolved(locked, SpaceUsability.Usable))
         val unknown = PendingFailure(2, Failure(FailureReason.SpaceStateUnknown, "x"))
         assertTrue(isCauseResolved(unknown, SpaceUsability.Suspended))
+        // A failure about another user (a shortcut to a deleted space) is not answered by this space.
+        val staleShortcut = PendingFailure(4, Failure(FailureReason.SpaceMissing, "shortcut.launch", targetUser = 30))
+        assertFalse(isCauseResolved(staleShortcut, SpaceUsability.Usable, dualUserId = 20))
+        assertTrue(isCauseResolved(PendingFailure(5, Failure(FailureReason.SpacePaused, "x", targetUser = 20)),
+            SpaceUsability.Usable, dualUserId = 20))
         // Generic reasons are never auto-dismissed.
         assertFalse(isCauseResolved(PendingFailure(3, Failure(FailureReason.Unexpected, "x")), SpaceUsability.Usable))
     }
