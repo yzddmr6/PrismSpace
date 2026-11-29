@@ -22,9 +22,11 @@ verify.
    Presentation logic should be pure and unit-tested.
 4. Run the local gate before pushing:
    ```bash
-   ./gradlew :mobile:testDebugUnitTest :shared:testDebugUnitTest :probe:testDebugUnitTest
-   ./gradlew :assembly:assembleCompleteNormalDebug :probe:assembleDebug
+   ./gradlew prismCheck
    ```
+   `prismCheck` is the single gate used by CI and the release workflow: unit
+   tests of every module, debug and release APK builds, and the release
+   mapping check.
    Add focused tests for behavior changes. Use a real device for UI, profile,
    install, or cross-profile behavior changes.
 5. Commit messages: `type(scope): summary` (e.g. `fix(prismspace): …`),

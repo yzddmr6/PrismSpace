@@ -38,5 +38,5 @@ jobs:
       - name: Verify version metadata
         run: ./scripts/resolve-release-version.sh --bump none --version "$(sed -n 's/^VERSION_NAME=//p' version.properties)"
 
-      - name: Build debug APK and run unit tests
-        run: ./gradlew --no-daemon --max-workers=2 :assembly:assembleCompleteNormalDebug :mobile:testDebugUnitTest :shared:testDebugUnitTest
+      - name: Run prismCheck gate
+        run: ./gradlew --no-daemon --max-workers=2 prismCheck
