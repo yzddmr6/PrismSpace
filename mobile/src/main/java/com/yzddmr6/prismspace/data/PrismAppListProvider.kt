@@ -114,7 +114,7 @@ class PrismAppListProvider : AppListProvider<PrismAppInfo>() {
 					// Policy state is profile-side truth; the parent only caches it per snapshot.
 					mPolicyHidden[profile] = entries.filter(ProfileAppEntry::policyHidden).mapTo(HashSet(), ProfileAppEntry::packageName)
 					mPolicyEnabled[profile] = entries.filter(ProfileAppEntry::policyEnabled).mapTo(HashSet(), ProfileAppEntry::packageName)
-					mLauncherEntries[profile] = entries.filter(ProfileAppEntry::launcherEntry).mapTo(HashSet(), ProfileAppEntry::packageName)
+					mLauncherEntries[profile] = knownLauncherEntries(entries)
 					mEntryActions[profile] = entries.mapNotNull { e -> e.entryAction?.let { e.packageName to it } }.toMap()
 				}?.asSequence()?.map(ProfileAppEntry::toApplicationInfo)
 				// The failure already has its one record (bridge or query below); a paused or locked
@@ -199,8 +199,11 @@ class PrismAppListProvider : AppListProvider<PrismAppInfo>() {
 	/** Whether the profile-side policy makes [pkg] available by the user's choice (the user's 分身). */
 	fun isPolicyEnabled(profile: UserHandle, pkg: String): Boolean = mPolicyEnabled[profile]?.contains(pkg) == true
 
-	/** Enabled launcher entry from the last profile snapshot; null when no snapshot covers [profile]. */
-	fun snapshotLauncherEntry(profile: UserHandle, pkg: String): Boolean? = mLauncherEntries[profile]?.contains(pkg)
+	/**
+	 * Enabled launcher entry from the last profile snapshot; null when it is unknown: no snapshot
+	 * covers [profile] or [pkg], or the profile side could not establish it (a hidden package).
+	 */
+	fun snapshotLauncherEntry(profile: UserHandle, pkg: String): Boolean? = mLauncherEntries[profile]?.get(pkg)
 
 	/** Profile-side action that opens [pkg]'s UI when it has no launcher entry (e.g. HyperOS Settings). */
 	fun snapshotEntryAction(profile: UserHandle, pkg: String): String? = mEntryActions[profile]?.get(pkg)
@@ -267,7 +270,7 @@ class PrismAppListProvider : AppListProvider<PrismAppInfo>() {
 	private val mLauncherApps by lazy { context().getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps }
 	private val mPolicyHidden = ConcurrentHashMap<UserHandle, Set<String>>()
 	private val mPolicyEnabled = ConcurrentHashMap<UserHandle, Set<String>>()
-	private val mLauncherEntries = ConcurrentHashMap<UserHandle, Set<String>>()
+	private val mLauncherEntries = ConcurrentHashMap<UserHandle, Map<String, Boolean>>()
 	private val mEntryActions = ConcurrentHashMap<UserHandle, Map<String, String>>()
 	private val mCriticalSystemPackages by lazy { SystemAppsManager.detectCriticalSystemPackages(context().packageManager) }
 
@@ -295,18 +298,24 @@ internal object MobileAppListPort : AppListPort {
         if (startLong >= apps.size) return ProfileAppPage(emptyList(), false)
         val start = startLong.toInt()
         val end = minOf(start + effectiveSize, apps.size)
+        // The launcher-entry fact is the platform's own answer for this user, independent of the
+        // system app policy (whose snapshot may be empty): one query per page.
+        val launcherPackages = runCatching {
+            context.packageManager.queryIntentActivities(launcher, MATCH_UNINSTALLED_PACKAGES)
+                .mapNotNullTo(HashSet()) { it.activityInfo?.packageName }
+        }.getOrNull()
         // The policy is evaluated once per page, not per entry.
         val policy = runCatching { SystemAppPolicyRuntime.listSnapshot(context) }.getOrElse { error ->
             DiagnosticLog.w(TAG, "system app policy snapshot unavailable", error)
             SystemAppListSnapshot.EMPTY
         }
         return ProfileAppPage(
-            apps.subList(start, end).map { it.toProfileAppEntry(context, policy) },
+            apps.subList(start, end).map { it.toProfileAppEntry(context, policy, launcherPackages) },
             hasMore = end < apps.size,
         )
     }
 
-    private fun ApplicationInfo.toProfileAppEntry(context: Context, policy: SystemAppListSnapshot): ProfileAppEntry {
+    private fun ApplicationInfo.toProfileAppEntry(context: Context, policy: SystemAppListSnapshot, launcherPackages: Set<String>?): ProfileAppEntry {
         val hidden = AppInfo.isHidden(this) ?: runCatching {
             !context.getSystemService(LauncherApps::class.java).isPackageEnabled(packageName, Users.current())
         }.getOrDefault(false)
@@ -322,7 +331,7 @@ internal object MobileAppListPort : AppListPort {
             sourceDir = sourceDir,
             publicSourceDir = publicSourceDir,
             splitSourceDirs = splitSourceDirs?.toList().orEmpty(),
-            launcherEntry = packageName in policy.enabledLauncherPackages,
+            launcherEntry = launcherEntryFact(launcherPackages?.let { packageName in it }, hidden),
             policyHidden = packageName in policy.policyHidden,
             entryAction = policy.entryActions[packageName],
             policyEnabled = packageName in policy.policyEnabled,
@@ -344,6 +353,24 @@ private fun ProfileAppEntry.toApplicationInfo() = ApplicationInfo().also { info 
 }
 
 private const val TAG = "Prism.ALP"
+
+/**
+ * "Has an enabled launcher entry" for one profile package, answered once at the source.
+ * [listed] is whether the launcher query of this user returned the package (null: the query failed).
+ * Being listed is a definite yes. Not being listed is a definite no only for a visible package: the
+ * platform leaves a hidden (frozen) package out of launcher resolution, so for a hidden package
+ * absence proves nothing and the fact is unknown. Consumers block only on a definite no; an unknown
+ * fact is settled by the launch itself after unfreezing.
+ */
+internal fun launcherEntryFact(listed: Boolean?, hidden: Boolean): Boolean? = when {
+    listed == true -> true
+    listed == false && !hidden -> false
+    else -> null
+}
+
+/** The main side's cache of the profile facts: only the known ones (true / false); unknown is absent. */
+internal fun knownLauncherEntries(entries: List<ProfileAppEntry>): Map<String, Boolean> =
+    entries.mapNotNull { entry -> entry.launcherEntry?.let { entry.packageName to it } }.toMap()
 
 internal fun mergeAppsByPackage(
 	profileApps: Sequence<ApplicationInfo>, visibleOrKnownApps: Sequence<ApplicationInfo>

@@ -77,8 +77,9 @@ data class ProfileAppEntry(
     val sourceDir: String?,
     val publicSourceDir: String?,
     val splitSourceDirs: List<String>,
-    /** Has an enabled launcher activity in the profile (hidden packages included). */
-    val launcherEntry: Boolean = false,
+    /** Has an enabled launcher activity in the profile; null when the profile side cannot tell
+     *  (a hidden package, which the platform leaves out of launcher resolution). */
+    val launcherEntry: Boolean? = null,
     /** The system app policy targets this package as unavailable ("not in this space"). */
     val policyHidden: Boolean = false,
     /** Action that opens the package's UI inside the profile when it has no launcher entry. */

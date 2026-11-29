@@ -105,6 +105,17 @@ class AppOpenerTest {
 
     // --- Unfreeze -------------------------------------------------------------------------------
 
+    // B2: a frozen clone's entry is unknown at the source; only a definite "no entry" blocks.
+    @Test fun aFrozenCloneWithAnUnknownEntryIsUnfrozenAndOpenedButADefiniteNoBlocks() {
+        val frozen = FakePorts(facts = CloneFacts(true, hidden = true, suspended = true, launcherEntry = null, entryAction = null))
+        assertEquals(OpenResult.Opened(AppOpener.ROUTE_DIRECT), open(frozen))
+        assertEquals(listOf("ensureFree", "direct"), frozen.calls)
+        val noEntry = FakePorts(facts = CloneFacts(true, hidden = true, suspended = true, launcherEntry = false, entryAction = null))
+        val result = open(noEntry) as OpenResult.Failed
+        assertEquals(FailureReason.AppNoLauncherEntry, result.failure.reason)
+        assertTrue(noEntry.calls.isEmpty())
+    }
+
     @Test fun suspendedOnlyHiddenOnlyAndBothAreFreedByOneBridgeCallThenLaunched() {
         listOf(
             CloneFacts(true, hidden = false, suspended = true, launcherEntry = true, entryAction = null),
