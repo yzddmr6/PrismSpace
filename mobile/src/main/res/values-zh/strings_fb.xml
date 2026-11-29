@@ -4,5 +4,4 @@
     <string name="fb_apk_transferred">安装包已传到双开空间：%1$s</string>
     <string name="fb_opened_downloads">已打开双开空间下载目录</string>
     <string name="fb_opened_profile_entry">已打开 PrismSpace 双开空间</string>
-    <string name="fb_opened_profile_entry_retry">已打开 PrismSpace 双开空间，请在完成重连后返回 PrismSpace 重试。</string>
 </resources>

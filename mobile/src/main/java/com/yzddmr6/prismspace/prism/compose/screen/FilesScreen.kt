@@ -5,7 +5,6 @@ import com.yzddmr6.prismspace.failure.Failure
 import com.yzddmr6.prismspace.failure.FailureReason
 import com.yzddmr6.prismspace.prism.failure.FailureCenter
 import com.yzddmr6.prismspace.prism.failure.failureSentence
-import com.yzddmr6.prismspace.prism.service.FileTransferResult
 import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -62,7 +61,6 @@ import com.yzddmr6.prismspace.prism.compose.component.TransferSheetHost
 import com.yzddmr6.prismspace.prism.compose.theme.PrismSpacing
 import com.yzddmr6.prismspace.prism.compose.vm.FilesViewModel
 import com.yzddmr6.prismspace.prism.compose.vm.TransferSheetViewModel
-import com.yzddmr6.prismspace.prism.service.FileBridgeService
 import com.yzddmr6.prismspace.prism.service.prepareSystemFilePickerUsable
 import com.yzddmr6.prismspace.prism.transfer.TransferEntry
 import com.yzddmr6.prismspace.prism.transfer.TransferSheetState
@@ -235,10 +233,7 @@ fun FilesScreen() {
                             gate.failure?.let { FailureCenter.report(context, it) }
                             return@launch
                         }
-                        activity?.let { host ->
-                            val result = FileBridgeService().openProfileInstallEntry(host)
-                            if (result is FileTransferResult.Failed) FailureCenter.report(context, result.failure)
-                        }
+                        activity?.let(vm::openInstallEntry)
                     }
                 },
             )

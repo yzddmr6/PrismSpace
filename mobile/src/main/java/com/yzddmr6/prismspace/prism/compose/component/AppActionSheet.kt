@@ -1,11 +1,8 @@
 package com.yzddmr6.prismspace.prism.compose.component
 
-import com.yzddmr6.prismspace.prism.failure.FailureCenter
 import com.yzddmr6.prismspace.prism.failure.failureSentence
-import com.yzddmr6.prismspace.prism.service.FileTransferResult
 import android.app.Activity
 import android.content.Context
-import android.util.Log
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,8 +28,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.yzddmr6.prismspace.controller.PrismAppClones
 import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.prism.compose.theme.PrismSpacing
 import com.yzddmr6.prismspace.prism.compose.vm.SpaceRow
@@ -46,8 +41,6 @@ import com.yzddmr6.prismspace.prism.compose.vm.DualFreezeAction
 import com.yzddmr6.prismspace.prism.compose.vm.SystemMembershipAction
 import com.yzddmr6.prismspace.prism.compose.vm.dualFreezeAction
 import com.yzddmr6.prismspace.prism.compose.vm.systemMembershipAction
-import com.yzddmr6.prismspace.prism.service.FileBridgeService
-import com.yzddmr6.prismspace.prism.ui.PrismAppsViewModel
 import com.yzddmr6.prismspace.shortcut.PrismAppShortcut
 import kotlinx.coroutines.launch
 
@@ -80,8 +73,7 @@ fun AppActionSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    val prismAppsVm: PrismAppsViewModel = viewModel()
-    val activity = LocalContext.current as? androidx.fragment.app.FragmentActivity
+    val activity = LocalContext.current as? Activity
 
     fun dismiss() {
         scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
@@ -265,23 +257,15 @@ fun AppActionSheet(
                             return@SheetAction
                         }
                         dismiss()
-                        if (activity != null) {
-                            val result = FileBridgeService().openProfileInstallEntry(activity)
-                            if (result is FileTransferResult.Failed) FailureCenter.report(context, result.failure)
-                        }
+                        if (activity != null) vm.openInstallEntry(activity)
                     }
                 } else {
                     SheetAction(
                         icon = PrismIcons.Add,
                         title = stringResource(R.string.lz_app_clone_to_dual_space),
                     ) {
-                        Log.i(TAG, "Main action clone tapped pkg=${row.pkg} activity=${activity != null}")
                         dismiss()
-                        val app = vm.appFor(row.pkg, SpaceSegment.Main)
-                        Log.i(TAG, "Main action clone app lookup pkg=${row.pkg} found=${app != null}")
-                        if (app != null && activity != null) {
-                            PrismAppClones(activity, prismAppsVm, app, onCloneStateChanged = vm::refresh).request()
-                        }
+                        vm.requestClone(row.pkg)
                     }
                 }
             }
@@ -290,8 +274,6 @@ fun AppActionSheet(
         }
     }
 }
-
-private const val TAG = "Prism.ActionSheet"
 
 @Composable
 private fun SheetAction(

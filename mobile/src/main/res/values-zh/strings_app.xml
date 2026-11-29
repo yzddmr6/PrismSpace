@@ -42,5 +42,10 @@
     <string name="lz_clone_confirm_body_system">系统应用只需在双开空间内启用，无需复制安装包。</string>
     <string name="lz_clone_enable_system">启用</string>
     <string name="lz_clone_auto_install">自动安装</string>
+    <string name="lz_clone_step_checking">正在检查添加方式…</string>
+    <string name="lz_clone_step_installing">正在通过 %1$s 安装到双开空间…</string>
+    <string name="lz_clone_step_enabling">正在双开空间中启用…</string>
+    <string name="lz_clone_fallback_note">未使用 %1$s：%2$s</string>
+    <string name="lz_clone_done">完成</string>
     <string name="lz_app_delete_dual_space_warning_count">将永久删除 %1$d 个分身，以及其中的账号、应用数据和空间内文件。此操作不可恢复。</string>
 </resources>

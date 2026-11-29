@@ -1,8 +1,6 @@
 package com.yzddmr6.prismspace.prism.compose.screen
 
-import com.yzddmr6.prismspace.prism.failure.FailureCenter
 import com.yzddmr6.prismspace.prism.failure.failureSentence
-import com.yzddmr6.prismspace.prism.service.FileTransferResult
 import android.graphics.Bitmap
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -79,7 +77,6 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.yzddmr6.prismspace.controller.PrismAppClones
 import com.yzddmr6.prismspace.prism.compose.component.AppActionSheet
 import com.yzddmr6.prismspace.prism.compose.component.DisabledAlpha
 import com.yzddmr6.prismspace.prism.compose.component.PrismIcons
@@ -103,6 +100,7 @@ import com.yzddmr6.prismspace.prism.compose.vm.SpaceSegment
 import com.yzddmr6.prismspace.prism.compose.vm.SpaceSegmentState
 import com.yzddmr6.prismspace.prism.compose.vm.SpaceUiState
 import com.yzddmr6.prismspace.prism.compose.vm.SpaceViewModel
+import com.yzddmr6.prismspace.clone.CloneSheet
 import com.yzddmr6.prismspace.prism.compose.vm.SpaceBrowseOptions
 import com.yzddmr6.prismspace.prism.compose.vm.SpaceActionGate
 import com.yzddmr6.prismspace.prism.compose.vm.ActionFeedback
@@ -111,15 +109,12 @@ import com.yzddmr6.prismspace.prism.compose.vm.batchActionsFor
 import com.yzddmr6.prismspace.prism.compose.vm.batchAllSelected
 import com.yzddmr6.prismspace.prism.compose.vm.spaceActionGate
 import com.yzddmr6.prismspace.prism.compose.vm.prismResolver
-import com.yzddmr6.prismspace.prism.service.FileBridgeService
-import com.yzddmr6.prismspace.prism.ui.PrismAppsViewModel
 import com.yzddmr6.prismspace.mobile.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SpaceScreen() {
     val vm: SpaceViewModel = viewModel()
-    val prismAppsVm: PrismAppsViewModel = viewModel()
     val uiState by vm.uiState.collectAsState()
     val context = LocalContext.current
     val activity = context as? FragmentActivity
@@ -232,7 +227,7 @@ fun SpaceScreen() {
                         when (action) {
                             // Confirm once before destructive uninstall / before the serial clone run.
                             BatchAction.Uninstall, BatchAction.CopyToDual -> pendingBatch = action
-                            BatchAction.Freeze -> if (activity != null) vm.executeBatch(action, activity, prismAppsVm)
+                            BatchAction.Freeze -> vm.executeBatch(action)
                         }
                     },
                     onUninstallBlocked = { uninstallEntry.failure?.let { vm.reportFailure(it) } },
@@ -332,18 +327,14 @@ fun SpaceScreen() {
                             SpaceRowAction.AddClone -> {
                                 // Same entry as the action sheet: confirm sheet follows the configured
                                 // method; the row button never skips it.
-                                val app = vm.appFor(row.pkg, SpaceSegment.Main)
-                                if (app != null && activity != null) {
-                                    PrismAppClones(activity, prismAppsVm, app, onCloneStateChanged = vm::refresh).request()
-                                }
+                                vm.requestClone(row.pkg)
                             }
                             SpaceRowAction.ContinueInstall -> {
                                 // Pending-install row action: gated like the sheet's 继续安装 entry.
                                 if (!installEntry.enabled) {
                                     installEntry.failure?.let { vm.reportFailure(it) }
                                 } else if (activity != null) {
-                                    val result = FileBridgeService().openProfileInstallEntry(activity)
-                                    if (result is FileTransferResult.Failed) vm.reportFailure(result.failure)
+                                    vm.openInstallEntry(activity)
                                 }
                             }
                         }
@@ -368,6 +359,18 @@ fun SpaceScreen() {
                 },
             )
         }
+    }
+
+    // Add-clone sheet: confirm → running step → installed / prepared; a failure goes to the carrier.
+    val cloneSheet by vm.cloneSheet.collectAsState()
+    cloneSheet?.let { sheet ->
+        CloneSheet(
+            state = sheet,
+            onConfirm = vm::confirmClone,
+            onChangeMethod = { vm.dismissClone(); AppLaunchSignals.signalOpenRunMode() },
+            onOpenInstallEntry = { if (activity != null) vm.openInstallEntry(activity) },
+            onDismiss = vm::dismissClone,
+        )
     }
 
     uiState.mainCopyLostPackage?.let { pkg ->
@@ -415,7 +418,7 @@ fun SpaceScreen() {
             danger = danger,
             onConfirm = {
                 pendingBatch = null
-                if (activity != null) vm.executeBatch(action, activity, prismAppsVm)
+                vm.executeBatch(action)
             },
             onDismiss = { pendingBatch = null },
         )

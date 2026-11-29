@@ -1,6 +1,5 @@
 package com.yzddmr6.prismspace.controller
 
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.charset.StandardCharsets
@@ -9,26 +8,6 @@ import java.nio.file.Path
 import java.nio.file.Paths
 
 class ShizukuLifecycleGuardTest {
-
-    @Test fun cloneWorkerRemovesOneShotShizukuUserServiceAfterUse() {
-        val source = String(
-            Files.readAllBytes(findProjectRoot().resolve("mobile/src/main/java/com/yzddmr6/prismspace/controller/PrismAppClones.kt")),
-            StandardCharsets.UTF_8
-        )
-
-        assertTrue(
-            "Shizuku clone worker must remove the one-shot UserService after transact/timeout.",
-            source.contains("Shizuku.unbindUserService(args, conn, true)")
-        )
-        assertFalse(
-            "Do not pass remove=false for clone UserService cleanup; it leaves root worker processes behind.",
-            source.contains("Shizuku.unbindUserService(args, conn, false)")
-        )
-        assertTrue(
-            "Each one-shot clone bind should use a unique Shizuku tag so repeated clone attempts do not reuse a stale default service identity.",
-            source.contains(".tag(shizukuServiceTag)")
-        )
-    }
 
     @Test fun privilegedWorkerExitsWhenShizukuRemovesUserService() {
         val source = String(

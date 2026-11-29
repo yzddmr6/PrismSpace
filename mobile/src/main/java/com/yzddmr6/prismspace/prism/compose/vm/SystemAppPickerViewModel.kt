@@ -7,22 +7,21 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES
 import android.os.Build
 import android.os.SystemClock
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.yzddmr6.prismspace.analytics.DiagnosticLog
 import com.yzddmr6.prismspace.bridge.SelectionFinish
 import com.yzddmr6.prismspace.bridge.SystemAppChoice
-import com.yzddmr6.prismspace.controller.PrismAppClones
+import com.yzddmr6.prismspace.clone.CloneSource
+import com.yzddmr6.prismspace.clone.NoPrivilege
+import com.yzddmr6.prismspace.clone.cloneExecutor
 import com.yzddmr6.prismspace.controller.SystemAppSelectionClient
-import com.yzddmr6.prismspace.data.PrismAppListProvider
 import com.yzddmr6.prismspace.data.helper.installed
 import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.prism.compose.nav.SYSTEM_APP_PICKER_ORIGIN_SETUP
 import com.yzddmr6.prismspace.prism.compose.nav.SYSTEM_APP_PICKER_ORIGIN_SPACE
 import com.yzddmr6.prismspace.prism.compose.nav.SystemAppPickerPrompt
-import com.yzddmr6.prismspace.prism.compose.space.PrivilegedResolution
 import com.yzddmr6.prismspace.prism.compose.space.SpaceStateRepository
 import com.yzddmr6.prismspace.prism.compose.space.SpaceUsability
 import com.yzddmr6.prismspace.prism.compose.space.spaceUsabilityFromState
@@ -36,8 +35,6 @@ import com.yzddmr6.prismspace.provisioning.SelectionStatus
 import com.yzddmr6.prismspace.util.LauncherAppsCompat
 import com.yzddmr6.prismspace.util.PrismLocale
 import com.yzddmr6.prismspace.util.UserHandles
-import com.yzddmr6.prismspace.util.Users
-import com.yzddmr6.prismspace.util.Users.Companion.toId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -91,7 +88,7 @@ class SystemAppPickerViewModel(app: Application, savedState: SavedStateHandle) :
 
     fun toggle(pkg: String) { _state.value = SystemAppPickerReducer.toggle(_state.value, pkg) }
 
-    fun confirm(activity: FragmentActivity) {
+    fun confirm() {
         val current = _state.value
         if (current.phase != SystemAppPickerPhase.Ready) return
         _state.value = SystemAppPickerReducer.submitting(current)
@@ -114,19 +111,17 @@ class SystemAppPickerViewModel(app: Application, savedState: SavedStateHandle) :
                 return@launch
             }
             SystemAppSelectionClient.record(context, userId, report, chosen = current.checked)
-            val counts = if (commit.prepare.isEmpty()) BatchCloneCounts(0, 0, 0) else runBatchClone(
-                commit.prepare,
-                BatchClonePort { pkg ->
-                    val app = PrismAppListProvider.getInstance(context)[pkg, Users.parentProfile]
-                        ?: return@BatchClonePort BatchCloneResult.Failed()
-                    PrismAppClones(activity, this@SystemAppPickerViewModel, app).requestForBatch(PrivilegedResolution.NotApplicable, forceNormalPreparation = true)
-                },
-                activate = {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) runCatching {
-                        Users.requestQuietModeDisabled(context, UserHandles.of(userId))
-                    }.getOrDefault(false) else false
-                },
-            )
+            // Preinstalled apps: the normal copy + user-confirmed install only, whatever the mode.
+            val counts = if (commit.prepare.isEmpty()) BatchCloneCounts(0, 0, 0) else {
+                val executor = cloneExecutor(context, NoPrivilege)
+                val labels = current.preinstalled.associate { it.pkg to it.label }
+                val sources = commit.prepare.map { pkg -> CloneSource(pkg, labels[pkg] ?: pkg, systemApp = false) }
+                runBatchClone(sources, executor::add).also { summary ->
+                    summary.failuresByReason.values.forEach { failed ->
+                        FailureCenter.report(context, failed.first().second, failed.joinToString(", ") { it.first.label })
+                    }
+                }.counts
+            }
             val enabled = report.available.count { it in current.checked }
             val absent = report.absent.count { it in current.checked }
             val failed = report.failed.count { it in current.checked } + counts.failed

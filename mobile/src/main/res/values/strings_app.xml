@@ -42,5 +42,10 @@
     <string name="lz_clone_confirm_body_system">System apps are simply enabled inside the dual space — no package copy is needed.</string>
     <string name="lz_clone_enable_system">Enable</string>
     <string name="lz_clone_auto_install">Install automatically</string>
+    <string name="lz_clone_step_checking">Checking how to add it…</string>
+    <string name="lz_clone_step_installing">Installing into the dual space with %1$s…</string>
+    <string name="lz_clone_step_enabling">Enabling it in the dual space…</string>
+    <string name="lz_clone_fallback_note">%1$s not used: %2$s</string>
+    <string name="lz_clone_done">Done</string>
     <string name="lz_app_delete_dual_space_warning_count">Permanently deletes %1$d clones together with their accounts, app data and in-space files. This cannot be undone.</string>
 </resources>
