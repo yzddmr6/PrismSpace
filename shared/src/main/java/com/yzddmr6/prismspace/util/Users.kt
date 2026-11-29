@@ -114,15 +114,29 @@ class Users : PseudoContentProvider() {
 				logOwnership(ownership)
 			} else {
 				sCurrentProfileManagedByPrism = runCatching { DevicePolicies(context).isProfileOwner }.getOrDefault(false)
+				val enabled = isCurrentProfileEnabled(profiles)
 				for (user in profiles.filterNot { it == parentProfile })
 					if (user != CURRENT) Log.w(TAG, "Skip sibling profile (may not managed by PrismSpace): ${user.toId()}")
 					else if (sCurrentProfileManagedByPrism) Log.i(TAG, "Profile managed by PrismSpace: ${user.toId()}")
 					else Log.w(TAG, "Current profile is not managed by PrismSpace: ${user.toId()}")
+				if (! enabled) Log.i(TAG, "Current profile ${CURRENT_ID} is not enabled yet (owner=$sCurrentProfileManagedByPrism)")
 
-				profile = CURRENT.takeIf { sCurrentProfileManagedByPrism }
+				// Inside the profile, "the dual space" exists only once it is both ours and enabled: a profile
+				// the system provisioning flow has not enabled yet is not a space (pre-#36 meaning, restored).
+				profile = CURRENT.takeIf { sCurrentProfileManagedByPrism && enabled }
 				sLeftoverProfiles = emptyList()
 			}
 		}
+
+		/**
+		 * Is the current (non-parent) profile enabled? [UserManager.getUserProfiles] lists enabled profiles
+		 * only, so a managed profile the system provisioning flow has not enabled yet
+		 * ([android.app.admin.DevicePolicyManager.setProfileEnabled] not called) is absent from it. Live query.
+		 */
+		@JvmStatic fun isCurrentProfileEnabled(context: Context): Boolean =
+			isCurrentProfileEnabled(context.getSystemService<UserManager>()!!.userProfiles.orEmpty())
+
+		private fun isCurrentProfileEnabled(enabledProfiles: List<UserHandle>) = CURRENT in enabledProfiles
 
 		/** Logged only when the partition changes within this process. */
 		private fun logOwnership(ownership: ProfileOwnership) =
