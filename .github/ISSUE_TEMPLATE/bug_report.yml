@@ -1,0 +1,91 @@
+name: 问题反馈 / Bug report
+description: 报告 PrismSpace 的缺陷 / Report a defect in PrismSpace
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        能被定位的反馈需要：版本、设备与系统、权限模式、屏幕上的原始报错文字，以及诊断信息。/ An actionable report needs version, device & ROM, mode, the exact on-screen error, and diagnostics.
+        导出诊断信息：在 PrismSpace 中打开「设置 → 支持 → 导出诊断信息」，通过系统分享面板保存或发送生成的 .txt 文件。/ Export diagnostics: Settings → Support → Export diagnostics, then save or send the .txt via the share sheet.
+        注意：诊断文件包含运行日志和设备状态（含设备型号、已安装应用的包名），不包含文件内容；上传前可自行查看。/ Note: the file contains logs and device state (including device model and package names of installed apps), but no file contents. You can review it before uploading.
+  - type: input
+    id: version
+    attributes:
+      label: PrismSpace 版本 / Version
+      description: 在「设置 → 通用 → 检查更新」一行下方显示为“当前版本 x.y.z”。/ Shown under Settings → General → Check for updates as "Current version x.y.z".
+      placeholder: "0.2.1"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 设备型号与系统 / Device & ROM
+      description: 厂商、型号、系统名称与版本号。/ Manufacturer, model, ROM name and build.
+      placeholder: "Xiaomi 14, HyperOS 3.0.305"
+    validations:
+      required: true
+  - type: input
+    id: android-version
+    attributes:
+      label: Android 版本 / Android version
+      placeholder: "16"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: 权限模式 / Mode
+      description: 见「设置 → 添加分身方式」；普通模式在该处显示为“系统确认安装”。/ See Settings → How clones are added; Normal mode is shown there as "System-confirmed installation".
+      options:
+        - 普通模式 / Normal mode
+        - Shizuku/ADB
+        - Root
+        - 不确定 / Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 问题发生在哪一步 / Area
+      options:
+        - 创建或修复双开空间 / Create or repair dual space
+        - 添加分身（安装） / Add clone (install)
+        - 打开分身 / Open clone
+        - 文件传输 / File transfer
+        - 冻结或卸载 / Freeze or uninstall
+        - 系统应用 / System apps
+        - 其它 / Other
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 发生了什么 / What happened
+      description: 请原样填写屏幕上显示的报错文字，并说明你预期的结果。/ Paste the exact on-screen error text and say what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      value: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 诊断信息与截图 / Diagnostics & screenshots
+      description: 把导出的诊断 .txt 文件和截图拖到这里。诊断文件是定位问题最有用的信息。/ Drag the exported diagnostics .txt and screenshots here. The diagnostics file is the single most useful thing for diagnosis.
+    validations:
+      required: false
+  - type: checkboxes
+    id: search
+    attributes:
+      label: 确认 / Confirmation
+      options:
+        - label: 我已搜索过现有 issue / I searched existing issues
+          required: true

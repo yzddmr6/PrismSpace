@@ -1,0 +1,34 @@
+name: 功能建议 / Feature request
+description: 建议改进 PrismSpace / Suggest an improvement
+title: "[feat] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 问题与动机 / Problem / motivation
+      description: 你想做什么，而 PrismSpace 目前让它很难做到？/ What are you trying to do that PrismSpace makes hard today?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: 建议的方案 / Proposed solution
+      description: 你希望看到什么。/ What you'd like to see.
+    validations:
+      required: false
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 考虑过的替代方案 / Alternatives considered
+    validations:
+      required: false
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: 范围确认 / Scope check
+      options:
+        - label: 这是在我自己掌控的设备上的正当应用双开需求 / This is for legitimate app dual-open on a device I control
+          required: false
+        - label: 我了解 PrismSpace 只支持一个双开空间 / I understand PrismSpace supports exactly one dual space
+          required: false
