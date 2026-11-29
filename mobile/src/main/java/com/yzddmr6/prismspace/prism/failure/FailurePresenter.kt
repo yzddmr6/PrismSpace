@@ -99,6 +99,7 @@ internal fun failureCopy(reason: FailureReason): FailureCopy = when (reason) {
     FailureReason.UpdateCheckFailed -> FailureCopy(R.string.fail_update_check_failed_title, R.string.fail_update_check_failed_body)
     FailureReason.ShortcutInvalid -> FailureCopy(R.string.fail_shortcut_invalid_title, R.string.fail_shortcut_invalid_body)
     FailureReason.ShortcutNotSupported -> FailureCopy(R.string.fail_shortcut_not_supported_title, R.string.fail_shortcut_not_supported_body)
+    FailureReason.ShortcutNotConfirmed -> FailureCopy(R.string.fail_shortcut_not_confirmed_title, R.string.fail_shortcut_not_confirmed_body, R.string.fail_subject_app)
 }
 
 internal fun attributionLabel(attribution: Attribution): Int = when (attribution) {
@@ -128,6 +129,7 @@ internal fun actionLabel(action: FailureAction): Int? = when (action) {
     FailureAction.OpenShizuku -> R.string.fail_action_open_shizuku
     FailureAction.OpenSystemProfileSettings -> R.string.fail_action_open_system_profile_settings
     FailureAction.DeleteSpace -> R.string.fail_action_delete_space
+    FailureAction.OpenAppDetails -> R.string.fail_action_open_app_details
 }
 
 /** The "what happened" sentence of [failure], for a disabled entry's inline explanation. */

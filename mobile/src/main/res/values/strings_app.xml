@@ -50,4 +50,5 @@
     <string name="lz_app_unfrozen_ok">%1$s is unfrozen</string>
     <string name="lz_app_app_info_frozen_subtitle">This clone will be unfrozen first</string>
     <string name="lz_app_shortcut_requested">Asked the launcher to add a shortcut for %1$s; confirm on the launcher if it asks</string>
+    <string name="lz_app_shortcut_added">Added a shortcut for %1$s to the launcher</string>
 </resources>

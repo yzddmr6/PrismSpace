@@ -87,6 +87,8 @@
     <string name="fail_shortcut_invalid_body">这个快捷方式已失效。请在 PrismSpace 里重新创建。</string>
     <string name="fail_shortcut_not_supported_title">无法添加快捷方式</string>
     <string name="fail_shortcut_not_supported_body">当前桌面不支持添加快捷方式。分身本身的图标仍在桌面上（带工作标识），可以直接从那里打开。</string>
+    <string name="fail_shortcut_not_confirmed_title">桌面没有确认添加快捷方式</string>
+    <string name="fail_shortcut_not_confirmed_body">桌面没有确认添加「%1$s」的快捷方式。在这台设备上，这通常是因为没有允许 PrismSpace 的系统权限「桌面快捷方式」：应用信息 → 权限管理 → 其他权限 → 桌面快捷方式 → 始终允许，然后重新添加。</string>
 
     <string name="fail_subject_app">这个分身</string>
     <string name="fail_subject_file">这个文件</string>
@@ -116,6 +118,7 @@
     <string name="fail_action_open_shizuku">打开 Shizuku</string>
     <string name="fail_action_open_system_profile_settings">打开系统设置</string>
     <string name="fail_action_delete_space">删除双开空间</string>
+    <string name="fail_action_open_app_details">打开应用信息</string>
     <string name="fail_dismiss">关闭</string>
     <string name="fail_export_in_main_hint">请回到主空间，在 设置 → 导出诊断信息 中导出。</string>
     <string name="fail_subject_browser">浏览器</string>

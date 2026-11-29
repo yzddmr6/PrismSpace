@@ -64,7 +64,10 @@ import com.yzddmr6.prismspace.util.OwnerUser
 import com.yzddmr6.prismspace.util.ProfileUser
 import com.yzddmr6.prismspace.util.Users
 import com.yzddmr6.prismspace.util.Users.Companion.toId
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import android.app.PendingIntent
 import java.net.URISyntaxException
 
 object PrismAppShortcut {
@@ -74,18 +77,42 @@ object PrismAppShortcut {
 	private const val SCHEME_ANDROID_APP = "android-app"    // Introduced in PrismSpace 5.0 (deprecated)
 	private const val SCHEME_APP = "app"                    // Introduced in PrismSpace 5.3 (replacing "android-app" used before to avoid shortcut intent corruption after reboot)
 
-	/** @return true when the launcher accepted the pin request; a refusal was presented here. */
-	@OwnerUser @JvmStatic fun requestPin(context: Context, app: ApplicationInfo): Boolean {
-		val dynamic = isDynamicLabelEnabled(context)
+	/**
+	 * Asks the launcher to pin [app] and waits up to [confirmTimeoutMs] for the launcher's
+	 * confirmation (the success callback of [ShortcutManager.requestPinShortcut]). A refusal is
+	 * presented here; [onSent] runs once the request has been handed to the launcher.
+	 */
+	@OwnerUser suspend fun pin(context: Context, app: ApplicationInfo, onSent: () -> Unit,
+			confirmTimeoutMs: Long = PIN_CONFIRM_TIMEOUT_MS): PinOutcome {
 		// The shortcut belongs to the desktop where the user requested it: the parent user. Creating
 		// it through the profile's ShortcutManager only registers a profile-local dynamic shortcut;
 		// launchers such as HyperOS then cannot pin it onto the parent desktop. The shortcut intent
 		// already carries the validated profile id and crosses the boundary only when it is tapped.
-		return requestPinAsUser(context, app, dynamic)
+		val dynamic = isDynamicLabelEnabled(context)
+		if (SDK_INT < O) return if (requestLegacyPin(context, app)) PinOutcome.Unconfirmed.also { onSent() } else PinOutcome.Refused
+		val appContext = context.applicationContext
+		val nonce = java.util.UUID.randomUUID().toString()
+		val confirmed = CompletableDeferred<Unit>()
+		val receiver = object : BroadcastReceiver() { override fun onReceive(c: Context, intent: Intent) {
+			if (intent.getStringExtra(EXTRA_PIN_NONCE) == nonce) confirmed.complete(Unit)
+		}}
+		androidx.core.content.ContextCompat.registerReceiver(appContext, receiver, IntentFilter(ACTION_PIN_CONFIRMED),
+			androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+		try {
+			val callback = PendingIntent.getBroadcast(appContext, nonce.hashCode(),
+				Intent(ACTION_PIN_CONFIRMED).setPackage(appContext.packageName).putExtra(EXTRA_PIN_NONCE, nonce),
+				PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT).intentSender
+			if (! requestPinAsUser(context, app, dynamic, callback)) return PinOutcome.Refused
+			onSent()
+			val outcome = if (withTimeoutOrNull(confirmTimeoutMs) { confirmed.await() } != null) PinOutcome.Confirmed else PinOutcome.Unconfirmed
+			DiagnosticLog.i(TAG, "op=shortcut.request_pin pkg=${app.packageName} user=${app.userId} outcome=${outcome.name.lowercase()}")
+			return outcome
+		} finally { runCatching { appContext.unregisterReceiver(receiver) } }
 	}
 
 	/** @return true when the launcher accepted the pin request; false after the refusal was presented. */
-	@OwnerUser @ProfileUser @JvmStatic fun requestPinAsUser(context: Context, app: ApplicationInfo, dynamic: Boolean): Boolean {
+	@OwnerUser @ProfileUser @JvmStatic fun requestPinAsUser(context: Context, app: ApplicationInfo, dynamic: Boolean,
+			callback: IntentSender? = null): Boolean {
 		if (SDK_INT < O) return requestLegacyPin(context, app)
 
 		val sm: ShortcutManager = context.getSystemService() ?: return false.also { showToastForShortcutFailure(context, "no shortcut service") }
@@ -94,11 +121,27 @@ object PrismAppShortcut {
 		catch (e: RuntimeException) { Log.e(TAG, "Error adding dynamic shortcut", e) }
 
 		// false = this launcher does not support pinning; that result used to be dropped.
-		val requested = try { sm.requestPinShortcut(info, null) }
+		val requested = try { sm.requestPinShortcut(info, callback) }
 			catch (e: RuntimeException) { return false.also { showToastForShortcutFailure(context, e.failureDetail()) } }
 		if (! requested) showToastForShortcutFailure(context, "launcher does not support pinning")
 		return requested
 	}
+
+	/** What became of one pin request. A launcher that pins without calling back reads as [Unconfirmed]. */
+	enum class PinOutcome { Refused, Confirmed, Unconfirmed }
+
+	/**
+	 * What the user is told after the request was sent. An unconfirmed request is a failure only on a
+	 * ROM known to refuse pinning silently without its own permission (MIUI / HyperOS 「桌面快捷方式」);
+	 * elsewhere "the request was sent" is all that can truthfully be said.
+	 */
+	internal fun pinFollowUp(outcome: PinOutcome, romGatesPinning: Boolean): FailureReason? =
+		if (outcome == PinOutcome.Unconfirmed && romGatesPinning) FailureReason.ShortcutNotConfirmed else null
+
+	private const val ACTION_PIN_CONFIRMED = "com.yzddmr6.prismspace.action.SHORTCUT_PIN_CONFIRMED"
+	private const val EXTRA_PIN_NONCE = "nonce"
+	/** The launcher calls back right after pinning; a ROM that shows its own confirmation is given a few seconds. */
+	private const val PIN_CONFIRM_TIMEOUT_MS = 5_000L
 
 	@OwnerUser @ProfileUser private fun remove(context: Context, pkg: String) {
 		val id = getShortcutId(pkg, Users.current().toId())
@@ -168,7 +211,12 @@ object PrismAppShortcut {
 		val drawable = getAppIconDrawable(context, context.getSystemService()!!, app)
 		val sm = context.getSystemService<ShortcutManager>()!!
 		return ShortcutInfo.Builder(context, shortcutId).setIntent(intent).setShortLabel(label).apply {
-			setIcon(Icon.createWithAdaptiveBitmap(drawable.toBitmap(sm.iconMaxWidth, sm.iconMaxHeight)))
+			// A clone's shortcut carries the same work badge as the clone's own icon, so it never looks
+			// like the main-space app. The badge sits in a corner, outside any adaptive-icon mask's safe
+			// zone, so the badged icon is a plain bitmap the launcher does not mask.
+			setIcon(if (isCrossProfile) Icon.createWithBitmap(Users.getUserBadgedIcon(context, drawable, app.user)
+					.toPlainBitmap(sm.iconMaxWidth, sm.iconMaxHeight))
+				else Icon.createWithAdaptiveBitmap(drawable.toBitmap(sm.iconMaxWidth, sm.iconMaxHeight)))
 			if (SDK_INT >= Q) setLocusId(LocusId(shortcutId))
 		}.build()
 	}
@@ -189,6 +237,9 @@ object PrismAppShortcut {
 			setBounds((width * eif).toInt(), (height * eif).toInt(), (width * (1 + eif)).toInt(), (height * (1 + eif)).toInt())
 			draw(Canvas(bitmap).apply { drawColor(Color.WHITE) }) }
 	}
+
+	private fun Drawable.toPlainBitmap(width: Int, height: Int): Bitmap =
+		Bitmap.createBitmap(width, height, ARGB_8888).also { bitmap -> setBounds(0, 0, width, height); draw(Canvas(bitmap)) }
 
 	private fun requestLegacyPin(context: Context, app: ApplicationInfo): Boolean {
 		val label = buildLabel(context, app, dynamic = false)
