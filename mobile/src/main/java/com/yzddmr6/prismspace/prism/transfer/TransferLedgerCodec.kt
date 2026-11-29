@@ -92,6 +92,7 @@ internal object TransferLedgerCodec {
             legacy = false,
             hidden = fields["hidden"] as? Boolean ?: false,
             isImage = if (mime != null) TransferPaths.isImage(mime) else legacyIsImage,
+            spaceSerial = (fields["space"] as? Number)?.toLong(),
         )
     }
 
@@ -113,6 +114,7 @@ internal object TransferLedgerCodec {
         put("kind", record.kind.wire)
         if (record.apkUris.isNotEmpty()) put("apk", record.apkUris)
         if (record.hidden) put("hidden", true)
+        record.spaceSerial?.let { put("space", it) }
     }
 
     /**

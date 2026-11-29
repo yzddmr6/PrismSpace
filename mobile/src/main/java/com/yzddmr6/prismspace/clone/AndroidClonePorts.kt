@@ -27,6 +27,7 @@ import com.yzddmr6.prismspace.prism.transfer.TransferLedgerRecord
 import com.yzddmr6.prismspace.prism.transfer.TransferPaths
 import com.yzddmr6.prismspace.prism.transfer.TransferRole
 import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
+import com.yzddmr6.prismspace.space.SpaceIdentity
 import com.yzddmr6.prismspace.util.Users
 import com.yzddmr6.prismspace.util.Users.Companion.toId
 import java.io.File
@@ -95,7 +96,8 @@ internal class AndroidClonePorts(context: Context) : ClonePorts {
             mime = "application/vnd.android.package-archive", sizeBytes = null, contentUri = targetUri,
             relativePath = TransferPaths.DOWNLOAD_LOCATION, direction = TransferDirection.ToProfile,
             role = TransferRole.Sent, kind = TransferKind.ApkSuite, packageName = source.pkg, apkUris = emptyList(),
-            timeMillis = System.currentTimeMillis(), legacy = false))
+            timeMillis = System.currentTimeMillis(), legacy = false,
+            spaceSerial = Users.profile?.let { SpaceIdentity.serialOf(context, it) }))
     }
 
     private companion object { const val TAG = "Prism.Clone" }
