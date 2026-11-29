@@ -32,10 +32,16 @@ allprojects {
 // Single gate used by CI, the release workflow and contributors: `./gradlew prismCheck`.
 def releaseMappingFile = file('assembly/build/outputs/mapping/release/mapping.txt')
 
+tasks.register('checkReleaseMappingSelfTest', Exec) {
+    description = 'Runs the release mapping checker against its fixtures.'
+    group = 'verification'
+    commandLine 'bash', file('scripts/check-release-mapping.sh').absolutePath, '--self-test'
+}
+
 tasks.register('checkReleaseMapping', Exec) {
     description = 'Fails when R8 renamed or merged any PrismSpace class in the release mapping.'
     group = 'verification'
-    dependsOn ':assembly:assembleRelease'
+    dependsOn 'checkReleaseMappingSelfTest', ':assembly:assembleRelease'
     commandLine 'bash', file('scripts/check-release-mapping.sh').absolutePath, releaseMappingFile.absolutePath
 }
 

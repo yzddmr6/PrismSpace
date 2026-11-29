@@ -1,0 +1,21 @@
+# compiler: R8
+# compiler_version: 8.3.37
+# {"id":"com.android.tools.r8.mapping","version":"2.2"}
+# Excerpt of the pre-keepnames release mapping: lambda classes merged
+# horizontally into AdbShell$dropUpTo$1. Their invoke bodies are inlined into
+# the R8-synthesized invoke dispatcher. The synthesized marker sits only below
+# the dispatcher's first line but applies to all of its lines, so the
+# PrismAppClones$request$sheet$1 frame at 48:48 is the effective outermost frame.
+# Expected: fail, naming PrismAppClones$request$sheet$1.
+com.yzddmr6.prismspace.bridge.BridgeExecutionException -> com.yzddmr6.prismspace.bridge.BridgeExecutionException:
+# {"id":"sourceFile","fileName":"BridgeDispatcher.kt"}
+    6:43:void <init>(com.yzddmr6.prismspace.bridge.BridgeError):14:14 -> <init>
+com.yzddmr6.prismspace.AdbShell$dropUpTo$1 -> com.yzddmr6.prismspace.AdbShell$dropUpTo$1:
+# {"id":"sourceFile","fileName":"AdbShell.kt"}
+    32:32:java.lang.Object com.yzddmr6.prismspace.prism.compose.component.UpdateAvailableDialogKt$UpdateAvailableDialog$4$1$1.invoke(java.lang.Object) -> invoke
+    32:32:java.lang.Object invoke(java.lang.Object):0 -> invoke
+      # {"id":"com.android.tools.r8.synthesized"}
+    48:48:java.lang.Object com.yzddmr6.prismspace.controller.PrismAppClones$request$sheet$1.invoke(java.lang.Object):159:159 -> invoke
+    48:48:java.lang.Object invoke(java.lang.Object):0 -> invoke
+com.yzddmr6.prismspace.controller.PrismAppClones$request$sheet$1 -> R8$$REMOVED$$CLASS$$1900:
+# {"id":"sourceFile","fileName":"PrismAppClones.kt"}
