@@ -20,8 +20,6 @@
     <string name="lz_app_method_shizuku_summary_ready">Silently install into the dual space via Shizuku</string>
     <string name="lz_app_method_root_title">Root auto-install</string>
     <string name="lz_app_method_root_summary_ready">Silently install into the dual space via Root</string>
-    <string name="lz_app_filesync_open_install_entry">Open dual-space installer</string>
-    <string name="lz_app_filesync_allow_file_manager">Allow file manager</string>
     <string name="lz_app_filesync_install_later">Install later</string>
     <string name="lz_app_continue_install">Continue installation</string>
     <string name="lz_app_clone_shizuku_failed">Clone via Shizuku failed (%1$s). Check Shizuku/Sui authorization, or use file-sync installation instead.</string>

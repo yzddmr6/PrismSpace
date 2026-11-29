@@ -10,7 +10,6 @@
     <string name="lz_vm_batch_progress">Processing %1$d/%2$d…</string>
 
     <!-- SpaceViewModel: provisioning in-progress feedback -->
-    <string name="lz_vm_creating_space">Creating dual space…</string>
     <string name="lz_vm_deleting_space">Deleting dual space…</string>
     <string name="lz_vm_default_space_name">Dual space</string>
 

@@ -10,7 +10,6 @@
     <string name="lz_vm_batch_progress">正在处理 %1$d/%2$d…</string>
 
     <!-- SpaceViewModel: provisioning in-progress feedback -->
-    <string name="lz_vm_creating_space">正在创建双开空间…</string>
     <string name="lz_vm_deleting_space">正在删除双开空间…</string>
     <string name="lz_vm_default_space_name">双开空间</string>
 
