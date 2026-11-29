@@ -17,9 +17,4 @@
 
     <string name="mainland_name">主空间</string>
     <string name="default_space_name">双开空间</string>
-    <string name="default_space0_name">双开空间 1</string>
-    <string name="default_space1_name">双开空间 2</string>
-    <string name="default_space2_name">双开空间 3</string>
-    <string name="default_space3_name">双开空间 4</string>
-    <string name="default_spaceN_name">双开空间 %d</string>
 </resources>
