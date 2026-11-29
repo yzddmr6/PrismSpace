@@ -12,7 +12,6 @@
     <!-- Compose setup wizard strings -->
     <string name="prism_setup_hero_title">歡迎使用 PrismSpace</string>
     <string name="prism_setup_hero_body">在手機上建立一個與主空間系統級隔離的雙開空間：獨立的應用程式、獨立的帳號、獨立的資料。</string>
-    <string name="prism_setup_features_title">主要功能</string>
     <string name="prism_setup_feature_clone_title">應用程式分身</string>
     <string name="prism_setup_feature_clone_body">將已安裝的應用克隆到獨立的雙開空間，資料互不干擾。</string>
     <string name="prism_setup_feature_isolation_title">系統級隔離</string>
@@ -57,15 +56,6 @@
     <string name="prism_help_clone_body">克隆應用程式需要 Android 的已安裝應用克隆能力、可用的系統應用商店、Shizuku/ADB 授權，或 PrismSpace 安裝器模組。\n\n如果目前路徑被系統攔截，請先在主空間安裝目標應用程式後再次克隆，或在設定裡啟用 Shizuku/ADB 模式。</string>
     <string name="prism_help_main_space_title">管理主空間</string>
     <string name="prism_help_main_space_body">管理主空間會讓 PrismSpace 獲得整機範圍的管理能力，不只是雙開空間能力。只有當你需要凍結主空間應用程式，或把 ADB 安全限制套用到整台裝置時才需要啟用。\n\n這是可選能力。克隆和啟動雙開應用程式不需要管理主空間。</string>
-    <string name="prism_home_status_ready_title">雙開空間正常</string>
-    <string name="prism_home_status_missing_title">雙開空間尚未就緒</string>
-    <string name="prism_home_status_paused_title">雙開空間已暫停</string>
-    <string name="prism_home_status_ready_body">可以克隆、開啟和管理雙開空間裡的應用程式。</string>
-    <string name="prism_home_status_missing_body">需要建立或修復工作資料後才能克隆應用程式。</string>
-    <string name="prism_home_status_paused_body">恢復雙開空間後才能開啟其中的應用程式。</string>
-    <string name="prism_home_add_app">新增應用程式</string>
-    <string name="prism_home_action_create_or_repair">建立或修復雙開空間</string>
-    <string name="prism_home_action_open_diagnostics">開啟診斷</string>
 
 
 
@@ -76,7 +66,6 @@
     <string name="dialog_critical_app_kept_available">此系統元件由 PrismSpace 保持可用，以確保安裝、檔案與設定流程正常，無法暫停。</string>
     <string name="dialog_space_setup_failed">抱歉，建立雙開空間時出現了異常。（階段 %1$d）</string>
 
-    <string name="action_continue">繼續</string>
 
     <string name="toast_enable_disabled_system_app">請重新啟用此分身</string>
 
@@ -118,7 +107,6 @@
 
     <!-- Security Confirmation -->
 
-    <string name="toast_security_confirmation_failure">安全確認失敗，請重試。</string>
 
     <!-- New User Guide -->
 
@@ -136,13 +124,10 @@
     <string name="lz_space_main_name">主空間</string>
 
     <!-- Home -->
-    <string name="lz_home_title">首頁</string>
-    <string name="lz_home_about">關於</string>
     <string name="lz_home_loading">載入中…</string>
     <string name="lz_home_repair_fallback">修復雙開空間</string>
     <string name="lz_home_main_space">主空間</string>
     <string name="lz_home_dual_space">雙開空間</string>
-    <string name="lz_home_work_profile">工作資料</string>
     <string name="lz_home_run_mode">執行模式</string>
     <string name="lz_home_android_version">Android 版本</string>
     <string name="lz_home_device">裝置</string>
@@ -207,8 +192,6 @@
     <string name="lz_app_method_shizuku_summary_ready">透過 Shizuku 靜默安裝到雙開空間</string>
     <string name="lz_app_method_root_title">Root 自動安裝</string>
     <string name="lz_app_method_root_summary_ready">透過 Root 靜默安裝到雙開空間</string>
-    <string name="lz_app_filesync_open_install_entry">開啟雙開空間安裝入口</string>
-    <string name="lz_app_filesync_allow_file_manager">授權系統檔案管理器</string>
     <string name="lz_app_filesync_install_later">稍後安裝</string>
     <string name="lz_app_continue_install">繼續安裝</string>
     <string name="lz_app_delete_dual_space">刪除雙開空間</string>

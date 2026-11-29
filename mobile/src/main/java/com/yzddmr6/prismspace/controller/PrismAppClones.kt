@@ -1,19 +1,16 @@
 package com.yzddmr6.prismspace.controller
 
-import android.Manifest.permission.REQUEST_INSTALL_PACKAGES
 import android.app.PendingIntent
 import android.content.*
 import android.content.Intent.FLAG_ACTIVITY_NEW_TASK
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager.*
-import android.net.Uri
 import android.os.*
 import android.os.Build.VERSION.SDK_INT
 import android.os.Build.VERSION_CODES
 import android.os.Build.VERSION_CODES.P
 import com.yzddmr6.prismspace.analytics.DiagnosticLog
 import com.yzddmr6.prismspace.bridge.BridgeTargets
-import androidx.annotation.IntDef
 import androidx.compose.runtime.snapshotFlow
 import androidx.core.content.getSystemService
 import androidx.fragment.app.FragmentActivity
@@ -78,8 +75,6 @@ import rikka.shizuku.Shizuku
 import rikka.shizuku.Shizuku.UserServiceArgs
 import rikka.shizuku.Shizuku.removeRequestPermissionResultListener
 import java.util.*
-import kotlin.annotation.AnnotationRetention.SOURCE
-import kotlin.annotation.AnnotationTarget.TYPE
 
  /**
  * Controller for complex procedures of PrismSpace.
@@ -108,16 +103,10 @@ class PrismAppClones(
 		// the actual route).
 		val capabilityRepo = CapabilityRepositoryProvider.get(context)
 		val runtime = capabilityRepo.runtimeSnapshot()
-		val configuredMode = when (runtime.preferredMode) {
-			PrismMode.Root -> MODE_ROOT
-			PrismMode.Shizuku -> MODE_SHIZUKU
-			else -> MODE_INSTALLER
-		}
+		val configuredMode = runtime.preferredMode
 		val effectiveRoute = planCloneRoute(
-			false,
 			app.isSystem,
 			configuredMode,
-			{ isInstallerUsable() },
 			CloneRuntimeReadiness(runtime.shizukuReady, runtime.rootReady),
 		).route
 		val loc = PrismLocale.wrap(context)
@@ -165,10 +154,8 @@ class PrismAppClones(
 		val runtime = CapabilityRepositoryProvider.get(context).runtimeSnapshot()
 		val mode = batchCloneMode(runtime.preferredMode, forceNormalPreparation)   // 普通模式 → 文件同步
 		val plan = planCloneRoute(
-			target.isParentProfile(),
 			app.isSystem,
 			mode,
-			{ isInstallerUsable() },
 			CloneRuntimeReadiness(runtime.shizukuReady, runtime.rootReady),
 		)
 		DiagnosticLog.i(
@@ -354,7 +341,7 @@ class PrismAppClones(
 		}
 
 	/** Either by unfreezing initially frozen (system) app, enabling disabled system app, or clone user app. */
-	private fun makeAppAvailable(profile: UserHandle, mode: Int) {
+	private fun makeAppAvailable(profile: UserHandle, mode: PrismMode) {
 		val target = PrismAppListProvider.getInstance(context)[pkg, profile]
 		if (target != null && target.isHiddenSysPrismAppTreatedAsDisabled) {   // Kept out by the system app policy: add it back.
 			vm.interactive(context) { enableSystemAppViaPolicy(profile) }
@@ -384,16 +371,14 @@ class PrismAppClones(
 		} else feedback(PrismLocale.wrap(context).getString(R.string.toast_cannot_clone, app.label), isError = true)
 	}
 
-	private suspend fun cloneApp(source: PrismAppInfo, target: UserHandle, mode: @AppCloneMode Int) {
+	private suspend fun cloneApp(source: PrismAppInfo, target: UserHandle, mode: PrismMode) {
 		val context = source.context(); val pkg = source.packageName
 		DiagnosticLog.i(TAG, "cloneApp start pkg=$pkg targetUser=${target.toId()} mode=$mode system=${source.isSystem}")
 		val capabilityRepo = CapabilityRepositoryProvider.get(context)
 		val runtime = capabilityRepo.runtimeSnapshot()
 		val plan = planCloneRoute(
-			target.isParentProfile(),
 			source.isSystem,
 			mode,
-			{ isInstallerUsable() },
 			CloneRuntimeReadiness(runtime.shizukuReady, runtime.rootReady),
 		)
 		DiagnosticLog.i(
@@ -402,12 +387,6 @@ class PrismAppClones(
 				"actual=${plan.route} fallback=${plan.usedNormalFallback}",
 		)
 			when (plan.route) {
-				CloneRoute.PARENT_INSTALLER -> {
-					@Suppress("DEPRECATION") // Only works in parent profile due to a bug in AOSP.
-					activity.startActivityForResult(Intent(Intent.ACTION_INSTALL_PACKAGE, Uri.fromParts("package", pkg, null)), 1)
-					return
-				}
-
 				CloneRoute.ROOT -> {
 					val result = installExistingViaRoot(context, target)
 					if (result.installed) {
@@ -590,23 +569,10 @@ class PrismAppClones(
 		private fun feedback(message: String, isError: Boolean = false) =
 			AppFeedbackBus.emit(ActionFeedback(message, isError))
 
-	private fun isInstallerUsable() = ModuleContext(context).forDeclaredPermission(REQUEST_INSTALL_PACKAGES) != null
 
 
 
 
-	companion object {
-
-		@IntDef(MODE_INSTALLER, MODE_SHIZUKU, MODE_ROOT) @Target(TYPE) @Retention(SOURCE)
-		annotation class AppCloneMode
-		const val MODE_INSTALLER = 0    // 普通模式: copy full app + guide to profile-side system installer
-		const val MODE_SHIZUKU = 2
-		const val MODE_ROOT = 3
-
-
-
-
-	}
 
 	private val pkg = app.packageName
 	private val context = app.context()

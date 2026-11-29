@@ -8,7 +8,6 @@ import android.content.Intent
 import android.content.pm.LauncherApps
 import android.os.UserHandle
 import android.widget.Toast
-import androidx.lifecycle.AndroidViewModel
 import com.yzddmr6.prismspace.util.Dialogs
 import com.yzddmr6.prismspace.util.Apps
 import com.yzddmr6.prismspace.analytics.Analytics.Param.CONTENT
@@ -22,12 +21,10 @@ import com.yzddmr6.prismspace.bridge.ProfileCommand
 import com.yzddmr6.prismspace.bridge.SetAppFrozen
 import com.yzddmr6.prismspace.bridge.SetPackageSuspended
 import com.yzddmr6.prismspace.bridge.SetPackagesFrozen
-import com.yzddmr6.prismspace.bridge.SetPackagesSuspended
 import com.yzddmr6.prismspace.data.PrismAppInfo
 import com.yzddmr6.prismspace.engine.PrismManager
 import com.yzddmr6.prismspace.engine.LaunchResult
 import com.yzddmr6.prismspace.mobile.R
-import com.yzddmr6.prismspace.model.interactive
 import com.yzddmr6.prismspace.prism.compose.vm.AppLaunchability
 import com.yzddmr6.prismspace.prism.compose.vm.currentLaunchability
 import com.yzddmr6.prismspace.prism.compose.vm.dualEntryAction
@@ -41,14 +38,11 @@ import com.yzddmr6.prismspace.prism.service.ProfileBridgeResult
 import com.yzddmr6.prismspace.prism.service.profileBridgeFailureMessage
 import com.yzddmr6.prismspace.prism.service.runProfileBridgeOperation
 import com.yzddmr6.prismspace.shuttle.DEFAULT_SYNC_TIMEOUT_MS
-import com.yzddmr6.prismspace.util.Activities
 import com.yzddmr6.prismspace.util.DevicePolicies
-import com.yzddmr6.prismspace.util.IntentCompat
 import com.yzddmr6.prismspace.util.OwnerUser
 import com.yzddmr6.prismspace.util.ProfileUser
 import com.yzddmr6.prismspace.util.Toasts
 import com.yzddmr6.prismspace.util.Users.Companion.toId
-import org.jetbrains.annotations.NotNull
 
 object PrismAppControl {
 
@@ -153,16 +147,6 @@ object PrismAppControl {
 			app.context().getSystemService(LauncherApps::class.java)!!.startAppDetailsActivity(ComponentName(app.packageName, ""), app.user, null, null)
 	}
 
-	@JvmStatic fun launchExternalAppSettings(vm: AndroidViewModel, app: @NotNull PrismAppInfo) {
-		val context = app.context()
-		val intent = Intent(IntentCompat.ACTION_SHOW_APP_INFO).setPackage(context.packageName)
-				.putExtra(IntentCompat.EXTRA_PACKAGE_NAME, app.packageName).putExtra(Intent.EXTRA_USER, app.user)
-		val resolve = context.packageManager.resolveActivity(intent, 0) ?: return
-		// Should never happen as module "installer" is always bundled with "mobile".
-		intent.component = ComponentName(resolve.activityInfo.packageName, resolve.activityInfo.name)
-		vm.interactive(context) { if (unfreezeIfNeeded(app)) Activities.startActivity(context, intent) }
-	}
-
 	/** @return true if not frozen (neither hidden nor suspended) or successfully unfrozen, false otherwise. */
 	private fun unfreezeIfNeeded(app: PrismAppInfo): Boolean {
 		return if (! app.isHidden && ! app.isSuspended) true else unfreeze(app) == true
@@ -217,20 +201,6 @@ object PrismAppControl {
 	}
 	fun setPackagesSuspended(context: Context, pkgs: Array<String>, suspended: Boolean): Array<String>
 			= DevicePolicies(context).invoke(DevicePolicyManager::setPackagesSuspended, pkgs, suspended)
-
-	/** Bulk suspend/restore every app of one dual space, routed through the profile bridge so the
-	 * DPM call runs as profile owner inside the work profile. The low-level
-	 * [setPackagesSuspended] helper requires a profile context.
-	 * @return packages that could not be updated, or null if the profile is not ready. */
-	@JvmStatic fun setSpaceSuspended(apps: List<PrismAppInfo>, suspended: Boolean): Array<String>? {
-		if (apps.isEmpty()) return emptyArray()
-		val pkgs = apps.map { it.packageName }.toTypedArray()
-		return runAppControl(
-			apps.first().context(), apps.first().user,
-			"set space suspended count=${pkgs.size} suspended=$suspended",
-			SetPackagesSuspended(pkgs.toList(), suspended),
-		)
-	}
 
 	/** Whole-space freeze: hide every user clone of one dual space, routed through
 	 * the profile bridge so the DPM call runs as profile owner inside the work profile. It uses the same

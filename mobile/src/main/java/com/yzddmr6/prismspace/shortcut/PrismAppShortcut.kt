@@ -75,7 +75,6 @@ import java.net.URISyntaxException
 
 object PrismAppShortcut {
 
-	const val ACTION_LAUNCH_CLONE = "com.yzddmr6.prismspace.action.LAUNCH_CLONE"
 	private const val ACTION_LAUNCH_APP = "com.yzddmr6.prismspace.action.LAUNCH_APP"
 	private const val SCHEME_PACKAGE = "package"            // Introduced in PrismSpace 2.8 (deprecated)
 	private const val SCHEME_ANDROID_APP = "android-app"    // Introduced in PrismSpace 5.0 (deprecated)
@@ -399,6 +398,7 @@ object PrismAppShortcut {
 		private fun launch(uri: Uri): Boolean = when(uri.scheme) {
 			// Log the parsed boundary fields, not the full URI (historical deep links can contain
 			// user data). This makes shortcut routing failures distinguishable without leaking it.
+			// Keep: pinned shortcuts already on users' launchers may still carry the legacy package: / android-app: schemes.
 			SCHEME_PACKAGE /* legacy */     -> prepareAndLaunch(this, uri.schemeSpecificPart)
 			SCHEME_ANDROID_APP /* legacy */ -> launchForAndroidAppScheme(uri)
 			SCHEME_APP -> launchForAndroidAppScheme(uri.buildUpon().scheme(SCHEME_ANDROID_APP).build())
@@ -429,7 +429,7 @@ object PrismAppShortcut {
 			var finishNow = true
 			try {
 				val action = intent.action
-				if (ACTION_LAUNCH_APP != action && ACTION_LAUNCH_CLONE != action) return
+				if (ACTION_LAUNCH_APP != action) return
 				finishNow = launch(intent.data ?: return)
 			} finally { if (finishNow) finish() }
 		}

@@ -11,7 +11,6 @@
     <!-- SettingsViewModel: mode switching feedback -->
     <string name="lz_setvm_switched_normal">已切换到普通模式</string>
     <string name="lz_setvm_shizuku_connected">已连接 Shizuku · 已切换到 Shizuku 模式</string>
-    <string name="lz_setvm_shizuku_not_ready">Shizuku 或 Sui 未就绪，请先启动 Shizuku 或启用 Sui，然后完成授权</string>
     <string name="lz_setvm_root_requesting">正在向系统申请 Root 授权…</string>
     <string name="lz_setvm_root_granted">已获得 Root 授权，已切换到 Root 模式</string>
     <string name="lz_setvm_root_denied">未获得 Root 授权，模式未变更</string>
@@ -61,7 +60,6 @@
     <string name="lz_setvm_probe_open_failed">PrismProbe 打开失败: %1$s</string>
 
     <!-- SettingsViewModel: performance snapshot -->
-    <string name="lz_setvm_perf_snapshot">已用: %1$dMB / 上限: %2$dMB · 线程: %3$d · 核心: %4$d</string>
 
     <!-- SettingsViewModel: Shizuku manager / permission -->
     <string name="lz_setvm_shizuku_not_installed">Shizuku 未安装，无法打开。</string>

@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- HomeScreen: 顶栏 + 内容描述 -->
-    <string name="lz_home_title">首页</string>
-    <string name="lz_home_about">关于</string>
 
     <!-- HomeScreen: 状态主卡 -->
     <string name="lz_home_loading">加载中…</string>
@@ -13,7 +11,6 @@
     <string name="lz_home_dual_space">双开空间</string>
 
     <!-- HomeScreen: 信息行 -->
-    <string name="lz_home_work_profile">工作资料</string>
     <string name="lz_home_run_mode">运行模式</string>
     <string name="lz_home_android_version">Android 版本</string>
     <string name="lz_home_device">设备</string>

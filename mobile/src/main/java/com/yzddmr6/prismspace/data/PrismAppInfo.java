@@ -1,12 +1,7 @@
 package com.yzddmr6.prismspace.data;
 
-import static android.Manifest.permission.MANAGE_EXTERNAL_STORAGE;
-import static android.Manifest.permission.QUERY_ALL_PACKAGES;
 import static android.content.Context.LAUNCHER_APPS_SERVICE;
 import static android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS;
-import static android.content.pm.PackageManager.PERMISSION_GRANTED;
-import static android.os.Build.VERSION.SDK_INT;
-import static android.os.Build.VERSION_CODES.Q;
 import static java.util.Objects.requireNonNull;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
@@ -59,20 +54,6 @@ public class PrismAppInfo extends AppInfo {
 	public boolean isCritical() {
 		return ((PrismAppListProvider) mProvider).isCritical(packageName);
 	}
-
-	public boolean canQueryAllPackages() { return mCanQueryAllPackages.get(); }
-	private boolean checkCanQueryAllPackages() {
-		return SDK_INT <= Q || targetSdkVersion <= Q
-				|| context().checkPermission(QUERY_ALL_PACKAGES, -1, uid) == PERMISSION_GRANTED;
-	}
-	private final Supplier<Boolean> mCanQueryAllPackages = Suppliers.memoize(this::checkCanQueryAllPackages);
-
-	public boolean canManageExternalStorage() { return mCanManageExternalStorage.get(); }
-	private boolean checkCanManageExternalStorage() {
-		return SDK_INT > Q && targetSdkVersion > Q
-				&& context().checkPermission(MANAGE_EXTERNAL_STORAGE, -1, uid) == PERMISSION_GRANTED;
-	}
-	private final Supplier<Boolean> mCanManageExternalStorage = Suppliers.memoize(this::checkCanManageExternalStorage);
 
 	/** Is launchable (even if hidden) */
 	@Override public boolean isLaunchable() { return mIsLaunchable.get(); }

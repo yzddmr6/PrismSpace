@@ -4,7 +4,6 @@ import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.engine.LaunchResult
 import com.yzddmr6.prismspace.prism.compose.space.CreateSpaceResult
 import com.yzddmr6.prismspace.prism.compose.space.DeleteSpaceResult
-import com.yzddmr6.prismspace.prism.model.CapabilityState
 import com.yzddmr6.prismspace.prism.model.PrismSettingsModeState
 import org.w3c.dom.Element
 import java.io.File
@@ -54,13 +53,13 @@ internal fun mapSettingsUiModel(
     profileOwner: Boolean,
     shizukuAuthorized: Boolean,
     modeState: PrismSettingsModeState,
-    capabilityState: CapabilityState,
+    runtime: RuntimeCapabilitySnapshot,
     selectedMode: PrismMode = PrismMode.Normal,
 ) = mapSettingsUiModel(
     profileOwner,
     shizukuAuthorized,
     modeState,
-    capabilityState,
+    runtime,
     selectedMode,
     testZhResolver,
 )

@@ -95,13 +95,6 @@ data object QueryVendorCloneProfilePresence : ParentCommand<CloneProfilePresence
 }
 
 @Parcelize
-data class SaveProfileName(val profileUserId: Int, val name: String) : ParentCommand<Boolean> {
-    override val id get() = "space.save_profile_name"
-    override fun encodeResult(result: Boolean, out: Bundle) = out.putBoolean(RESULT, result)
-    override fun decodeResult(src: Bundle) = src.getBoolean(RESULT)
-}
-
-@Parcelize
 data object EstablishBackwardGrant : ProfileCommand<Unit> {
     override val id get() = "space.establish_backward_grant"
     override fun encodeResult(result: Unit, out: Bundle) = Unit
@@ -118,17 +111,6 @@ data class SetAppOpMode(
     override val id get() = "app_ops.set_mode"
     override fun encodeResult(result: Unit, out: Bundle) = Unit
     override fun decodeResult(src: Bundle) = Unit
-}
-
-@Parcelize
-data class NotifyPackageRestarted(
-    val packageName: String,
-    val uid: Int,
-    val uptimeMillis: Long,
-) : ParentCommand<Boolean> {
-    override val id get() = "installer.notify_package_restarted"
-    override fun encodeResult(result: Boolean, out: Bundle) = out.putBoolean(RESULT, result)
-    override fun decodeResult(src: Bundle) = src.getBoolean(RESULT)
 }
 
 @Parcelize
@@ -197,10 +179,8 @@ internal val SPACE_AND_SHORTCUT_COMMAND_SAMPLES: List<BridgeCommand<*>> = listOf
     WipeProfile,
     QueryParentIsProfileOwner,
     QueryVendorCloneProfilePresence,
-    SaveProfileName(10, "Space"),
     EstablishBackwardGrant,
     SetAppOpMode("pkg", 1, 2, 10001),
-    NotifyPackageRestarted("pkg", 10001, 1L),
     StartProfileDeactivation(10),
     UnfreezeAndLaunchApp("pkg"),
     PrepareProfileShortcutLaunch("pkg", "android.intent.action.VIEW", "https://example.test/path", listOf("cat")),

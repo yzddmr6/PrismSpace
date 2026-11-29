@@ -29,11 +29,7 @@ internal object BridgeDispatcher {
         when (command) {
             Ping -> success(Ping, true)
             is SetAppFrozen -> appControl(command) { setAppFrozen(context, command.packageName, command.frozen) }
-            is EnsureAppHiddenState -> appControl(command) { ensureAppHiddenState(context, command.packageName, command.hidden) }
             is SetPackageSuspended -> appControl(command) { setPackageSuspended(context, command.packageName, command.suspended) }
-            is SetPackagesSuspended -> appControl(command) {
-                setPackagesSuspended(context, command.packageNames, command.suspended)
-            }
             is SetPackagesFrozen -> appControl(command) {
                 setPackagesFrozen(context, command.packageNames, command.frozen)
             }
@@ -116,10 +112,6 @@ internal object BridgeDispatcher {
                 QueryVendorCloneProfilePresence,
                 Users.vendorCloneProfilePresence(context),
             )
-            is SaveProfileName -> success(
-                command,
-                CoreBridgeOperations.saveProfileName(context, command.profileUserId, command.name),
-            )
             EstablishBackwardGrant -> success(
                 EstablishBackwardGrant,
                 CoreBridgeOperations.establishBackwardGrant(context),
@@ -131,9 +123,6 @@ internal object BridgeDispatcher {
                 command.mode,
                 command.uid,
             ))
-            is NotifyPackageRestarted -> installer(command) {
-                notifyPackageRestarted(context, command.packageName, command.uid, command.uptimeMillis)
-            }
             is StartProfileDeactivation -> success(
                 command,
                 CoreBridgeOperations.startProfileDeactivation(context, command.profileUserId),
@@ -188,12 +177,6 @@ internal object BridgeDispatcher {
     private fun <R> shortcut(command: BridgeCommand<R>, block: ShortcutPort.() -> R): Bundle {
         val port = BridgePorts.handlers()?.shortcut
             ?: return failure(command.id, BridgeErrorCategory.HandlerUnavailable, "ShortcutPort")
-        return success(command, port.block())
-    }
-
-    private fun <R> installer(command: BridgeCommand<R>, block: InstallerPort.() -> R): Bundle {
-        val port = BridgePorts.handlers()?.installer
-            ?: return failure(command.id, BridgeErrorCategory.HandlerUnavailable, "InstallerPort")
         return success(command, port.block())
     }
 

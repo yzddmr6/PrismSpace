@@ -21,10 +21,25 @@ public class PrismProvisioningRevisionTest {
         assertTrue(PrismProvisioning.shouldRunOneTimePostProvisionMigration(9, 10));
     }
 
-    @Test public void revisionIsBumpedForTransferForwarding() throws Exception {
+    @Test public void revisionIsBumpedForLegacyFilterRemoval() throws Exception {
+        assertEquals(14, currentRevision());
+    }
+
+    /** Revision 14 drops the API (FREEZE / UNFREEZE / LAUNCH) and SHOW_APP_INFO filters: a rev-13 space
+     *  must take the one-time clear-and-reinstall migration on its next incremental provisioning. */
+    @Test public void revision13SpacesRunLegacyFilterRemovalMigration() throws Exception {
+        final int revision = currentRevision();
+        assertTrue(PrismProvisioning.shouldRunOneTimePostProvisionMigration(13, revision));
+        assertTrue(PrismProvisioning.shouldRunOneTimePostProvisionMigration(3, revision));
+        assertFalse(PrismProvisioning.shouldRunOneTimePostProvisionMigration(14, revision));
+        assertFalse(PrismProvisioning.shouldRunOneTimePostProvisionMigration(2, revision));
+        assertTrue(PrismProvisioning.shouldConvergeIncrementally(14));
+    }
+
+    private static int currentRevision() throws Exception {
         final java.lang.reflect.Field field = PrismProvisioning.class.getDeclaredField("POST_PROVISION_REV");
         field.setAccessible(true);
-        assertEquals(13, field.getInt(null));
+        return field.getInt(null);
     }
 
     @Test public void previousRevisionsRunTransferForwardingMigration() {

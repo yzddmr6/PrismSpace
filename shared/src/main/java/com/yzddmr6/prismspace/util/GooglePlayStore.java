@@ -7,9 +7,10 @@ import android.content.Intent;
 import android.net.Uri;
 import android.preference.Preference;
 
+import com.yzddmr6.prismspace.engine.common.WellKnownPackages;
+
 public final class GooglePlayStore {
 
-	public static final String PACKAGE_NAME = "com.android.vending";
 	private static final String APP_URL_PREFIX = "https://play.google.com/store/apps/details?id=";
 
 	public static void showApp(final Context context, final String pkg) {
@@ -28,7 +29,7 @@ public final class GooglePlayStore {
 		if (intent == null || intent.getPackage() != null) return;
 		final Uri uri = intent.getData();
 		if (uri == null) return;
-		intent.setPackage(PACKAGE_NAME);
+		intent.setPackage(WellKnownPackages.PACKAGE_GOOGLE_PLAY_STORE);
 		final ComponentName component = intent.resolveActivity(context.getPackageManager());
 		if (component != null) intent.setComponent(component);
 		else intent.setPackage(null);

@@ -5,16 +5,6 @@
     <string name="label_searchable">双开空间中的应用</string>
 
 
-    <string name="prism_home_status_ready_title">双开空间正常</string>
-    <string name="prism_home_status_missing_title">双开空间未就绪</string>
-    <string name="prism_home_status_paused_title">双开空间已暂停</string>
-    <string name="prism_home_status_ready_body">可以复制、打开和管理双开空间里的应用。</string>
-    <string name="prism_home_status_missing_body">需要创建或修复工作资料后才能复制应用。</string>
-    <string name="prism_home_status_paused_body">恢复双开空间后才能打开其中的应用。</string>
-    <string name="prism_home_add_app">添加应用</string>
-    <string name="prism_home_action_create_or_repair">创建或修复双开空间</string>
-    <string name="prism_home_action_open_diagnostics">打开诊断</string>
-    <string name="prism_settings_open_shizuku">打开 Shizuku</string>
 
 
 
@@ -22,7 +12,6 @@
     <!-- Compose setup wizard strings -->
     <string name="prism_setup_hero_title">欢迎使用 PrismSpace</string>
     <string name="prism_setup_hero_body">在手机上创建一个与主空间系统级隔离的双开空间：独立的应用、独立的账号、独立的数据。</string>
-    <string name="prism_setup_features_title">主要功能</string>
     <string name="prism_setup_feature_clone_title">应用分身</string>
     <string name="prism_setup_feature_clone_body">把已安装的应用复制到独立的双开空间，数据互不干扰。</string>
     <string name="prism_setup_feature_isolation_title">系统级隔离</string>
@@ -74,7 +63,6 @@
     <string name="dialog_critical_app_kept_available">该系统组件由 PrismSpace 保持可用，以保证安装、文件与设置流程正常，无法暂停。</string>
     <string name="dialog_space_setup_failed">抱歉，创建双开空间时出现了异常。（阶段 %1$d）</string>
 
-    <string name="action_continue">继续</string>
 
     <string name="toast_enable_disabled_system_app">请重新启用此分身</string>
 
@@ -103,7 +91,6 @@
 
     <!-- Security Confirmation -->
 
-    <string name="toast_security_confirmation_failure">安全确认失败，请重试。</string>
 
     <!-- New User Guide -->
 
@@ -121,8 +108,6 @@
     <string name="toast_clone_root_unavailable">需要 Root 授权才能自动克隆。请在设置中启用 Root，或改用 Shizuku / Play / 文件方式。</string>
     <string name="toast_clone_file_sync_transferring">正在把安装包传输到双开空间…</string>
     <string name="toast_clone_file_sync_fallback">%1$s 当前不可用，已改用普通模式准备安装包…</string>
-    <string name="dialog_title_clone_file_sync">安装包已复制到双开空间</string>
-    <string name="dialog_clone_file_sync_done">完整安装包已复制到双开空间的 Download/PrismSpace。打开双开空间安装入口后，用 Android 系统安装器确认安装。若要从系统文件管理器直接安装单个 APK，请先允许文件管理器安装未知应用。</string>
     <!-- 首次启动：创建方式说明 -->
     <string name="prism_setup_howto_title">创建方式</string>
     <string name="prism_setup_howto_system_title">由 Android 系统引导完成</string>

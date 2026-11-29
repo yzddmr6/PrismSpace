@@ -25,8 +25,6 @@ import com.yzddmr6.prismspace.engine.common.WellKnownPackages;
 import com.yzddmr6.prismspace.util.Hacks;
 import com.yzddmr6.prismspace.util.OwnerUser;
 import com.yzddmr6.prismspace.util.ProfileUser;
-import com.yzddmr6.prismspace.perf.Performances;
-import com.yzddmr6.prismspace.perf.Stopwatch;
 
 import java.util.Arrays;
 import java.util.Collection;
@@ -127,8 +125,6 @@ import static android.content.pm.ProviderInfo.FLAG_SINGLE_USER;
 	}
 
 	@OwnerUser @ProfileUser public static Set<String> detectCriticalSystemPackages(final PackageManager pm) {
-		final Stopwatch stopwatch = Performances.startUptimeStopwatch();
-
 		final Set<String> critical_sys_pkgs = new HashSet<>(sCriticalSystemPkgs);
 
 		// Detect package names for critical intent actions, as an addition to the white-list of well-known ones.
@@ -141,7 +137,6 @@ import static android.content.pm.ProviderInfo.FLAG_SINGLE_USER;
 		} catch (final RuntimeException e) {	// NPE on Android 6 for some ASUS devices (e.g. ZenFone 2)
 			Analytics.$().report(e);
 		}
-		Performances.check(stopwatch, 1, "CriticalActivities");
 
 		// Detect package names for critical content providers, as an addition to the white-list of well-known ones.
 		for (final String authority : sCriticalContentAuthorities) {
@@ -151,7 +146,6 @@ import static android.content.pm.ProviderInfo.FLAG_SINGLE_USER;
 			Log.i(TAG, "Critical package for authority \"" + authority + "\": " + provider.packageName);
 			critical_sys_pkgs.add(provider.packageName);
 		}
-		Performances.check(stopwatch, 1, "CriticalProviders");
 
 		return critical_sys_pkgs;
 	}

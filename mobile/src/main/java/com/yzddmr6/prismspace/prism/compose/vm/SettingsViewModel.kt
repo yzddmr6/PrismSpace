@@ -32,13 +32,10 @@ import com.yzddmr6.prismspace.prism.compose.space.SpaceSnapshot
 import com.yzddmr6.prismspace.prism.compose.space.recoveryPlan
 import com.yzddmr6.prismspace.prism.compose.space.presentSpace
 import com.yzddmr6.prismspace.prism.compose.space.SpacePresentationKind
-import com.yzddmr6.prismspace.prism.model.CapabilityAvailability
-import com.yzddmr6.prismspace.prism.model.CapabilityState
 import com.yzddmr6.prismspace.prism.model.PrismRootStatus
 import com.yzddmr6.prismspace.prism.model.PrismSettingsModeState
 import com.yzddmr6.prismspace.prism.model.PrismShizukuAdbStatus
 import com.yzddmr6.prismspace.prism.model.SettingsActionPlanner
-import com.yzddmr6.prismspace.prism.service.CapabilityService
 import com.yzddmr6.prismspace.prism.service.ProfileEntryLauncher
 import com.yzddmr6.prismspace.prism.service.ProfileBridgeResult
 import com.yzddmr6.prismspace.prism.service.ProfileRecoveryService
@@ -117,13 +114,14 @@ internal fun mapSettingsUiModel(
     profileOwner: Boolean,
     shizukuAuthorized: Boolean,
     modeState: PrismSettingsModeState,
-    capabilityState: CapabilityState,
+    runtime: RuntimeCapabilitySnapshot,
     selectedMode: PrismMode = PrismMode.Normal,
     res: StringResolver,
     leftoverProfileIds: List<Int> = emptyList(),
 ): SettingsUiModel {
-    val shizukuCapable = shizukuAuthorized && capabilityState.shizuku is CapabilityAvailability.Available
-    val rootCapable = capabilityState.root is CapabilityAvailability.Available
+    val shizukuCapable = shizukuAuthorized && runtime.shizukuReady
+    // Root is usable for the mode body only when it is ready and the user chose it.
+    val rootCapable = runtime.rootReady && runtime.preferredMode == PrismMode.Root
     val preferredReady = when (selectedMode) {
         PrismMode.Normal -> true
         PrismMode.Shizuku -> shizukuCapable
@@ -209,7 +207,6 @@ private const val SHIZUKU_PERMISSION_REQUEST = 1601
 private const val REPAIR_CONVERGENCE_WAIT_MS = 15_000L
 private const val REPAIR_CONVERGENCE_POLL_MS = 500L
 private const val PRISM_PROBE_PACKAGE = "com.yzddmr6.prismprobe"
-private const val BYTES_PER_MB = 1024L * 1024L
 
 /** Centralized PrismSpace repository URL. */
 const val PRISM_RELEASES_URL = "https://github.com/yzddmr6/PrismSpace"
@@ -661,9 +658,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // Alias retained for existing callers.
-    fun exportDiagnostics(context: Context) = exportLogs(context)
-
     // ---------------------------------------------------------------------------
     // PrismProbe launcher.
     // ---------------------------------------------------------------------------
@@ -679,20 +673,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: RuntimeException) {
             setFeedback(str(R.string.lz_setvm_probe_open_failed, e.message ?: e.javaClass.simpleName), isError = true)
         }
-    }
-
-    // ---------------------------------------------------------------------------
-    // One-shot performance snapshot. No background polling.
-    // ---------------------------------------------------------------------------
-
-    fun performanceSnapshot() {
-        val runtime = Runtime.getRuntime()
-        val usedMb = (runtime.totalMemory() - runtime.freeMemory()) / BYTES_PER_MB
-        val maxMb = runtime.maxMemory() / BYTES_PER_MB
-        val threads = Thread.activeCount()
-        val cores = runtime.availableProcessors()
-        val msg = str(R.string.lz_setvm_perf_snapshot, usedMb, maxMb, threads, cores)
-        setFeedback(msg, isError = false)
     }
 
     // ---------------------------------------------------------------------------
@@ -729,23 +709,13 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             res = prismResolver(context),
         )
 
-        // Settings-local capability detection for mode-status display.
-        // Home shows the configured mode via CapabilityRepository.
-        val capabilityState = CapabilityService().buildState(
-            profileOwner = profileOwner,
-            shizukuReady = shizukuAuthorized,
-            adbReady = false,
-            rootDetected = runtime.rootReady,
-            rootEnabled = runtime.rootReady && runtime.preferredMode == PrismMode.Root,
-        )
-
         val current = _uiState.value
         // Pass the configured mode so isActive always reflects the user's choice.
         val result = mapSettingsUiModel(
             profileOwner = profileOwner,
             shizukuAuthorized = shizukuAuthorized,
             modeState = modeState,
-            capabilityState = capabilityState,
+            runtime = runtime,
             selectedMode = runtime.preferredMode,
             res = prismResolver(getApplication()),
             leftoverProfileIds = settingsLeftoverProfileIds(

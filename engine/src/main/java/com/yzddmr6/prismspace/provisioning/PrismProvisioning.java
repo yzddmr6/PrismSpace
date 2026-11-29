@@ -50,11 +50,9 @@ import android.widget.Toast;
 import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
-import com.yzddmr6.prismspace.PrismNameManager;
 import com.yzddmr6.prismspace.util.Dialogs;
 import com.yzddmr6.prismspace.analytics.Analytics;
 import com.yzddmr6.prismspace.analytics.DiagnosticLog;
-import com.yzddmr6.prismspace.api.Api;
 import com.yzddmr6.prismspace.appops.AppOpsCompat;
 import com.yzddmr6.prismspace.engine.CrossProfile;
 import com.yzddmr6.prismspace.engine.PrismManager;
@@ -95,7 +93,7 @@ public class PrismProvisioning extends IntentService {
 	/** Provision type: 0 (default) - Managed provisioning, 1 - Manual provisioning */
 	private static final String PREF_KEY_PROFILE_PROVISION_TYPE = "profile.provision.type";
 	/** The revision for post-provisioning. Increase this const value if post-provisioning needs to be re-performed after upgrade. */
-	private static final int POST_PROVISION_REV = 13;
+	private static final int POST_PROVISION_REV = 14;
 	/** States below this value describe a fresh or still-running initial provisioning transaction. */
 	private static final int FIRST_COMPLETED_POST_PROVISION_REV = 3;
 	private static final String AFFILIATION_ID = "com.yzddmr6.prismspace";
@@ -201,8 +199,6 @@ public class PrismProvisioning extends IntentService {
 			Log.d(TAG, "Enable profile now.");
 			policies.execute(DevicePolicyManager::setProfileEnabled);
 		}
-		if (! PrismNameManager.syncNameToParentProfileAfterProvisioning(context))
-			Log.w(TAG, "Failed to synchronize the profile name after provisioning.");
 		Analytics.$().event("profile_post_provision_done").send();
 
 		prefs.edit().putInt(PREF_KEY_PROVISION_STATE, POST_PROVISION_REV).apply();
@@ -433,11 +429,6 @@ public class PrismProvisioning extends IntentService {
 		TransferOpenForwarding.register(policies::addCrossProfileIntentFilter);
 		TransferOpenForwarding.setReceiverAliases(context);
 
-		// Prepare API
-		policies.addCrossProfileIntentFilter(IntentFilters.forAction(Api.latest.ACTION_FREEZE).withDataSchemes("package", "packages"), FLAG_MANAGED_CAN_ACCESS_PARENT);
-		policies.addCrossProfileIntentFilter(IntentFilters.forAction(Api.latest.ACTION_UNFREEZE).withDataSchemes("package", "packages"), FLAG_MANAGED_CAN_ACCESS_PARENT);
-		policies.addCrossProfileIntentFilter(IntentFilters.forAction(Api.latest.ACTION_LAUNCH).withDataSchemes("package", "intent"), FLAG_MANAGED_CAN_ACCESS_PARENT);
-
 		// Keep parent-to-profile app-details forwarding for app management flows.
 		policies.addCrossProfileIntentFilter(IntentFilters.forAction(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).withDataScheme("package"), FLAG_MANAGED_CAN_ACCESS_PARENT);
 	}
@@ -460,7 +451,6 @@ public class PrismProvisioning extends IntentService {
 			policies.addCrossProfileIntentFilter(IntentFilters.forActions(ACTION_INSTALL_PACKAGE)   // ACTION_VIEW is already covered above for */*.
 					.withDataScheme(ContentResolver.SCHEME_CONTENT).withDataType("application/vnd.android.package-archive"), FLAGS_BIDIRECTIONAL);
 		} catch (final IntentFilter.MalformedMimeTypeException ignored) {}
-		policies.addCrossProfileIntentFilter(IntentFilters.forActions(IntentCompat.ACTION_SHOW_APP_INFO), FLAG_PARENT_CAN_ACCESS_MANAGED);
 	}
 
 	public PrismProvisioning() {

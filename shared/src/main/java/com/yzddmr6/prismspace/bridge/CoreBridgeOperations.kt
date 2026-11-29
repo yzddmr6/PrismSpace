@@ -10,8 +10,6 @@ import android.net.Uri
 import android.os.Build
 import android.preference.PreferenceManager
 import android.provider.Settings
-import androidx.annotation.WorkerThread
-import com.yzddmr6.prismspace.PrismNameManager
 import com.yzddmr6.prismspace.appops.AppOpsHelper
 import com.yzddmr6.prismspace.analytics.DiagnosticLog
 import com.yzddmr6.prismspace.engine.LaunchResult
@@ -42,13 +40,6 @@ internal object CoreBridgeOperations {
     fun wipeProfile(context: Context): Boolean = ProfileWipe.wipeSelf(context)
 
     fun queryIsProfileOwner(context: Context) = DevicePolicies(context).isProfileOwner
-
-    @WorkerThread
-    fun saveProfileName(context: Context, profileUserId: Int, name: String): Boolean {
-        requireNotNull(BridgeTargets.profileFresh(context, profileUserId)) { "Unmanaged profile $profileUserId" }
-        PrismNameManager.saveProfileNameFromBridge(context, profileUserId, name)
-        return true
-    }
 
     fun establishBackwardGrant(context: Context) = ShuttleProvider.establishBackwardGrant(context)
 

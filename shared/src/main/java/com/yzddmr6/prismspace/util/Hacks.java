@@ -3,20 +3,16 @@ package com.yzddmr6.prismspace.util;
 import static android.os.Build.VERSION.SDK_INT;
 import static android.os.Build.VERSION_CODES.O_MR1;
 import static android.os.Build.VERSION_CODES.P;
-import static android.os.Build.VERSION_CODES.S;
 import static com.yzddmr6.prismspace.appops.AppOpsCompat.GET_APP_OPS_STATS;
 
 import android.app.Activity;
 import android.app.admin.DevicePolicyManager;
-import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
 import android.content.Context;
-import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.PackageManager.NameNotFoundException;
 import android.os.IBinder;
-import android.os.PowerManager;
 import android.os.RemoteException;
 import android.os.UserHandle;
 import android.os.UserManager;
@@ -72,15 +68,7 @@ public class Hacks {
 	public static final Hack.HackedTargetField<String>
 			PrintManager_PRINT_SPOOLER_PACKAGE_NAME = Hack.onlyIf(SDK_INT <= O_MR1).into(PrintManager.class)
 			.staticField("PRINT_SPOOLER_PACKAGE_NAME").fallbackTo("com.android.printspooler");
-	public static final Hack.HackedField<PowerManager, Object>
-			PowerManager_mService = Hack.into(PowerManager.class).field("mService").fallbackTo(null);
-	public static final Hack.HackedField<AppWidgetProviderInfo, ActivityInfo>
-			AppWidgetProviderInfo_providerInfo = Hack.onlyIf(SDK_INT < S).into(AppWidgetProviderInfo.class)
-			.field("providerInfo").fallbackTo(null);
 
-	public static final Hack.HackedMethod2<Integer, Void, Unchecked, Unchecked, Unchecked, String, Integer>
-			SystemProperties_getInt = Hack.into("android.os.SystemProperties").staticMethod("getInt")
-			.returning(int.class).fallbackReturning(null).withParams(String.class, int.class);
 	public static final Hack.HackedMethod1<String, Void, Unchecked, Unchecked, Unchecked, String>
 			SystemProperties_get = Hack.into("android.os.SystemProperties").staticMethod("get")
 			.returning(String.class).fallbackReturning(null).withParam(String.class);

@@ -1,70 +1,57 @@
 package com.yzddmr6.prismspace.controller
 
+import com.yzddmr6.prismspace.prism.compose.vm.PrismMode
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class CloneDispatchTest {
 
-    private fun plan(parent: Boolean, system: Boolean, mode: Int,
-                     installerUsable: () -> Boolean = { true },
+    private fun plan(system: Boolean, mode: PrismMode,
                      shizukuReady: Boolean = true,
                      rootReady: Boolean = false) =
-        planCloneRoute(parent, system, mode, installerUsable, CloneRuntimeReadiness(shizukuReady, rootReady))
+        planCloneRoute(system, mode, CloneRuntimeReadiness(shizukuReady, rootReady))
 
-    private fun route(parent: Boolean, system: Boolean, mode: Int,
-                      installerUsable: () -> Boolean = { true },
+    private fun route(system: Boolean, mode: PrismMode,
                       shizukuReady: Boolean = true,
                       rootReady: Boolean = false) =
-        plan(parent, system, mode, installerUsable, shizukuReady, rootReady).route
+        plan(system, mode, shizukuReady, rootReady).route
 
-    @Test fun parentInstallerWinsWhenParentTargetAndInstallerUsable() {
-        assertEquals(CloneRoute.PARENT_INSTALLER,
-            route(parent = true, system = true, mode = PrismAppClones.MODE_SHIZUKU, installerUsable = { true }))
-    }
-
-    @Test fun notParentInstallerWhenInstallerNotUsable_fallsToSystem() {
-        assertEquals(CloneRoute.SYSTEM_ENABLE,
-            route(parent = true, system = true, mode = PrismAppClones.MODE_INSTALLER, installerUsable = { false }))
+    @Test fun systemAppIsEnabledThroughPolicyInEveryMode() {
+        assertEquals(CloneRoute.SYSTEM_ENABLE, route(system = true, mode = PrismMode.Normal))
+        assertEquals(CloneRoute.SYSTEM_ENABLE, route(system = true, mode = PrismMode.Root, rootReady = true))
     }
 
     @Test fun systemEnableWinsOverShizukuAndInProfile() {
         assertEquals(CloneRoute.SYSTEM_ENABLE,
-            route(parent = false, system = true, mode = PrismAppClones.MODE_SHIZUKU, shizukuReady = true))
+            route(system = true, mode = PrismMode.Shizuku, shizukuReady = true))
     }
 
     @Test fun rootWhenModeRootAndGranted() {
         assertEquals(CloneRoute.ROOT,
-            route(parent = false, system = false, mode = PrismAppClones.MODE_ROOT, rootReady = true))
+            route(system = false, mode = PrismMode.Root, rootReady = true))
     }
 
-    @Test fun shizukuWhenModeShizukuAndGrantedAndNotParentNotSystem() {
+    @Test fun shizukuWhenModeShizukuAndGrantedAndNotSystem() {
         assertEquals(CloneRoute.SHIZUKU,
-            route(parent = false, system = false, mode = PrismAppClones.MODE_SHIZUKU, shizukuReady = true))
+            route(system = false, mode = PrismMode.Shizuku, shizukuReady = true))
     }
 
     @Test fun fileSyncWhenShizukuModeButNotGranted() {
         // A chosen-but-unavailable privileged mode degrades to the manual file-sync path.
         assertEquals(CloneRoute.FILE_SYNC,
-            route(parent = false, system = false, mode = PrismAppClones.MODE_SHIZUKU, shizukuReady = false))
+            route(system = false, mode = PrismMode.Shizuku, shizukuReady = false))
         assertEquals(CloneRoute.SHIZUKU,
-            plan(parent = false, system = false, mode = PrismAppClones.MODE_SHIZUKU, shizukuReady = false).requestedEnhancedRoute)
+            plan(system = false, mode = PrismMode.Shizuku, shizukuReady = false).requestedEnhancedRoute)
     }
 
-    @Test fun installerModeMapsToFileSync() {
+    @Test fun normalModeMapsToFileSync() {
         assertEquals(CloneRoute.FILE_SYNC,
-            route(parent = false, system = false, mode = PrismAppClones.MODE_INSTALLER))
-    }
-
-
-    @Test fun installerUsableNotEvaluatedWhenNotParentTarget() {
-        var called = false
-        route(parent = false, system = false, mode = PrismAppClones.MODE_INSTALLER, installerUsable = { called = true; true })
-        assertFalse(called)
+            route(system = false, mode = PrismMode.Normal))
+        assertEquals(null, plan(system = false, mode = PrismMode.Normal, rootReady = true).requestedEnhancedRoute)
     }
 
     @Test fun staleRootPreferenceFallsBackToNormalPreparation() {
-        val plan = plan(parent = false, system = false, mode = PrismAppClones.MODE_ROOT, rootReady = false)
+        val plan = plan(system = false, mode = PrismMode.Root, rootReady = false)
         assertEquals(CloneRoute.FILE_SYNC, plan.route)
         assertEquals(CloneRoute.ROOT, plan.requestedEnhancedRoute)
         assertEquals(true, plan.usedNormalFallback)

@@ -5,6 +5,4 @@
     <bool name="since_api_28">false</bool>
     <bool name="since_api_29">false</bool>
     <bool name="since_api_31">false</bool>
-    <!-- Overridden by the assembly APK, which packages the installer bridge contributor. -->
-    <bool name="bridge_require_installer_port">false</bool>
 </resources>

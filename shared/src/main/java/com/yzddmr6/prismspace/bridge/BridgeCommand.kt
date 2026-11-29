@@ -32,28 +32,11 @@ data class SetAppFrozen(val packageName: String, val frozen: Boolean) : ProfileC
 }
 
 @Parcelize
-data class EnsureAppHiddenState(val packageName: String, val hidden: Boolean) : ProfileCommand<Boolean> {
-    @IgnoredOnParcel
-    override val id = "app.ensure_hidden_state"
-    override fun encodeResult(result: Boolean, out: Bundle) = out.putBoolean(RESULT, result)
-    override fun decodeResult(src: Bundle) = src.getBoolean(RESULT)
-}
-
-@Parcelize
 data class SetPackageSuspended(val packageName: String, val suspended: Boolean) : ProfileCommand<Boolean> {
     @IgnoredOnParcel
     override val id = "app.set_suspended"
     override fun encodeResult(result: Boolean, out: Bundle) = out.putBoolean(RESULT, result)
     override fun decodeResult(src: Bundle) = src.getBoolean(RESULT)
-}
-
-@Parcelize
-data class SetPackagesSuspended(val packageNames: List<String>, val suspended: Boolean) : ProfileCommand<Array<String>> {
-    @IgnoredOnParcel
-    override val id = "app.set_many_suspended"
-    override fun encodeResult(result: Array<String>, out: Bundle) = out.putStringArray(RESULT, result)
-    override fun decodeResult(src: Bundle): Array<String> =
-        requireNotNull(src.getStringArray(RESULT)) { "Missing failed-package result for $id" }
 }
 
 @Parcelize
@@ -79,9 +62,7 @@ object BridgeCommandCatalog {
     val all: List<BridgeCommand<*>> = listOf(
         Ping,
         SetAppFrozen("example", true),
-        EnsureAppHiddenState("example", true),
         SetPackageSuspended("example", true),
-        SetPackagesSuspended(listOf("example"), true),
         SetPackagesFrozen(listOf("example"), true),
         EnsureAppFreeToLaunch("example"),
     ) + FILE_BRIDGE_COMMAND_SAMPLES + SPACE_AND_SHORTCUT_COMMAND_SAMPLES + DIAGNOSTICS_COMMAND_SAMPLES +
