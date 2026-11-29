@@ -70,9 +70,9 @@
     <string name="fail_provisioning_refused_by_system_title">系統拒絕建立</string>
     <string name="fail_provisioning_refused_by_system_body">系統拒絕建立雙開空間，這是目前裝置的限制。請匯出診斷資訊回報給我們。</string>
     <string name="fail_space_activation_declined_title">雙開空間沒有恢復</string>
-    <string name="fail_space_activation_declined_body">系統沒有恢復雙開空間，可能是在系統彈窗裡沒有開啟。需要時再點一次恢復。</string>
+    <string name="fail_space_activation_declined_body">系統沒有恢復雙開空間，可能是在系統對話框裡沒有開啟。需要時再點一次恢復。</string>
     <string name="fail_space_entry_unreachable_title">無法自動開啟雙開空間</string>
-    <string name="fail_space_entry_unreachable_body">PrismSpace 無法自動開啟雙開空間。請在桌面找到帶有工作標示的 PrismSpace 圖示，手動開啟一次。</string>
+    <string name="fail_space_entry_unreachable_body">PrismSpace 無法自動開啟雙開空間。請在主畫面找到帶有工作標誌的 PrismSpace 圖示，手動開啟一次。</string>
     <string name="fail_delete_needs_system_settings_title">需要在系統設定中刪除</string>
     <string name="fail_delete_needs_system_settings_body">PrismSpace 無法從這裡刪除這個空間。請開啟系統設定，在「帳戶」或「工作設定檔」裡選擇「移除工作設定檔」；不同系統的入口名稱可能不同。</string>
     <string name="fail_space_inventory_unreadable_title">無法讀取空間列表</string>

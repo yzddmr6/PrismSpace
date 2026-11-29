@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- SettingsViewModel: mapSettingsUiModel mode card -->
+    <string name="lz_setvm_mode_title">目前模式</string>
+    <string name="lz_setvm_mode_body_not_created">雙開空間未建立，請先完成初始設定。</string>
+    <string name="lz_setvm_mode_body_shizuku">Shizuku 模式可用。</string>
+    <string name="lz_setvm_mode_body_root">Root 模式可用。</string>
+    <string name="lz_setvm_mode_body_preference_unavailable">已選擇%1$s，但目前無法使用；新增分身會改用一般模式的方式。</string>
+    <string name="lz_setvm_mode_body_normal">一般模式。</string>
+
+    <!-- SettingsViewModel: mode switching feedback -->
+    <string name="lz_setvm_switched_normal">已切換到一般模式</string>
+    <string name="lz_setvm_shizuku_connected">已連線 Shizuku · 已切換到 Shizuku 模式</string>
+    <string name="lz_setvm_root_requesting">正在向系統申請 Root 授權…</string>
+    <string name="lz_setvm_root_granted">已取得 Root 授權，已切換到 Root 模式</string>
+
+    <!-- SettingsViewModel: space suspend / resume -->
+    <string name="lz_setvm_space_suspended">全部分身已凍結</string>
+    <string name="lz_setvm_space_resumed">全部分身已解凍</string>
+    <string name="lz_setvm_no_apps_to_suspend">還沒有可凍結的分身。先到主空間新增分身。</string>
+    <string name="lz_setvm_no_apps_to_resume">雙開空間裡沒有可解凍的分身</string>
+    <string name="lz_setvm_partial_fail_suspend">%1$d 個分身沒有凍結，它們可能是裝置管理員應用程式（系統不允許凍結）。</string>
+    <string name="lz_setvm_partial_fail_resume">%1$d 個分身沒有解凍，請稍後重試。</string>
+    <string name="lz_setvm_update_checking">正在檢查更新…</string>
+    <string name="lz_setvm_update_latest">已是最新版本（%1$s）</string>
+
+    <!-- SettingsViewModel: repair space -->
+    <string name="lz_setvm_state_refresh_failed">無法確認雙開空間的最新狀態，請稍後重試。沒有做任何變更。</string>
+
+    <!-- SettingsViewModel: diagnostic report export -->
+    <string name="lz_setvm_report_subject">PrismSpace 診斷報告</string>
+    <string name="lz_setvm_sharing_report">正在分享診斷報告…</string>
+    <string name="lz_setvm_report_attached">已附上診斷報告：%1$s</string>
+
+    <!-- SettingsViewModel: diagnostic report body labels -->
+
+    <!-- SettingsViewModel: PrismProbe -->
+
+    <!-- SettingsViewModel: performance snapshot -->
+
+    <!-- SettingsViewModel: Shizuku manager / permission -->
+    <string name="lz_setvm_shizuku_permission_requested">已要求 Shizuku 授權…</string>
+    <string name="lz_setvm_subject_all_clones">所有分身</string>
+</resources>

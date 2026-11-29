@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- SpaceViewModel: status chip text -->
+    <!-- 行标签：健康行不贴标签；仅异常状态呈现。 -->
+    <string name="lz_vm_chip_paused">已凍結</string>
+    <string name="lz_vm_chip_system">系統應用程式</string>
+    <string name="lz_vm_chip_pending_install">待安裝</string>
+
+    <!-- SpaceViewModel: batch progress -->
+    <string name="lz_vm_batch_progress">正在處理 %1$d/%2$d…</string>
+
+    <!-- SpaceViewModel: provisioning in-progress feedback -->
+
+    <!-- ActionFeedback: files import -->
+
+    <!-- ActionFeedback: batch actions -->
+    <string name="lz_vm_batch_freeze_ok">已凍結 %1$d 個分身</string>
+    <string name="lz_vm_batch_freeze_partial">已凍結 %1$d 個分身，%2$d 個失敗</string>
+    <string name="lz_vm_batch_uninstall_ok">正在解除安裝 %1$d 個分身</string>
+    <string name="lz_vm_batch_uninstall_partial">已開始解除安裝 %1$d 個分身，%2$d 個失敗</string>
+    <string name="lz_vm_uninstall_queue_summary">解除安裝完成：已移除 %1$d 個、未移除 %2$d 個、無法確認 %3$d 個。</string>
+    <string name="lz_vm_uninstall_queue_aborted">解除安裝已停止：已移除 %1$d 個、未移除 %2$d 個、無法確認 %3$d 個、%4$d 個未執行。</string>
+
+    <!-- 批量克隆结果：暂存只计「已准备」（不得称已克隆）；已克隆 = 增强通路验证后的真实安装。 -->
+    <string name="lz_vm_batch_clone_prepared">已為 %1$d 個應用程式準備安裝套件，還需在雙開空間確認安裝</string>
+    <string name="lz_vm_batch_clone_prepared_partial">已為 %1$d 個應用程式準備安裝套件，%2$d 個失敗；還需在雙開空間確認安裝</string>
+    <string name="lz_vm_batch_clone_installed">已為 %1$d 個應用程式新增分身</string>
+    <string name="lz_vm_batch_clone_installed_partial">已為 %1$d 個應用程式新增分身，%2$d 個失敗</string>
+    <string name="lz_vm_batch_clone_mixed">已新增 %1$d 個分身，已準備 %2$d 個（需在雙開空間確認安裝），%3$d 個失敗</string>
+    <string name="lz_vm_batch_clone_failed">%1$d 個應用程式沒能新增分身</string>
+    <string name="lz_vm_batch_clone_progress">正在新增 %1$d/%2$d：%3$s…</string>
+
+    <!-- ProvisioningFeedback: create -->
+
+    <!-- ProvisioningFeedback: delete -->
+    <string name="lz_vm_delete_success">已刪除這個雙開空間</string>
+
+    <!-- Shared fallback for unknown reasons -->
+
+    <!-- PrismSettingsModeState: mode cards -->
+    <string name="lz_vm_mode_normal_title">一般模式</string>
+    <string name="lz_vm_mode_normal_status">可用</string>
+    <string name="lz_vm_mode_shizuku_title">Shizuku 模式</string>
+    <string name="lz_vm_mode_shizuku_summary_waiting">Shizuku 正在執行，但還沒有允許 PrismSpace 使用。點這裡在 Shizuku 中授權。</string>
+    <string name="lz_vm_mode_shizuku_summary_not_running">Shizuku 沒有執行。點這裡開啟 Shizuku 啟動服務，啟動後再點一次。</string>
+    <string name="lz_vm_mode_shizuku_summary_not_installed">沒有偵測到 Shizuku。安裝並啟動 Shizuku 後才能使用這個模式。</string>
+    <string name="lz_vm_mode_root_title">Root 模式</string>
+
+    <!-- PrismShizukuAdbStatus labels -->
+    <string name="lz_vm_shizuku_status_not_installed">未安裝</string>
+    <string name="lz_vm_shizuku_status_not_running">未執行</string>
+    <string name="lz_vm_shizuku_status_waiting">等待授權</string>
+    <string name="lz_vm_shizuku_status_ready">可用</string>
+
+    <!-- PrismRootStatus labels -->
+    <string name="lz_vm_root_status_not_detected">未檢查</string>
+    <string name="lz_vm_root_status_unavailable">目前無法使用</string>
+    <string name="lz_vm_root_status_available_disabled">可用，未選用</string>
+    <string name="lz_vm_root_status_enabled">已選用</string>
+    <string name="lz_vm_mode_root_summary_unavailable">沒有取得 Root 授權。請在 Root 管理工具中允許 PrismSpace，再點這裡重試。</string>
+    <string name="lz_vm_batch_unfreeze_ok">已解凍 %1$d 個分身</string>
+    <string name="lz_vm_batch_unfreeze_partial">已解凍 %1$d 個分身，%2$d 個失敗</string>
+    <string name="lz_vm_batch_freeze_policy">%1$d 個是裝置管理員應用程式或必須保持可用的系統元件，系統不允許凍結。</string>
+</resources>

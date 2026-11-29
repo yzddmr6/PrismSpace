@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lz_mode_normal">一般模式</string>
+    <string name="lz_mode_shizuku">Shizuku 模式</string>
+    <string name="lz_mode_root">Root 模式</string>
+    <string name="lz_nav_home">首頁</string>
+    <string name="lz_nav_space">空間</string>
+    <string name="lz_nav_files">檔案</string>
+    <string name="lz_nav_settings">設定</string>
+    <string name="lz_space_main_name">主空間</string>
+</resources>
