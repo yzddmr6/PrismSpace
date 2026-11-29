@@ -96,7 +96,6 @@ class BridgeCommandParcelTest {
             assertRoundTrip(SaveProfileName(10, "Work"), true)
             assertRoundTrip(EstablishBackwardGrant, Unit)
             assertRoundTrip(SetAppOpMode("pkg", 1, 2, 1_000_001), Unit)
-            assertRoundTrip(NotifyPackageRestarted("pkg", 1_000_001, 123L), true)
             assertRoundTrip(StartProfileDeactivation(10), Unit)
             assertRoundTrip(
                 UnfreezeAndLaunchApp("pkg"),

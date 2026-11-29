@@ -13,7 +13,7 @@ Describe the change and the motivation. Link the issue (`Closes #…`).
 ## Scope / safety
 
 - [ ] Diff is minimal; no unrelated reformatting
-- [ ] Protected boundaries unchanged (`shared/`, `engine/`, `installer/`,
+- [ ] Protected boundaries unchanged (`shared/`, `engine/`,
       public API, profile provisioning, clone/install kernel) — or a spec +
       reviewer sign-off is attached
 - [ ] Licensing/attribution preserved

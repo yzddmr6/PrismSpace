@@ -23,13 +23,27 @@ class BridgeProtocolContractTest {
             FakeFileBridgePort,
             FakeAppListPort,
             FakeShortcutPort,
-            FakeInstallerPort,
         )
 
         assertTrue(handlers.missing().isEmpty())
-        assertTrue(handlers.missing(requireInstaller = true).isEmpty())
-        assertTrue(handlers.copy(installer = null).missing().isEmpty())
-        assertEquals(listOf("installer"), handlers.copy(installer = null).missing(requireInstaller = true))
+    }
+
+    @Test fun everyOperationFamilyIsRequired() {
+        val handlers = BridgeHandlers(
+            FakeAppControlPort,
+            FakeFileBridgePort,
+            FakeAppListPort,
+            FakeShortcutPort,
+        )
+
+        assertEquals(listOf("app_control"), handlers.copy(appControl = null).missing())
+        assertEquals(listOf("file_bridge"), handlers.copy(fileBridge = null).missing())
+        assertEquals(listOf("app_list"), handlers.copy(appList = null).missing())
+        assertEquals(listOf("shortcut"), handlers.copy(shortcut = null).missing())
+        assertEquals(
+            listOf("app_control", "file_bridge", "app_list", "shortcut"),
+            BridgeHandlers(null, null, null, null).missing(),
+        )
     }
 
     @Test fun commandPayloadsCannotCarryExecutableOrIntentTargets() {
@@ -158,6 +172,8 @@ class BridgeProtocolContractTest {
             "file.delete_per_app_share_marker",
             // Cross-space open/share is forwarded by the system intent forwarder, never parked in a mailbox.
             "file.queue_transfer_open",
+            // The installer module and its package-restart notification are gone with the module.
+            "installer.notify_package_restarted",
         ).forEach { removed -> assertFalse("$removed must not come back", removed in ids) }
         assertEquals(listOf(CrossProfileForwardingKind.ProfileDownloads), CrossProfileForwardingKind.entries.toList())
     }
@@ -237,15 +253,6 @@ class BridgeProtocolContractTest {
         override fun removeInParent(context: Context, packageName: String, profileUserId: Int) = true
         override fun refreshInParent(context: Context, packageName: String, profileUserId: Int) = true
         override fun queryDynamicLabelEnabled(context: Context) = true
-    }
-
-    private object FakeInstallerPort : InstallerPort {
-        override fun notifyPackageRestarted(
-            context: Context,
-            packageName: String,
-            uid: Int,
-            uptimeMillis: Long,
-        ) = true
     }
 
     private fun sampleProfileApp(packageName: String) = ProfileAppEntry(

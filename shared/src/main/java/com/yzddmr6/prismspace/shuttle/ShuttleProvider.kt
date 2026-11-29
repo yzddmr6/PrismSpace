@@ -294,7 +294,7 @@ class ShuttleProvider: ContentProvider() {
 	}
 
 	override fun onCreate() = true.also {
-		BridgePorts.installRegistered(context)
+		BridgePorts.installRegistered()
 		initialize(context)
 	}
 
