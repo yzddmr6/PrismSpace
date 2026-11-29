@@ -7,7 +7,8 @@ import com.yzddmr6.prismspace.prism.compose.space.PrismSpaceKind
 import com.yzddmr6.prismspace.prism.compose.space.dualSpaceUserId
 import com.yzddmr6.prismspace.prism.compose.space.prismSpaces
 import com.yzddmr6.prismspace.space.SpaceFacts
-import com.yzddmr6.prismspace.space.SpaceProfileFacts
+import com.yzddmr6.prismspace.space.ProfileOwnershipEvidence
+import com.yzddmr6.prismspace.space.VendorProfileType
 import com.yzddmr6.prismspace.space.SpaceState
 import com.yzddmr6.prismspace.space.SpaceStateClassifier
 import org.junit.Assert.assertEquals
@@ -28,8 +29,8 @@ class SpaceRepositoryTest {
     /** Two provisioned profiles (10 and 22): only the primary becomes the dual space; 22 is nowhere. */
     @Test fun `a second marked profile never becomes a second space`() {
         val facts = SpaceFacts(listOf(
-            SpaceProfileFacts(22, prismPackagePresent = true, ownershipMarkerPresent = true),
-            SpaceProfileFacts(10, prismPackagePresent = true, ownershipMarkerPresent = true),
+            ProfileOwnershipEvidence(true, true, null, VendorProfileType.Unknown).toFacts(22),
+            ProfileOwnershipEvidence(true, true, null, VendorProfileType.Unknown).toFacts(10),
         ))
         val primary = SpaceStateClassifier.ownership(facts, "com.yzddmr6.prismspace").primary
         val userId = dualSpaceUserId(primary, SpaceState.Healthy(10))

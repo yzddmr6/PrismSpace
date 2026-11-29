@@ -1,5 +1,6 @@
 package com.yzddmr6.prismspace.prism.compose.space
 
+import com.yzddmr6.prismspace.space.SpaceBridgeCause
 import com.yzddmr6.prismspace.space.SpaceProfileFacts
 import com.yzddmr6.prismspace.space.SpaceStateClassifier
 import com.yzddmr6.prismspace.space.VendorProfileType
@@ -15,7 +16,9 @@ class BridgeHealthProbeGateTest {
     /** Device evidence: PrismSpace installed in the CLONE profile 999 got a PermissionDenied probe. */
     @Test fun foreignProfileIsNeverProbedEvenWithOurPackage() {
         val clone999 = SpaceProfileFacts(999, prismPackagePresent = true, ownershipMarkerPresent = false,
-            vendorProfileType = VendorProfileType.Clone)
+            provisioningActive = false, running = true, unlocked = true, quietMode = false, bridgeReady = null,
+            bridgeCause = SpaceBridgeCause.NotChecked, profileOwner = null, provisionComplete = null,
+            profileOwnerPackage = null, vendorProfileType = VendorProfileType.Clone)
         val foreign = SpaceStateClassifier.isForeign(clone999, PRISM_PACKAGE)
         assertTrue(foreign)
         assertFalse(shouldProbeBridgeHealth(foreign, packagePresent = true, running = true, unlocked = true, quiet = false))

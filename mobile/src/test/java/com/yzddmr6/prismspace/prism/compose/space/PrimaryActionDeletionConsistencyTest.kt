@@ -3,6 +3,7 @@ package com.yzddmr6.prismspace.prism.compose.space
 import com.yzddmr6.prismspace.failure.FailureReason
 import com.yzddmr6.prismspace.prism.compose.space.SpaceInventoryFixtures.PRISM
 import com.yzddmr6.prismspace.prism.compose.vm.PrismMode
+import com.yzddmr6.prismspace.space.SpaceBridgeCause
 import com.yzddmr6.prismspace.space.SpaceFacts
 import com.yzddmr6.prismspace.space.SpaceProfileFacts
 import com.yzddmr6.prismspace.space.SpaceState
@@ -38,13 +39,16 @@ class PrimaryActionDeletionConsistencyTest {
     /** Every combination of the facts that feed the classifier, the catalogue and the plan. */
     private fun combinations(): Sequence<Pair<SpaceFacts, SpaceInventory?>> = sequence {
         val bools = listOf(true, false)
-        for (pkg in bools) for (marker in bools) for (bridge in listOf(true, false, null))
-            for (owner in listOf(true, false, null)) for (ownerPackage in listOf(null, PRISM, otherOwner))
+        val tri = listOf(true, false, null)
+        for (pkg in tri) for (marker in tri) for (bridge in tri) for (complete in tri)
+            for (owner in tri) for (ownerPackage in listOf(null, PRISM, otherOwner))
                 for (type in VendorProfileType.entries) for (running in bools) for (unlocked in bools) {
                     val profile = SpaceProfileFacts(
                         userId = 25, prismPackagePresent = pkg, ownershipMarkerPresent = marker,
-                        running = running, unlocked = unlocked, bridgeReady = bridge,
-                        profileOwner = owner, profileOwnerPackage = ownerPackage, vendorProfileType = type,
+                        provisioningActive = false, running = running, unlocked = unlocked, quietMode = false,
+                        bridgeReady = bridge, bridgeCause = SpaceBridgeCause.NotChecked,
+                        profileOwner = owner, provisionComplete = complete,
+                        profileOwnerPackage = ownerPackage, vendorProfileType = type,
                     )
                     val facts = SpaceFacts(listOf(profile))
                     yield(facts to null)
@@ -56,8 +60,10 @@ class PrimaryActionDeletionConsistencyTest {
     @Test fun `delete-and-recreate always has a delete route, and a held slot never does`() {
         var recreate = 0
         var held = 0
+        var undetermined = 0
         for ((facts, inventory) in combinations()) {
-            val state = SpaceStateClassifier.classify(facts, PRISM)
+            // An undetermined state has no state action at all (presentation: retry).
+            val state = SpaceStateClassifier.classify(facts, PRISM) ?: run { undetermined++; null } ?: continue
             val catalog = spaceCatalog(facts, SpaceStateClassifier.ownership(facts, PRISM), state, inventory, 0, PRISM)
             val primary = catalog.firstOrNull { it.category == SpaceCategory.Mine }
             when (primaryAction(state, primary)) {
@@ -77,11 +83,12 @@ class PrimaryActionDeletionConsistencyTest {
         }
         assertTrue("the combinations reach delete-and-recreate", recreate > 0)
         assertTrue("the combinations reach a held slot", held > 0)
+        assertTrue("the combinations reach an undetermined state", undetermined > 0)
     }
 
     @Test fun `a half-created space owned by another app is a held slot, not a deletion`() {
         val half = SpaceState.HalfProvisioned(25, resumable = false, prismIsOwner = false)
-        val facts = SpaceFacts(listOf(SpaceProfileFacts(25, prismPackagePresent = true, ownershipMarkerPresent = false, profileOwner = false)))
+        val facts = SpaceFacts(listOf(halfCreatedNotOurs()))
         val other = spaceCatalog(facts, SpaceStateClassifier.ownership(facts, PRISM), half, inventoryFor(25, otherOwner, true), 0, PRISM)
             .single { it.category == SpaceCategory.Mine }
         assertEquals(SpaceAction.SlotHeldByOther, primaryAction(half, other))
@@ -95,7 +102,7 @@ class PrimaryActionDeletionConsistencyTest {
 
     @Test fun `the executor reports a held slot as work_profile_slot_occupied and performs nothing destructive`() {
         val half = SpaceState.HalfProvisioned(25, resumable = false, prismIsOwner = false)
-        val facts = SpaceFacts(listOf(SpaceProfileFacts(25, prismPackagePresent = true, ownershipMarkerPresent = false, profileOwner = false)))
+        val facts = SpaceFacts(listOf(halfCreatedNotOurs()))
         val primary = spaceCatalog(facts, SpaceStateClassifier.ownership(facts, PRISM), half, inventoryFor(25, otherOwner, true), 0, PRISM)
             .single { it.category == SpaceCategory.Mine }
         val performed = ArrayList<SpaceAction>()
@@ -117,4 +124,10 @@ class PrimaryActionDeletionConsistencyTest {
         assertEquals(FailureReason.WorkProfileSlotOccupied, (outcome as SpaceActionOutcome.Failed).failure.reason)
         assertEquals(com.yzddmr6.prismspace.failure.FailureAction.OpenSystemProfileSettings, FailureReason.WorkProfileSlotOccupied.defaultAction)
     }
+
+    private fun halfCreatedNotOurs() = SpaceProfileFacts(
+        25, prismPackagePresent = true, ownershipMarkerPresent = false, provisioningActive = false,
+        running = true, unlocked = true, quietMode = false, bridgeReady = null, bridgeCause = SpaceBridgeCause.NotChecked,
+        profileOwner = false, provisionComplete = null, profileOwnerPackage = null, vendorProfileType = VendorProfileType.Unknown,
+    )
 }

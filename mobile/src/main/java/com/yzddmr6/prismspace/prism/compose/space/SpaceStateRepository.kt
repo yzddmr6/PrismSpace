@@ -213,7 +213,12 @@ private object SpaceStateStores {
             collector = { reason ->
                 withContext(Dispatchers.IO) {
                     val facts = SpaceStateFactCollector(context).facts()
-                    SpaceStateClassifier.classify(facts, Modules.MODULE_ENGINE).also { state ->
+                    val classified = SpaceStateClassifier.classify(facts, Modules.MODULE_ENGINE)
+                    store.lastFacts = facts
+                    // A deciding fact is unknown: the store's unreadable branch (Failed + last known
+                    // state, primary action retry), never a guessed state.
+                    classified ?: throw SpaceStateUndetermined(facts.diagnosticLine())
+                    classified.also { state ->
                         val line = "reason=$reason ${facts.diagnosticLine()} -> $state"
                         store.lastFactsLine = line
                         store.lastFacts = facts
@@ -233,7 +238,9 @@ private object SpaceStateStores {
             },
             scope = scope,
             onCollectionFailure = { reason, error ->
-                DiagnosticLog.e(SpaceStateRepository.TAG, "state collection failed reason=$reason", error)
+                // An undetermined state is retried while observed: logged once per distinct facts line.
+                if (error is SpaceStateUndetermined) DiagnosticLog.onChange(SpaceStateRepository.TAG, "space_facts", "${error.message} -> undetermined")
+                else DiagnosticLog.e(SpaceStateRepository.TAG, "state collection failed reason=$reason", error)
             },
         )
         Users.addChangeListener { action ->
@@ -288,13 +295,16 @@ private class SpaceStateFactCollector(private val appContext: Context) {
         val evidence = ownershipEvidence.collect(profile)
         val packagePresent = evidence.prismPackagePresent
         val markerPresent = evidence.ownershipMarkerPresent
-        val running = runCatching { Users.isProfileRunning(appContext, profile) }.getOrDefault(false)
-        val quiet = runCatching { Users.isProfileQuietModeEnabled(appContext, profile) }.getOrDefault(false)
-        val unlocked = runCatching { userManager.isUserUnlocked(profile) }.getOrDefault(false)
-        // Foreign profiles (no evidence, or CLONE/PRIVATE) never receive bridge traffic.
-        val foreign = SpaceStateClassifier.isForeign(evidence.toFacts(userId), Modules.MODULE_ENGINE)
+        // Unreadable runtime facts stay unknown; the classifier never turns them into "paused" or "locked".
+        val running = Users.profileRunningFact(appContext, profile)
+        val quiet = Users.profileQuietModeFact(appContext, profile)
+        val unlocked = Users.profileUnlockedFact(appContext, profile)
+        // Only a profile with definite PrismSpace evidence receives bridge traffic (never foreign or undetermined).
+        val ours = SpaceStateClassifier.hasPrismOwnershipEvidence(evidence.toFacts(userId), Modules.MODULE_ENGINE) &&
+            !SpaceStateClassifier.isForeign(evidence.toFacts(userId), Modules.MODULE_ENGINE)
+        val foreign = !ours
         val cachedHealth = if (foreign) null else bridgeHealth.cachedHealth(profile) ?: if (
-            shouldProbeBridgeHealth(foreign, packagePresent, running, unlocked, quiet)
+            shouldProbeBridgeHealth(foreign, packagePresent == true, running == true, unlocked == true, quiet == false)
         ) {
             runCatching { bridgeHealth.refreshHealth(profile) }
                 .onFailure {
@@ -305,8 +315,10 @@ private class SpaceStateFactCollector(private val appContext: Context) {
         // The one probe → state mapping: no health (the probe was not made, failed, or got no answer
         // before this profile ever answered) is "not known yet" (null, NotChecked), never "down".
         val bridgeReady = cachedHealth?.available
-        val exact = if (!foreign && packagePresent && !markerPresent && bridgeReady == true) exactProfileFacts(profile) else null
-        if (exact?.profileOwner == true && exact.provisionComplete) {
+        // The profile's own answer is the only source of "provisioning complete" (the marker is not):
+        // asked whenever the bridge to a profile carrying our package is up, marked or not.
+        val exact = if (!foreign && packagePresent == true && bridgeReady == true) exactProfileFacts(profile) else null
+        if (exact?.profileOwner == true && exact.provisionComplete == true) {
             SpaceProvisioningTracker.finished(ProvisioningEndSignal.ProvisioningProbe)
         }
 
@@ -372,8 +384,11 @@ private fun SpaceFacts.diagnosticLine(): String = profiles.joinToString(
 ) { p ->
     "${p.userId}:pkg=${p.prismPackagePresent},marker=${p.ownershipMarkerPresent}," +
         "owner=${p.profileOwnerPackage ?: "-"},running=${p.running},unlocked=${p.unlocked}," +
-        "quiet=${p.quietMode},bridge=${p.bridgeReady},type=${p.vendorProfileType}"
+        "quiet=${p.quietMode},bridge=${p.bridgeReady},complete=${p.provisionComplete},type=${p.vendorProfileType}"
 }
+
+/** A fact the classification depends on could not be read (see [SpaceStateClassifier.classify]). */
+internal class SpaceStateUndetermined(factsLine: String) : IllegalStateException(factsLine)
 
 internal enum class ProvisioningEndSignal {
     ActivityResult,

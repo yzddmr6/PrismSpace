@@ -52,11 +52,13 @@ class SpaceCatalogTest {
 
     private fun profile(
         userId: Int,
-        pkg: Boolean = true,
-        marker: Boolean = true,
+        pkg: Boolean? = true,
+        marker: Boolean? = true,
         type: VendorProfileType = VendorProfileType.Managed,
         owner: Boolean? = null,
-    ) = SpaceProfileFacts(userId, pkg, marker, running = true, unlocked = true, bridgeReady = true, profileOwner = owner, vendorProfileType = type)
+    ) = SpaceProfileFacts(userId, pkg, marker, provisioningActive = false, running = true, unlocked = true, quietMode = false,
+        bridgeReady = true, bridgeCause = SpaceBridgeCause.NotChecked, profileOwner = owner, provisionComplete = true,
+        profileOwnerPackage = null, vendorProfileType = type)
 
     private fun catalog(facts: SpaceFacts, inventory: SpaceInventory? = null) = spaceCatalog(
         facts,

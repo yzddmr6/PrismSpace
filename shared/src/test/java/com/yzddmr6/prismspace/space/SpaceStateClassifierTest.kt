@@ -2,24 +2,27 @@ package com.yzddmr6.prismspace.space
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SpaceStateClassifierTest {
     private fun profile(
         userId: Int = 22,
-        pkg: Boolean = true,
-        marker: Boolean = true,
+        pkg: Boolean? = true,
+        marker: Boolean? = true,
         provisioning: Boolean = false,
-        running: Boolean = true,
-        unlocked: Boolean = true,
-        quiet: Boolean = false,
+        running: Boolean? = true,
+        unlocked: Boolean? = true,
+        quiet: Boolean? = false,
         bridge: Boolean? = true,
         owner: Boolean? = true,
+        complete: Boolean? = true,
         ownerPackage: String? = null,
         type: VendorProfileType = VendorProfileType.Unknown,
     ) = SpaceProfileFacts(userId, pkg, marker, provisioning, running, unlocked, quiet, bridge,
-        profileOwner = owner, profileOwnerPackage = ownerPackage, vendorProfileType = type)
+        bridgeCause = SpaceBridgeCause.NotChecked, profileOwner = owner, provisionComplete = complete,
+        profileOwnerPackage = ownerPackage, vendorProfileType = type)
 
     private fun ownership(vararg profiles: SpaceProfileFacts) =
         SpaceStateClassifier.ownership(SpaceFacts(profiles.toList()), PRISM_PACKAGE)
@@ -131,14 +134,69 @@ class SpaceStateClassifierTest {
         assertFalse(SpaceStateClassifier.ownProfileAbsent(SpaceState.HalfProvisioned(22, resumable = true)))
     }
 
+    // ---- Unknown facts (tri-state-facts D2 / D3) ----
+
+    /** F1: both evidence reads failed — never "not created", never foreign, never the setup wizard. */
+    @Test fun unreadableEvidenceWithoutAnyPositiveEvidenceIsUndetermined() {
+        val unknown = profile(userId = 25, pkg = null, marker = null)
+        assertNull(classify(SpaceFacts(listOf(unknown))))
+        assertEquals(ProfileOwnership(null, emptyList(), emptyList(), listOf(25)), ownership(unknown))
+        // One read failed, the other said "no": still undetermined, not foreign.
+        assertNull(classify(SpaceFacts(listOf(profile(userId = 25, pkg = null, marker = false)))))
+        assertNull(classify(SpaceFacts(listOf(profile(userId = 25, pkg = false, marker = null)))))
+        // Next to a foreign profile the answer is still "cannot tell", not ForeignProfile.
+        assertNull(classify(SpaceFacts(listOf(unknown, profile(userId = 999, pkg = false, marker = false)))))
+    }
+
+    /** F1: the package read failed while the marker was read — never an orphan (whose action deletes). */
+    @Test fun markerWithUnreadablePackageIsNotAnOrphan() {
+        val facts = SpaceFacts(listOf(profile(userId = 25, pkg = null, marker = true)))
+        assertNull(classify(facts))
+        assertEquals(25, ownership(*facts.profiles.toTypedArray()).primary)
+    }
+
+    @Test fun unreadableMarkerIsUndeterminedNotHalfProvisioned() =
+        assertNull(classify(SpaceFacts(listOf(profile(marker = null)))))
+
+    /** An unknown fact never counts as the stronger evidence: the definite marker wins the rank. */
+    @Test fun unknownEvidenceDoesNotOutrankDefiniteEvidence() {
+        val o = ownership(profile(userId = 10, pkg = true, marker = null), profile(userId = 11, pkg = true, marker = true))
+        assertEquals(11, o.primary)
+        assertEquals(listOf(10), o.leftover)
+    }
+
+    /** F2: unreadable runtime facts are neither "paused" nor "locked". */
+    @Test fun unreadableRuntimeFactsAreUndetermined() {
+        assertNull(classify(SpaceFacts(listOf(profile(running = null)))))
+        assertNull(classify(SpaceFacts(listOf(profile(quiet = null)))))
+        assertNull(classify(SpaceFacts(listOf(profile(unlocked = null)))))
+        // A definite pause still wins over an unknown sibling fact.
+        assertEquals(SpaceState.Inactive(22), classify(SpaceFacts(listOf(profile(quiet = true, running = null)))))
+    }
+
+    /** F13: the marker is not "provisioning complete"; healthy needs the profile's own named fact. */
+    @Test fun markerWithIncompleteProvisioningIsHalfProvisionedAndResumable() {
+        assertEquals(SpaceState.HalfProvisioned(22, resumable = true, prismIsOwner = true),
+            classify(SpaceFacts(listOf(profile(complete = false)))))
+    }
+
+    @Test fun unknownProvisioningCompleteIsNeitherHealthyNorIncomplete() =
+        assertNull(classify(SpaceFacts(listOf(profile(complete = null)))))
+
+    /** D3: without the bridge the fact cannot be asked; the existing order says "connection down". */
+    @Test fun markerWithBridgeDownIsBridgeDownNotHealthy() = assertEquals(
+        SpaceState.BridgeDown(22, SpaceBridgeCause.NotChecked),
+        classify(SpaceFacts(listOf(profile(bridge = null, complete = null)))),
+    )
+
     // ---- Ownership partition (primary / leftover / foreign) ----
 
     @Test fun singleMarkedProfileIsPrimaryWithNoLeftover() {
-        assertEquals(ProfileOwnership(10, emptyList(), emptyList()), ownership(profile(userId = 10)))
+        assertEquals(ProfileOwnership(10, emptyList(), emptyList(), emptyList()), ownership(profile(userId = 10)))
     }
 
     @Test fun singlePackageOnlyProfileIsPrimaryNotLeftover() {
-        assertEquals(ProfileOwnership(11, emptyList(), emptyList()), ownership(profile(userId = 11, marker = false)))
+        assertEquals(ProfileOwnership(11, emptyList(), emptyList(), emptyList()), ownership(profile(userId = 11, marker = false)))
     }
 
     /** Two provisioned profiles: the lower-ranked one is a leftover, never a second dual space. */
@@ -167,11 +225,11 @@ class SpaceStateClassifierTest {
     @Test fun cloneProfileWithOurPackageIsForeignAndNeverLeftover() {
         val clone = profile(userId = 999, marker = false, type = VendorProfileType.Clone)
         val healthy = profile(userId = 25, type = VendorProfileType.Managed)
-        assertEquals(ProfileOwnership(25, emptyList(), listOf(999)), ownership(clone, healthy))
+        assertEquals(ProfileOwnership(25, emptyList(), listOf(999), emptyList()), ownership(clone, healthy))
         assertEquals(SpaceState.Healthy(25), classify(SpaceFacts(listOf(clone, healthy))))
         // Even a marker inside a clone/private profile does not make it ours.
         val privateWithMarker = profile(userId = 30, type = VendorProfileType.Private)
-        assertEquals(ProfileOwnership(null, emptyList(), listOf(30)), ownership(privateWithMarker))
+        assertEquals(ProfileOwnership(null, emptyList(), listOf(30), emptyList()), ownership(privateWithMarker))
         assertEquals(SpaceState.ForeignProfile(30, null), classify(SpaceFacts(listOf(privateWithMarker))))
         assertEquals(SpaceState.ForeignProfile(999, null), classify(SpaceFacts(listOf(clone))))
     }
@@ -188,10 +246,11 @@ class SpaceStateClassifierTest {
                 profile(userId = 14, pkg = false, marker = false),
                 profile(userId = 15),
             ),
+            listOf(profile(userId = 16, pkg = null, marker = false), profile(userId = 17, pkg = false, marker = null), profile(userId = 18)),
         )
         cases.forEach { profiles ->
             val o = ownership(*profiles.toTypedArray())
-            val parts = listOfNotNull(o.primary) + o.leftover + o.foreign
+            val parts = listOfNotNull(o.primary) + o.leftover + o.foreign + o.undetermined
             assertEquals("no id in two classes: $o", parts.size, parts.toSet().size)
             assertEquals("every input classified: $o", profiles.map { it.userId }.toSet(), parts.toSet())
         }
@@ -206,14 +265,14 @@ class SpaceStateClassifierTest {
             profile(userId = 150, marker = false, type = VendorProfileType.Clone),
         )
         val expected = ownership(*profiles.toTypedArray())
-        assertEquals(ProfileOwnership(10, listOf(11, 12), listOf(150, 999)), expected)
+        assertEquals(ProfileOwnership(10, listOf(11, 12), listOf(150, 999), emptyList()), expected)
         listOf(profiles.reversed(), profiles.shuffled(java.util.Random(7)), profiles.sortedBy { it.userId })
             .forEach { order -> assertEquals(expected, ownership(*order.toTypedArray())) }
     }
 
     @Test fun diagnosticLineNamesThePrimaryLeftoverAndForeignProfiles() {
         assertEquals("primary=10 leftover=[11, 12] foreign=[999]",
-            ProfileOwnership(10, listOf(11, 12), listOf(999)).diagnosticLine())
+            ProfileOwnership(10, listOf(11, 12), listOf(999), emptyList()).diagnosticLine())
         assertEquals("primary=- leftover=[] foreign=[]", ProfileOwnership.EMPTY.diagnosticLine())
     }
 
@@ -226,7 +285,7 @@ class SpaceStateClassifierTest {
         )
         cases.forEach { profiles ->
             val facts = SpaceFacts(profiles)
-            assertEquals(SpaceStateClassifier.primary(facts, PRISM_PACKAGE)?.userId, classify(facts).userId)
+            assertEquals(SpaceStateClassifier.primary(facts, PRISM_PACKAGE)?.userId, classify(facts)?.userId)
         }
     }
 
