@@ -25,21 +25,12 @@ import com.yzddmr6.prismspace.util.UserHandles
 
 object PrismNameManager {
 
-	@OwnerUser @JvmStatic fun getAllNames(context: Context): Map<UserHandle, String> {
-		val profiles = Users.getProfilesManagedByPrism()
-		return when (profiles.size) {
-			0 -> emptyMap()
-			1 -> mapOf(Pair(profiles[0], context.getString(R.string.default_space_name)))
-			else -> getStore(context).let { store -> profiles.associateWith { profile ->
-					store.getString(buildPrismNameKey(context, profile), null) ?: getDefaultSpecificName(context, profile) }}}
-	}
-
 	@ProfileUser fun getName(context: Context) =
 		getStore(context).getString(buildPrismNameKey(context), null) ?: getDefaultName(context)
 
 	private fun getDefaultName(context: Context, profile: UserHandle = Users.current()): String {
 		if (profile.isParentProfile()) return context.getString(R.string.mainland_name)
-		val prismCount = Users.run { if (isParentProfile()) getProfilesManagedByPrism().size else getProfileCount() - 1 }
+		val prismCount = Users.getProfileCount() - 1    // Only reached outside the parent profile.
 		return if (prismCount > 1) getDefaultSpecificName(context, profile) else context.getString(R.string.default_space_name)
 	}
 

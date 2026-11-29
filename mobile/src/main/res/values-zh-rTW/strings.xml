@@ -201,8 +201,6 @@
     <string name="lz_app_uninstall_clone">解除安裝分身</string>
     <string name="lz_app_go_to_dual_space">跳到雙開空間</string>
     <string name="lz_app_clone_to_dual_space">克隆到雙開空間</string>
-    <string name="lz_app_copy_to">克隆到</string>
-    <string name="lz_app_target_already_in_space">%1$s · 已在此空間</string>
     <string name="lz_app_method_filesync_title">系統確認安裝</string>
     <string name="lz_app_method_filesync_summary">建議 · 每次安裝都需要你在 Android 畫面中確認</string>
     <string name="lz_app_method_shizuku_title">Shizuku 自動安裝</string>

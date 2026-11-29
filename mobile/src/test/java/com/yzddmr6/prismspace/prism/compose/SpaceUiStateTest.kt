@@ -5,7 +5,8 @@ import com.yzddmr6.prismspace.prism.compose.vm.SpaceUiState
 import com.yzddmr6.prismspace.prism.compose.vm.mainAppIsCloned
 import com.yzddmr6.prismspace.prism.compose.space.PrismSpace
 import com.yzddmr6.prismspace.prism.compose.space.PrismSpaceKind
-import com.yzddmr6.prismspace.prism.compose.space.resolveSpaceSelection
+import com.yzddmr6.prismspace.prism.compose.space.resolveSpaceSegment
+import com.yzddmr6.prismspace.prism.compose.space.spaceChips
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -13,7 +14,7 @@ import org.junit.Test
 class SpaceUiStateTest {
 
     private val main = PrismSpace("main", 0, PrismSpaceKind.Main, "主空间")
-    private val dual = PrismSpace("space_22", 22, PrismSpaceKind.Dual, "双开空间")
+    private val dual = PrismSpace("dual", 22, PrismSpaceKind.Dual, "双开空间")
 
     @Test
     fun `main and dual spaces default to user apps like the approved demo`() {
@@ -25,34 +26,27 @@ class SpaceUiStateTest {
 
     @Test
     fun `dual segment falls back to main when no dual space exists`() {
-        val selection = resolveSpaceSelection(SpaceSegment.Dual, "space_22", listOf(main))
-
-        assertEquals(SpaceSegment.Main, selection.segment)
-        assertEquals(null, selection.selectedDualSpaceId)
+        assertEquals(SpaceSegment.Main, resolveSpaceSegment(SpaceSegment.Dual, listOf(main)))
     }
 
     @Test
-    fun `dual segment remains selected when its space exists`() {
-        val selection = resolveSpaceSelection(SpaceSegment.Dual, "space_22", listOf(main, dual))
-
-        assertEquals(SpaceSegment.Dual, selection.segment)
-        assertEquals("space_22", selection.selectedDualSpaceId)
+    fun `requested segment stands while the dual space exists`() {
+        assertEquals(SpaceSegment.Dual, resolveSpaceSegment(SpaceSegment.Dual, listOf(main, dual)))
+        assertEquals(SpaceSegment.Main, resolveSpaceSegment(SpaceSegment.Main, listOf(main, dual)))
     }
 
     @Test
-    fun `main segment preserves a valid dual selection for later`() {
-        val selection = resolveSpaceSelection(SpaceSegment.Main, "space_22", listOf(main, dual))
-
-        assertEquals(SpaceSegment.Main, selection.segment)
-        assertEquals("space_22", selection.selectedDualSpaceId)
+    fun `chips are main and dual with exactly the active segment selected`() {
+        val onDual = spaceChips(listOf(main, dual), SpaceSegment.Dual)
+        assertEquals(listOf("main" to false, "dual" to true), onDual.map { it.id to it.selected })
+        val onMain = spaceChips(listOf(main, dual), SpaceSegment.Main)
+        assertEquals(listOf("main" to true, "dual" to false), onMain.map { it.id to it.selected })
+        assertEquals(listOf("主空间", "双开空间"), onMain.map { it.label })
     }
 
     @Test
-    fun `stale dual selection resolves to the first real dual space`() {
-        val selection = resolveSpaceSelection(SpaceSegment.Dual, "space_99", listOf(main, dual))
-
-        assertEquals(SpaceSegment.Dual, selection.segment)
-        assertEquals("space_22", selection.selectedDualSpaceId)
+    fun `without a dual space only the main chip exists`() {
+        assertEquals(listOf("main"), spaceChips(listOf(main), SpaceSegment.Main).map { it.id })
     }
 
     @Test

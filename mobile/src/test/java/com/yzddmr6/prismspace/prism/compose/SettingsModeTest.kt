@@ -209,30 +209,30 @@ class SettingsModeTest {
     }
 
     // ---------------------------------------------------------------------------
-    // Surplus profiles: the diagnostic row appears only when the partition reports them.
+    // Leftover spaces: the diagnostic row appears only when the partition reports them.
     // ---------------------------------------------------------------------------
     @Test
-    fun `surplus profile ids pass through and default to none`() {
+    fun `leftover profile ids pass through and default to none`() {
         val none = mapSettingsUiModel(
             profileOwner = true,
             shizukuAuthorized = false,
             modeState = modeState(PrismShizukuAdbStatus.NotRunning),
             capabilityState = capState(),
         )
-        assertTrue("no surplus row without surplus profiles", none.surplusProfileIds.isEmpty())
+        assertTrue("no leftover row without leftover spaces", none.leftoverProfileIds.isEmpty())
 
-        val withSurplus = mapSettingsUiModel(
+        val withLeftover = mapSettingsUiModel(
             profileOwner = true,
             shizukuAuthorized = false,
             modeState = modeState(PrismShizukuAdbStatus.NotRunning),
             capabilityState = capState(),
             res = testZhResolver,
-            surplusProfileIds = listOf(11, 12),
+            leftoverProfileIds = listOf(11, 12),
         )
-        assertEquals(listOf(11, 12), withSurplus.surplusProfileIds)
-        // The surplus profiles never change the primary's status presentation.
-        assertEquals(none.level, withSurplus.level)
-        assertEquals(none.spaceActionTitle, withSurplus.spaceActionTitle)
-        assertEquals(none.profileOwnerReady, withSurplus.profileOwnerReady)
+        assertEquals(listOf(11, 12), withLeftover.leftoverProfileIds)
+        // Leftover spaces never change the primary's status presentation.
+        assertEquals(none.level, withLeftover.level)
+        assertEquals(none.spaceActionTitle, withLeftover.spaceActionTitle)
+        assertEquals(none.profileOwnerReady, withLeftover.profileOwnerReady)
     }
 }

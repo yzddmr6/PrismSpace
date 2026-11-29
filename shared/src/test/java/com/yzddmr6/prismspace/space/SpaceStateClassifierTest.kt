@@ -122,56 +122,70 @@ class SpaceStateClassifierTest {
         assertFalse(SpaceStateClassifier.ownProfileAbsent(SpaceState.HalfProvisioned(22, resumable = true)))
     }
 
-    // ---- Ownership partition (rank / primary / owned / surplus / managed) ----
+    // ---- Ownership partition (primary / leftover / foreign) ----
 
-    /** TCL T951K evidence: 10 provisioned, 11 and 12 carry only the package. */
-    @Test fun markerProfileIsPrimaryAndPackageOnlyProfilesAreSurplus() {
-        val o = ownership(profile(userId = 10), profile(userId = 11, marker = false), profile(userId = 12, marker = false))
+    @Test fun singleMarkedProfileIsPrimaryWithNoLeftover() {
+        assertEquals(ProfileOwnership(10, emptyList(), emptyList()), ownership(profile(userId = 10)))
+    }
+
+    @Test fun singlePackageOnlyProfileIsPrimaryNotLeftover() {
+        assertEquals(ProfileOwnership(11, emptyList(), emptyList()), ownership(profile(userId = 11, marker = false)))
+    }
+
+    /** Two provisioned profiles: the lower-ranked one is a leftover, never a second dual space. */
+    @Test fun secondMarkedProfileIsLeftover() {
+        val o = ownership(profile(userId = 22), profile(userId = 10))
         assertEquals(10, o.primary)
-        assertEquals(listOf(10), o.owned)
-        assertEquals(listOf(11, 12), o.surplus)
-        assertEquals(listOf(10), o.managed)
+        assertEquals(listOf(22), o.leftover)
         assertEquals(emptyList<Int>(), o.foreign)
     }
 
-    @Test fun singlePackageOnlyProfileIsPrimaryAndManagedButNotSurplus() {
-        val o = ownership(profile(userId = 11, marker = false))
-        assertEquals(11, o.primary)
-        assertEquals(emptyList<Int>(), o.owned)
-        assertEquals(emptyList<Int>(), o.surplus)
-        assertEquals(listOf(11), o.managed)
+    /** TCL T951K evidence: 10 provisioned, 11 and 12 carry only the package. */
+    @Test fun packageOnlyProfilesBesideTheMarkedPrimaryAreLeftover() {
+        val o = ownership(profile(userId = 10), profile(userId = 11, marker = false), profile(userId = 12, marker = false))
+        assertEquals(10, o.primary)
+        assertEquals(listOf(11, 12), o.leftover)
+        assertEquals(emptyList<Int>(), o.foreign)
     }
 
-    @Test fun cloneProfileWithOurPackageIsForeignAndNeverSurplus() {
+    /** A confirmed profile owner without a marker is still only a leftover next to the primary. */
+    @Test fun confirmedProfileOwnerBesideThePrimaryIsLeftover() {
+        val o = ownership(profile(userId = 11, marker = false), profile(userId = 12, marker = false, ownerPackage = PRISM_PACKAGE))
+        assertEquals(11, o.primary)
+        assertEquals(listOf(12), o.leftover)
+    }
+
+    @Test fun cloneProfileWithOurPackageIsForeignAndNeverLeftover() {
         val clone = profile(userId = 999, marker = false, type = VendorProfileType.Clone)
         val healthy = profile(userId = 25, type = VendorProfileType.Managed)
-        val o = ownership(clone, healthy)
-        assertEquals(25, o.primary)
-        assertEquals(emptyList<Int>(), o.surplus)
-        assertEquals(listOf(999), o.foreign)
-        assertEquals(listOf(25), o.managed)
+        assertEquals(ProfileOwnership(25, emptyList(), listOf(999)), ownership(clone, healthy))
         assertEquals(SpaceState.Healthy(25), classify(SpaceFacts(listOf(clone, healthy))))
         // Even a marker inside a clone/private profile does not make it ours.
         val privateWithMarker = profile(userId = 30, type = VendorProfileType.Private)
-        assertEquals(null, ownership(privateWithMarker).primary)
+        assertEquals(ProfileOwnership(null, emptyList(), listOf(30)), ownership(privateWithMarker))
         assertEquals(SpaceState.ForeignProfile(30, null), classify(SpaceFacts(listOf(privateWithMarker))))
         assertEquals(SpaceState.ForeignProfile(999, null), classify(SpaceFacts(listOf(clone))))
     }
 
-    @Test fun twoMarkedProfilesAreBothOwnedAndNoneSurplus() {
-        val o = ownership(profile(userId = 12), profile(userId = 10))
-        assertEquals(10, o.primary)
-        assertEquals(listOf(10, 12), o.owned)
-        assertEquals(emptyList<Int>(), o.surplus)
-        assertEquals(listOf(10, 12), o.managed)
-    }
-
-    @Test fun confirmedProfileOwnerCountsAsOwned() {
-        val o = ownership(profile(userId = 11, marker = false), profile(userId = 12, marker = false, ownerPackage = PRISM_PACKAGE))
-        assertEquals(11, o.primary)
-        assertEquals(listOf(12), o.owned)
-        assertEquals(emptyList<Int>(), o.surplus)
-        assertEquals(listOf(11, 12), o.managed)
+    @Test fun partitionIsExclusiveAndCoversEveryProfile() {
+        val cases = listOf(
+            emptyList(),
+            listOf(profile(userId = 10)),
+            listOf(profile(userId = 22), profile(userId = 10), profile(userId = 11, marker = false)),
+            listOf(profile(userId = 999, pkg = false, marker = false), profile(userId = 12, marker = false)),
+            listOf(
+                profile(userId = 150, marker = false, type = VendorProfileType.Clone),
+                profile(userId = 13, pkg = false, marker = false, ownerPackage = PRISM_PACKAGE),
+                profile(userId = 14, pkg = false, marker = false),
+                profile(userId = 15),
+            ),
+        )
+        cases.forEach { profiles ->
+            val o = ownership(*profiles.toTypedArray())
+            val parts = listOfNotNull(o.primary) + o.leftover + o.foreign
+            assertEquals("no id in two classes: $o", parts.size, parts.toSet().size)
+            assertEquals("every input classified: $o", profiles.map { it.userId }.toSet(), parts.toSet())
+        }
     }
 
     @Test fun partitionIgnoresEnumerationOrder() {
@@ -183,9 +197,15 @@ class SpaceStateClassifierTest {
             profile(userId = 150, marker = false, type = VendorProfileType.Clone),
         )
         val expected = ownership(*profiles.toTypedArray())
-        assertEquals(ProfileOwnership(10, listOf(10), listOf(11, 12), listOf(150, 999), listOf(10)), expected)
+        assertEquals(ProfileOwnership(10, listOf(11, 12), listOf(150, 999)), expected)
         listOf(profiles.reversed(), profiles.shuffled(java.util.Random(7)), profiles.sortedBy { it.userId })
             .forEach { order -> assertEquals(expected, ownership(*order.toTypedArray())) }
+    }
+
+    @Test fun diagnosticLineNamesThePrimaryLeftoverAndForeignProfiles() {
+        assertEquals("primary=10 leftover=[11, 12] foreign=[999]",
+            ProfileOwnership(10, listOf(11, 12), listOf(999)).diagnosticLine())
+        assertEquals("primary=- leftover=[] foreign=[]", ProfileOwnership.EMPTY.diagnosticLine())
     }
 
     @Test fun classifiedStateUserIdAlwaysEqualsPrimary() {

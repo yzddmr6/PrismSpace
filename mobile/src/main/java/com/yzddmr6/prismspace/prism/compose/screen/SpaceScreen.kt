@@ -82,11 +82,11 @@ import com.yzddmr6.prismspace.prism.compose.component.DisabledAlpha
 import com.yzddmr6.prismspace.prism.compose.component.PrismIcons
 import com.yzddmr6.prismspace.prism.compose.component.PrismTextButton
 import com.yzddmr6.prismspace.prism.compose.component.SpaceSegmentChips
+import com.yzddmr6.prismspace.prism.compose.space.PrismSpaceKind
 import com.yzddmr6.prismspace.prism.compose.component.SuspendRecoveryDialog
 import com.yzddmr6.prismspace.prism.compose.nav.AppLaunchSignals
 import com.yzddmr6.prismspace.prism.compose.nav.SYSTEM_APP_PICKER_ORIGIN_SPACE
 import com.yzddmr6.prismspace.prism.compose.space.SpaceUsability
-import com.yzddmr6.prismspace.prism.compose.space.selectedDualChipId
 import com.yzddmr6.prismspace.prism.compose.space.spaceChips
 import com.yzddmr6.prismspace.prism.compose.theme.LocalPrismExtraColors
 import com.yzddmr6.prismspace.prism.compose.theme.PrismRadius
@@ -259,7 +259,7 @@ fun SpaceScreen() {
                 },
                 onSelectDual = {
                     systemAppsOpen = false
-                    vm.selectSpace(it)
+                    vm.selectSegment(SpaceSegment.Dual)
                 },
                 onSearchChanged = {
                     if (systemAppsOpen) vm.setSystemQuery(it) else vm.setQuery(it)
@@ -287,7 +287,7 @@ fun SpaceScreen() {
                 },
                 onAddSystemApps = {
                     viewPanelExpanded = false
-                    uiState.spaces.firstOrNull { it.id == uiState.selectedDualSpaceId }?.let { space ->
+                    uiState.spaces.firstOrNull { it.kind == PrismSpaceKind.Dual }?.let { space ->
                         AppLaunchSignals.signalOpenSystemAppPicker(space.userId, SYSTEM_APP_PICKER_ORIGIN_SPACE)
                     }
                 },
@@ -297,7 +297,7 @@ fun SpaceScreen() {
                 Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(horizontal = PrismSpacing.Lg))
             }
-            if (uiState.selectedDualSpaceId != null && uiState.dualUsability != SpaceUsability.Usable &&
+            if (uiState.spaces.any { it.kind == PrismSpaceKind.Dual } && uiState.dualUsability != SpaceUsability.Usable &&
                 uiState.current is SpaceSegmentState.Content) {
                 Text(stringResource(R.string.lz_space_cached_list), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -747,7 +747,7 @@ private fun SpaceToolbar(
     viewPanelExpanded: Boolean,
     enabled: Boolean,
     onSelectMain: () -> Unit,
-    onSelectDual: (String) -> Unit,
+    onSelectDual: () -> Unit,
     onSearchChanged: (String) -> Unit,
     onCloseSystemApps: () -> Unit,
     onViewPanelToggle: () -> Unit,
@@ -763,14 +763,10 @@ private fun SpaceToolbar(
             .fillMaxWidth()
             .padding(horizontal = PrismSpacing.Lg),
     ) {
-        // N-chip space switcher — horizontally scrollable row above the search box.
+        // Main / dual space switcher above the search box.
         // Hidden in multi-select: switching space would invalidate the snapshotted selection domain.
         run {
-            val chips = spaceChips(
-                spaces = uiState.spaces,
-                selectedMain = uiState.segment == SpaceSegment.Main,
-                selectedDualId = selectedDualChipId(uiState.segment, uiState.selectedDualSpaceId, uiState.spaces),
-            )
+            val chips = spaceChips(uiState.spaces, uiState.segment)
             SpaceSegmentChips(
                 chips = chips,
                 onSelectMain = onSelectMain,

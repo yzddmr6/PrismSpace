@@ -116,7 +116,7 @@ public class PrismSetup {
 		showPromptForProfileManualRemoval(activity, R.string.dialog_cannot_destroy_message);
 	}
 
-	/** Same system removal hand-off with a situation-specific message (e.g. surplus profiles). */
+	/** Same system removal hand-off with a situation-specific message (e.g. leftover spaces). */
 	public static void promptManualRemoval(final Activity activity, final @StringRes int message) {
 		showPromptForProfileManualRemoval(activity, message);
 	}

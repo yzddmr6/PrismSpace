@@ -68,14 +68,11 @@
     <string name="lz_set_group_clone_method">How clones are added</string>
     <string name="lz_set_group_general">General</string>
     <string name="lz_set_group_support">Support</string>
-    <string name="lz_set_group_experimental">Experimental</string>
     <string name="lz_set_group_danger">Danger zone</string>
     <string name="lz_set_system_apps_summary">View or add system apps in the dual space</string>
-    <string name="lz_set_multi_space_title">Multiple dual spaces</string>
-    <string name="lz_set_multi_space_summary">Experimental · depends on the system. If the device already has another dual space, PrismSpace recognizes it automatically.</string>
     <string name="lz_set_suspend_disabled_locked">Unlock the dual space before changing this</string>
     <string name="lz_set_suspend_disabled_bridge">Reconnect the dual space before changing this</string>
-    <string name="lz_set_surplus_profiles_title">Incomplete space detected</string>
-    <string name="lz_set_surplus_profiles_summary">User %1$s has PrismSpace installed but was never fully set up. It takes up a system work profile slot and may have been created by an external tool. PrismSpace will not delete it automatically; you can remove it in system Settings.</string>
-    <string name="lz_set_surplus_profiles_removal_message">Open system \"Settings - Accounts\", find the work profile that was not fully set up and select \"Remove work profile\". Settings may list several work profiles: do not remove the dual space you are using, or its clones and data will be deleted with it.</string>
+    <string name="lz_set_leftover_spaces_title">Leftover space</string>
+    <string name="lz_set_leftover_spaces_summary">Left behind by PrismSpace (user %1$s) and not the dual space in use. Each takes up a system work profile slot. PrismSpace never deletes or uses a leftover space; you can remove it in system Settings.</string>
+    <string name="lz_set_leftover_spaces_removal_message">Open system \"Settings - Accounts\", find the leftover work profile and select \"Remove work profile\". Settings may list several work profiles: do not remove the dual space you are using, or its clones and data will be deleted with it.</string>
 </resources>

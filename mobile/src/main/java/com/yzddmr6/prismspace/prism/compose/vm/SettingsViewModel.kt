@@ -20,6 +20,7 @@ import com.yzddmr6.prismspace.prism.compose.component.PrismLevel
 import com.yzddmr6.prismspace.prism.compose.space.BridgeHealthRepository
 import com.yzddmr6.prismspace.prism.compose.space.DeleteSpaceResult
 import com.yzddmr6.prismspace.prism.compose.space.SpaceDeletionCoordinator
+import com.yzddmr6.prismspace.prism.compose.space.DUAL_SPACE_ID
 import com.yzddmr6.prismspace.prism.compose.space.PrismSpace
 import com.yzddmr6.prismspace.prism.compose.space.PrismSpaceKind
 import com.yzddmr6.prismspace.prism.compose.space.SpaceRepository
@@ -97,8 +98,8 @@ data class SettingsUiModel(
     val spaceActionSummary: String = "",
     val spaceActionNeedsConfirmation: Boolean = true,
     val spaceActionEnabled: Boolean = true,
-    // Profiles with our package that are neither provisioned nor the primary (diagnostic row only).
-    val surplusProfileIds: List<Int> = emptyList(),
+    // Leftover spaces: every profile with PrismSpace evidence except the primary (diagnostic row only).
+    val leftoverProfileIds: List<Int> = emptyList(),
 ) {
     val spaceSuspended: Boolean get() = spaceFreezeState == SpaceFreezeState.Frozen
 }
@@ -119,7 +120,7 @@ internal fun mapSettingsUiModel(
     capabilityState: CapabilityState,
     selectedMode: PrismMode = PrismMode.Normal,
     res: StringResolver,
-    surplusProfileIds: List<Int> = emptyList(),
+    leftoverProfileIds: List<Int> = emptyList(),
 ): SettingsUiModel {
     val shizukuCapable = shizukuAuthorized && capabilityState.shizuku is CapabilityAvailability.Available
     val rootCapable = capabilityState.root is CapabilityAvailability.Available
@@ -181,16 +182,16 @@ internal fun mapSettingsUiModel(
             res(R.string.lz_set_create_summary, emptyArray())
         },
         spaceActionNeedsConfirmation = profileOwner,
-        surplusProfileIds = surplusProfileIds,
+        leftoverProfileIds = leftoverProfileIds,
     )
 }
 
 /**
- * Surplus profiles are a parent-side ownership fact: inside the managed profile there is nothing
+ * Leftover spaces are a parent-side ownership fact: inside the managed profile there is nothing
  * to look up (and the owner-user accessor asserts in debug builds), so the lookup is not called.
  * Real lookup failures degrade to no row.
  */
-internal fun settingsSurplusProfileIds(
+internal fun settingsLeftoverProfileIds(
     isParentProfile: Boolean,
     lookup: () -> List<Int>,
     onFailure: (Throwable) -> Unit = {},
@@ -602,7 +603,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                     ?: return@withContext null
                 state.userId?.let { userId ->
                     spaceRepo.dualSpace() ?: PrismSpace(
-                        id = "space_$userId",
+                        id = DUAL_SPACE_ID,
                         userId = userId,
                         kind = PrismSpaceKind.Dual,
                         displayName = res(R.string.lz_vm_default_space_name, emptyArray()),
@@ -634,12 +635,12 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Surplus profiles are never removed in-app: only the existing system removal guidance. */
-    fun openSurplusProfileRemoval(activity: Activity?) {
-        val ids = _uiState.value?.surplusProfileIds.orEmpty()
-        DiagnosticLog.i(TAG, "surplus profile removal guidance users=$ids opened=${activity != null}")
+    /** Leftover spaces are never removed in-app: only the existing system removal guidance. */
+    fun openLeftoverSpaceRemoval(activity: Activity?) {
+        val ids = _uiState.value?.leftoverProfileIds.orEmpty()
+        DiagnosticLog.i(TAG, "leftover space removal guidance users=$ids opened=${activity != null}")
         activity ?: return
-        PrismSetup.promptManualRemoval(activity, R.string.lz_set_surplus_profiles_removal_message)
+        PrismSetup.promptManualRemoval(activity, R.string.lz_set_leftover_spaces_removal_message)
     }
 
     fun exportLogs(context: Context) {
@@ -747,10 +748,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             capabilityState = capabilityState,
             selectedMode = runtime.preferredMode,
             res = prismResolver(getApplication()),
-            surplusProfileIds = settingsSurplusProfileIds(
+            leftoverProfileIds = settingsLeftoverProfileIds(
                 isParentProfile = Users.isParentProfile(),
-                lookup = { Users.getSurplusProfiles().map { it.toId() } },
-                onFailure = { DiagnosticLog.w(TAG, "surplus profile lookup failed", it) },
+                lookup = { Users.getLeftoverProfiles().map { it.toId() } },
+                onFailure = { DiagnosticLog.w(TAG, "leftover space lookup failed", it) },
             ),
         )
         val freezeState = observeSpaceFreezeState(context, presentation.kind)
@@ -764,14 +765,12 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val usability = dual?.let { spaceRepo.usabilityOf(it) } ?: SpaceUsability.NotProvisioned
         val cloneCount = runCatching {
             val self = context.packageName
-            spaceRepo.dualSpaces().sumOf { d ->
-                runCatching {
-                    // Same counting rule as Home: user apps and system apps enabled by choice.
-                    spaceRepo.installedApps(d).count { app ->
-                        app.shouldShowAsEnabled() && app.countsAsUserClone(self)
-                    }
-                }.getOrElse { 0 }
-            }
+            // Same counting rule as Home: user apps and system apps enabled by choice.
+            spaceRepo.dualSpace()?.let { d ->
+                spaceRepo.installedApps(d).count { app ->
+                    app.shouldShowAsEnabled() && app.countsAsUserClone(self)
+                }
+            } ?: 0
         }.getOrElse { 0 }
         return result.copy(
             feedbackMessage = current?.feedbackMessage,

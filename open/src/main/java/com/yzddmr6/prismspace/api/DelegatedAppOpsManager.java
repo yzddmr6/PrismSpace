@@ -93,7 +93,7 @@ public class DelegatedAppOpsManager extends DerivedAppOpsManager {
 				return true;
 			}
 			final UserHandle user = UserHandles.of(user_id);
-			if (! Users.isProfileManagedByPrism(mContext, user))
+			if (! user.equals(Users.profile))
 				throw new IllegalArgumentException("User " + user_id + " is not managed by PrismSpace");
 
 			final ProfileTarget target = BridgeTargets.INSTANCE.profile(user_id);

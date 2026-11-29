@@ -6,9 +6,6 @@ import android.content.*
 import android.content.Intent.FLAG_ACTIVITY_NEW_TASK
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager.*
-import android.content.res.Configuration.UI_MODE_NIGHT_MASK
-import android.content.res.Configuration.UI_MODE_NIGHT_YES
-import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.*
 import android.os.Build.VERSION.SDK_INT
@@ -25,7 +22,6 @@ import androidx.lifecycle.viewModelScope
 import com.yzddmr6.prismspace.util.LauncherAppsCompat
 import com.yzddmr6.prismspace.util.Dialogs
 import com.yzddmr6.prismspace.util.Apps
-import com.yzddmr6.prismspace.PrismNameManager
 import com.yzddmr6.prismspace.analytics.Analytics
 import com.yzddmr6.prismspace.analytics.analytics
 import com.yzddmr6.prismspace.prism.compose.theme.PrismTheme
@@ -51,7 +47,6 @@ import com.yzddmr6.prismspace.engine.PrismManager
 import com.yzddmr6.prismspace.help.PrismHelp
 import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.model.interactive
-import com.yzddmr6.prismspace.prism.compose.space.SpaceRepositoryProvider
 import com.yzddmr6.prismspace.ui.ModelBottomSheetFragment
 import com.yzddmr6.prismspace.util.Activities
 import com.yzddmr6.prismspace.util.*
@@ -83,7 +78,6 @@ import rikka.shizuku.Shizuku
 import rikka.shizuku.Shizuku.UserServiceArgs
 import rikka.shizuku.Shizuku.removeRequestPermissionResultListener
 import java.util.*
-import java.util.stream.Collectors
 import kotlin.annotation.AnnotationRetention.SOURCE
 import kotlin.annotation.AnnotationTarget.TYPE
 
@@ -100,26 +94,10 @@ class PrismAppClones(
 ) {
 
 	fun request(): CloneRequestOutcome {
-		val names = PrismNameManager.getAllNames(context)
-		if (names.isEmpty()) {
+		val target = Users.profile ?: run {
 			feedback(PrismLocale.wrap(context).getString(R.string.fb_need_create_space), isError = true)
 			return CloneRequestOutcome.Unavailable
 		}
-		// Clone is one-way 主→双 only: never list the parent (main) profile as a copy target.
-		// You can't clone an app onto the space it already lives in.
-		val targets: MutableMap<UserHandle, String> = LinkedHashMap(names)
-
-		val spaceCount = SpaceRepositoryProvider.get(context).cloneTargetSpaceCount()
-		val shouldShowBadge: Boolean = spaceCount > 2
-		val icons: Map<UserHandle, Drawable> = targets.entries.stream().collect(Collectors.toMap({ obj: Map.Entry<UserHandle, String> -> obj.key }) { e ->
-			val user = e.key
-			// 主空间 = person (ic_portrait); 双开空间 = the apps-grid glyph used by the Space tab.
-			// A house icon would read as "home/main" and clash with the main-space row.
-			val res = if (user.isParentProfile()) R.drawable.ic_portrait_24dp else R.drawable.ic_prism_apps_24
-			val drawable: Drawable = context.getDrawable(res)!!
-			val dark = (context.resources.configuration.uiMode and UI_MODE_NIGHT_MASK) == UI_MODE_NIGHT_YES
-			drawable.setTint(context.getColor(if (dark) android.R.color.white else android.R.color.black))
-			if (shouldShowBadge) Users.getUserBadgedIcon(context, drawable, user) else drawable })
 
 		// The install method is a global preference (Settings → 添加分身方式), NOT asked per add.
 		// The confirm sheet shows the EFFECTIVE route (capability fallback included) so the CTA
@@ -161,11 +139,9 @@ class PrismAppClones(
 			methodTitle = methodTitle,
 			methodSummary = methodSummary,
 			route = effectiveRoute,
-			targets = targets,
-			icons = icons,
-			isCloned = { user -> alp.isInstalled(pkg, user) },
+			cloned = alp.isInstalled(pkg, target),
 			onChangeMethod = { fragment.dismiss(); AppLaunchSignals.signalOpenRunMode() },
-			onConfirm = { target ->
+			onConfirm = {
 				DiagnosticLog.i(TAG, "Clone confirmed pkg=$pkg targetUser=${target.toId()} mode=$configuredMode route=$effectiveRoute")
 				makeAppAvailable(target, configuredMode)
 				fragment.dismiss()
@@ -185,7 +161,7 @@ class PrismAppClones(
 	 *        preinstalled group), even when Root/Shizuku is the configured method: never a silent install.
 	 */
 	suspend internal fun requestForBatch(forceNormalPreparation: Boolean = false): BatchCloneResult {
-		val target = PrismNameManager.getAllNames(context).keys.firstOrNull() ?: return BatchCloneResult.Failed()
+		val target = Users.profile ?: return BatchCloneResult.Failed()
 		val runtime = CapabilityRepositoryProvider.get(context).runtimeSnapshot()
 		val mode = batchCloneMode(runtime.preferredMode, forceNormalPreparation)   // 普通模式 → 文件同步
 		val plan = planCloneRoute(

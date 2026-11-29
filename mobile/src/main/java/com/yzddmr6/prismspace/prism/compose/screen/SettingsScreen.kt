@@ -52,7 +52,6 @@ import com.yzddmr6.prismspace.prism.compose.component.NavRow
 import com.yzddmr6.prismspace.prism.compose.component.PrismIcons
 import com.yzddmr6.prismspace.prism.compose.component.PrismTextButton
 import com.yzddmr6.prismspace.prism.compose.component.RepairConfirmSheet
-import com.yzddmr6.prismspace.prism.compose.component.StatusRow
 import com.yzddmr6.prismspace.prism.compose.component.SwitchRow
 import com.yzddmr6.prismspace.prism.compose.component.UpdateAvailableDialog
 import com.yzddmr6.prismspace.prism.compose.theme.PrismSpacing
@@ -166,16 +165,16 @@ fun SettingsScreen() {
                             onClick = { AppLaunchSignals.signalOpenSpaceSystemApps() },
                         )
                     }
-                    // Diagnostic only: surplus profiles are never targets and never removed in-app.
-                    if (state.surplusProfileIds.isNotEmpty()) {
+                    // Diagnostic only: leftover spaces are never targets and never removed in-app.
+                    if (state.leftoverProfileIds.isNotEmpty()) {
                         ActionRow(
-                            title = stringResource(R.string.lz_set_surplus_profiles_title),
+                            title = stringResource(R.string.lz_set_leftover_spaces_title),
                             summary = stringResource(
-                                R.string.lz_set_surplus_profiles_summary,
-                                state.surplusProfileIds.joinToString(", "),
+                                R.string.lz_set_leftover_spaces_summary,
+                                state.leftoverProfileIds.joinToString(", "),
                             ),
                             leadingIcon = PrismIcons.Alert,
-                            onClick = { vm.openSurplusProfileRemoval(Activities.findActivityFrom(context)) },
+                            onClick = { vm.openLeftoverSpaceRemoval(Activities.findActivityFrom(context)) },
                         )
                     }
                 }
@@ -252,16 +251,6 @@ fun SettingsScreen() {
                     summary = stringResource(R.string.lz_set_about_summary),
                     leadingIcon = PrismIcons.Info,
                     onClick = { showAboutSheet = true },
-                )
-            }
-
-            // ── 实验性功能 ────────────────────────────────────────────────
-            GroupCard(title = stringResource(R.string.lz_set_group_experimental)) {
-                // 只读行：系统已存在第二个双开空间时 PrismSpace 自动识别；没有自建创建入口。
-                StatusRow(
-                    title = stringResource(R.string.lz_set_multi_space_title),
-                    summary = stringResource(R.string.lz_set_multi_space_summary),
-                    leadingIcon = PrismIcons.Grid,
                 )
             }
 

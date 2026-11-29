@@ -1,9 +1,5 @@
 package com.yzddmr6.prismspace.clone
 
-import android.graphics.drawable.Drawable
-import android.os.UserHandle
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -20,12 +15,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.drawable.toBitmap
 import com.yzddmr6.prismspace.controller.CloneRoute
 import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.prism.compose.component.PrismTextButton
@@ -37,18 +29,16 @@ import androidx.compose.material3.CircularProgressIndicator
 /**
  * Add-clone confirmation: the configured install method is a global preference, so adding a clone
  * shows the current method (with live capability summary) instead of asking every time.「更改」
- * jumps to the run-mode settings. Multi-target rows appear only with multiple dual spaces.
+ * jumps to the run-mode settings. The target is always the one dual space.
  */
 class CloneConfirmSheet(
     private val appLabel: String,
     private val methodTitle: String,
     private val methodSummary: String,
     private val route: CloneRoute,
-    private val targets: Map<UserHandle, String>,
-    private val icons: Map<UserHandle, Drawable>?,
-    private val isCloned: (UserHandle) -> Boolean,
+    private val cloned: Boolean,
     private val onChangeMethod: () -> Unit,
-    private val onConfirm: (UserHandle) -> Unit,
+    private val onConfirm: () -> Unit,
 ) {
     @Composable
     fun compose() {
@@ -96,36 +86,20 @@ class CloneConfirmSheet(
                 }
             }
 
-            if (targets.size == 1) {
-                // Single dual space (the common case): one clear primary CTA.
-                val (user, _) = targets.entries.first()
-                val cloned = isCloned(user)
-                Button(
-                    onClick = { if (!cloned) onConfirm(user) },
-                    enabled = !cloned,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = PrismMinTouchTarget),
-                ) {
-                    Text(
-                        stringResource(
-                            when (route) {
-                                CloneRoute.FILE_SYNC -> R.string.lz_clone_prepare_packages
-                                CloneRoute.SYSTEM_ENABLE -> R.string.lz_clone_enable_system
-                                else -> R.string.lz_clone_auto_install
-                            }
-                        )
-                    )
-                }
-            } else {
-                // Multiple dual spaces (experimental): pick which one to clone into.
+            Button(
+                onClick = { if (!cloned) onConfirm() },
+                enabled = !cloned,
+                modifier = Modifier.fillMaxWidth().heightIn(min = PrismMinTouchTarget),
+            ) {
                 Text(
-                    text = stringResource(R.string.lz_app_copy_to),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    stringResource(
+                        when (route) {
+                            CloneRoute.FILE_SYNC -> R.string.lz_clone_prepare_packages
+                            CloneRoute.SYSTEM_ENABLE -> R.string.lz_clone_enable_system
+                            else -> R.string.lz_clone_auto_install
+                        }
+                    )
                 )
-                for ((user, label) in targets) {
-                    val cloned = isCloned(user)
-                    CloneTargetRow(label, icons?.get(user), cloned) { if (!cloned) onConfirm(user) }
-                }
             }
         }
     }
@@ -157,24 +131,5 @@ internal fun ClonePreparationSheet(
         if (prepared || error != null) PrismTextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(if (error != null) android.R.string.cancel else R.string.lz_app_filesync_install_later))
         }
-    }
-}
-
-@Composable
-private fun CloneTargetRow(label: String, icon: Drawable?, cloned: Boolean, onClick: () -> Unit) {
-    val color = MaterialTheme.colorScheme.onSurface.let { if (cloned) it.copy(alpha = 0.38f) else it }
-    Row(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = !cloned, onClick = onClick).padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        val bmp = icon?.toBitmap()?.asImageBitmap()
-        if (bmp != null) Image(bmp, null, modifier = Modifier.size(28.dp))
-        Text(
-            text = if (cloned) stringResource(R.string.lz_app_target_already_in_space, label) else label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = color,
-        )
     }
 }

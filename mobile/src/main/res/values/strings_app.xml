@@ -12,8 +12,6 @@
     <string name="lz_app_clone_to_dual_space">Clone to dual space</string>
 
     <!-- AppClonesBottomSheet -->
-    <string name="lz_app_copy_to">Copy to</string>
-    <string name="lz_app_target_already_in_space">%1$s · Already in this space</string>
 
     <!-- Clone install method labels (were hardcoded Chinese in PrismAppClones.request — i18n fix) -->
     <string name="lz_app_method_filesync_title">System-confirmed installation</string>

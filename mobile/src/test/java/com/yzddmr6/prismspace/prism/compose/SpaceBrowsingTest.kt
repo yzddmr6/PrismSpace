@@ -8,20 +8,26 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SpaceBrowsingTest {
-    @Test fun eachRealSpaceRetainsItsOwnQueryAndChoices() {
+    @Test fun eachSegmentRetainsItsOwnQueryAndChoices() {
         val main = SpaceBrowseOptions("mail", sort = SortOrder.Cloned, filter = CloneFilter.No)
         val dual = SpaceBrowseOptions("chat", showSystem = true)
-        val another = SpaceBrowseOptions("bank")
-        val state = SpaceUiState(segment = SpaceSegment.Main, selectedDualSpaceId = "space_29",
-            browsing = mapOf("main" to main, "space_29" to dual, "space_30" to another))
+        val state = SpaceUiState(segment = SpaceSegment.Main, browsing = mapOf("main" to main, "dual" to dual))
         assertEquals(main, state.browse)
         assertEquals(dual, state.copy(segment = SpaceSegment.Dual).browse)
-        assertEquals(another, state.copy(segment = SpaceSegment.Dual, selectedDualSpaceId = "space_30").browse)
+        assertEquals(true, state.showSystemDual)
         assertEquals(main, state.copy(segment = SpaceSegment.Dual).copy(segment = SpaceSegment.Main).browse)
     }
 
+    /** Browse choices saved per user id by an older version are ignored, never applied to the dual segment. */
+    @Test fun legacyPerSpaceBrowseKeysAreIgnored() {
+        val state = SpaceUiState(segment = SpaceSegment.Dual,
+            browsing = mapOf("space_22" to SpaceBrowseOptions("old", showSystem = true)))
+        assertEquals(SpaceBrowseOptions(), state.browse)
+        assertEquals(false, state.showSystemDual)
+    }
+
     @Test fun browseChoicesCanBeSavedWithoutAndroidObjects() {
-        val choices = hashMapOf("space_29" to SpaceBrowseOptions("chat", "system", SortOrder.Cloned, CloneFilter.Yes, true))
+        val choices = hashMapOf("dual" to SpaceBrowseOptions("chat", "system", SortOrder.Cloned, CloneFilter.Yes, true))
         val bytes = ByteArrayOutputStream().also { ObjectOutputStream(it).use { stream -> stream.writeObject(choices) } }.toByteArray()
         assertEquals(choices, ObjectInputStream(ByteArrayInputStream(bytes)).use { it.readObject() })
     }

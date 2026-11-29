@@ -27,19 +27,19 @@ class DiagnosticsProfileTargetTest {
 
     @Test fun profilesSectionListsThePartitionAndFacts() {
         val body = profilesSectionBody(
-            ProfileOwnership(10, listOf(10), listOf(11, 12), listOf(999), listOf(10)),
+            ProfileOwnership(10, listOf(11, 12), listOf(999)),
             SpaceState.Healthy(10),
             "reason=x facts",
             targetId = 10,
         )
-        assertTrue(body.contains("primary=10 owned=[10] surplus=[11, 12] foreign=[999]"))
+        assertTrue(body.contains("primary=10 leftover=[11, 12] foreign=[999]"))
         assertTrue(body.contains("Diagnostics target: user=10"))
         assertTrue(body.contains("Last classification: reason=x facts"))
     }
 
     @Test fun profilesSectionIsPresentWithoutAnyProfile() {
         val body = profilesSectionBody(ProfileOwnership.EMPTY, SpaceState.NoProfile, "reason=y", targetId = null)
-        assertTrue(body.contains("primary=- owned=[] surplus=[] foreign=[]"))
+        assertTrue(body.contains("primary=- leftover=[] foreign=[]"))
         assertTrue(body.contains("Diagnostics target: -"))
         assertTrue(body.contains("Last classification: reason=y"))
     }

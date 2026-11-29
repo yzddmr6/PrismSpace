@@ -196,12 +196,14 @@ class ShuttleProvider: ContentProvider() {
 
 		fun initialize(context: Context) {
 			Log.v(TAG, "Initializing in profile ${Users.currentId()}...")
-			if (Users.isParentProfile())
-				return Users.getProfilesManagedByPrism().forEach {
-					if (isReady(context, it)) {
-						Log.i(TAG, "Shuttle to profile ${it.toId()}: ready")
-						if (! isBackwardReady(context, it)) initializeBackwardBridge(context, it) }
-					else Log.w(TAG, "Shuttle to profile ${it.toId()}: not ready") }
+			if (Users.isParentProfile()) {
+				val profile = Users.profile ?: return
+				if (isReady(context, profile)) {
+					Log.i(TAG, "Shuttle to profile ${profile.toId()}: ready")
+					if (! isBackwardReady(context, profile)) initializeBackwardBridge(context, profile) }
+				else Log.w(TAG, "Shuttle to profile ${profile.toId()}: not ready")
+				return
+			}
 			if (! DevicePolicies(context).isProfileOwner) return
 
 			if (isReady(context, Users.parentProfile)) Log.i(TAG, "Shuttle to parent profile: ready")

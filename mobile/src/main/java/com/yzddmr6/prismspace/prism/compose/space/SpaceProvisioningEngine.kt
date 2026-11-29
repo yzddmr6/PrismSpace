@@ -71,7 +71,7 @@ object SpaceProvisioningEngine {
     }
 
     fun probeMaxSpaces(): SpaceCapProbe =
-        computeCap(maxUsers(), Users.getProfilesManagedByPrism().size)
+        computeCap(maxUsers(), if (Users.hasProfile()) 1 else 0)
 
     @JvmStatic fun createSpaceBlocking(context: Context): CreateSpaceResult =
         runBlocking { createSpace(context) }

@@ -85,7 +85,7 @@ class PrismAppListProvider : AppListProvider<PrismAppInfo>() {
 
 	fun isExclusive(app: PrismAppInfo): Boolean {
 		if (app.user.isParentProfile() && ! Users.hasProfile()) return true
-		return Users.getProfilesManagedByPrism().asSequence().plus(Users.parentProfile).minus(app.user).all { profile ->
+		return listOfNotNull(Users.profile, Users.parentProfile).minus(app.user).all { profile ->
 			! isInstalled(app.packageName, profile) }
 	}
 
@@ -99,9 +99,9 @@ class PrismAppListProvider : AppListProvider<PrismAppInfo>() {
 
 	override fun onAppLabelUpdate(pkg: String, label: String) {
 		super.onAppLabelUpdate(pkg, label)
-		Users.getProfilesManagedByPrism().forEach { profile ->
-			val appsInProfile = mPrismAppMap[profile] ?: return@forEach
-			val entry = appsInProfile[pkg] ?: return@forEach
+		Users.profile?.let { profile ->
+			val appsInProfile = mPrismAppMap[profile] ?: return@let
+			val entry = appsInProfile[pkg] ?: return@let
 			Log.d(TAG, "Label updated for $pkg in profile ${profile.toId()}: $label")
 			val newEntry = PrismAppInfo(this, profile, entry, null)
 			appsInProfile[pkg] = newEntry
@@ -113,7 +113,7 @@ class PrismAppListProvider : AppListProvider<PrismAppInfo>() {
 	= if (profile.isParentProfile()) installedAppsInOwnerUser() else loadAppsInProfileIfNotYet(profile).values
 
 	private fun loadAppsInProfileIfNotYet(profile: UserHandle): Map<String, PrismAppInfo>
-	= if (! Users.isProfileManagedByPrism(context(), profile)) emptyMap() else mPrismAppMap.getOrPut(profile) { refresh(profile) }
+	= if (profile != Users.profile) emptyMap() else mPrismAppMap.getOrPut(profile) { refresh(profile) }
 
 	private fun initializeMonitor() {
 		Log.d(TAG, "Initializing monitor...")
