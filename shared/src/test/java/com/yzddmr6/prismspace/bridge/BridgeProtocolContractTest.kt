@@ -179,8 +179,15 @@ class BridgeProtocolContractTest {
             "app.set_many_suspended",
             // The parent-side per-profile name store has no reader since the dual space is single.
             "space.save_profile_name",
+            // Opening a clone is one main-side opener; the profile-side launch and the pending-launch store are gone.
+            "app.unfreeze_and_launch",
+            "shortcut.prepare_profile_launch",
+            "shortcut.cancel_profile_launch",
         ).forEach { removed -> assertFalse("$removed must not come back", removed in ids) }
-        assertEquals(listOf(CrossProfileForwardingKind.ProfileDownloads), CrossProfileForwardingKind.entries.toList())
+        assertEquals(
+            listOf(CrossProfileForwardingKind.ProfileDownloads, CrossProfileForwardingKind.AppLaunch),
+            CrossProfileForwardingKind.entries.toList(),
+        )
     }
 
     private object FakeAppControlPort : AppControlPort {
@@ -192,6 +199,8 @@ class BridgeProtocolContractTest {
             frozen: Boolean,
         ) = emptyArray<String>()
         override fun ensureAppFreeToLaunch(context: Context, packageName: String) = ""
+        override fun registerLaunchRelay(context: Context, nonce: String, packageName: String, entryAction: String?) = true
+        override fun awaitLaunchRelay(context: Context, nonce: String) = "started"
     }
 
     private object FakeFileBridgePort : FileBridgePort {
@@ -240,14 +249,6 @@ class BridgeProtocolContractTest {
     }
 
     private object FakeShortcutPort : ShortcutPort {
-        override fun prepareProfileLaunch(
-            context: Context,
-            packageName: String,
-            action: String?,
-            dataUri: String?,
-            categories: List<String>,
-        ) = true
-        override fun cancelProfileLaunch(context: Context) = Unit
         override fun updateAll(context: Context, dynamicLabel: Boolean) = true
         override fun removeInParent(context: Context, packageName: String, profileUserId: Int) = true
         override fun refreshInParent(context: Context, packageName: String, profileUserId: Int) = true

@@ -16,6 +16,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,6 +40,24 @@ fun FailureHost(
     DisposableEffect(Unit) {
         val detach = FailureCenter.attachHost()
         onDispose { detach() }
+    }
+    // Visible only while started: a host left in the background does not count as "a card in front".
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        var hide: (() -> Unit)? = null
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> if (hide == null) hide = FailureCenter.markHostVisible()
+                Lifecycle.Event.ON_STOP -> { hide?.invoke(); hide = null }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            hide?.invoke()
+            hide = null
+        }
     }
     val queue by FailureCenter.pending.collectAsState()
     val head = queue.firstOrNull() ?: return

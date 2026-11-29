@@ -1,45 +1,26 @@
 package com.yzddmr6.prismspace.controller
 
-import android.app.Activity
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.content.pm.LauncherApps
 import android.os.UserHandle
-import com.yzddmr6.prismspace.util.Dialogs
-import com.yzddmr6.prismspace.util.Apps
 import com.yzddmr6.prismspace.analytics.Analytics.Param.CONTENT
 import com.yzddmr6.prismspace.analytics.Analytics.Param.ITEM_CATEGORY
 import com.yzddmr6.prismspace.analytics.Analytics.Param.ITEM_ID
 import com.yzddmr6.prismspace.analytics.analytics
 import com.yzddmr6.prismspace.analytics.DiagnosticLog
 import com.yzddmr6.prismspace.bridge.BridgeTargets
-import com.yzddmr6.prismspace.bridge.EnsureAppFreeToLaunch
 import com.yzddmr6.prismspace.bridge.ProfileCommand
 import com.yzddmr6.prismspace.bridge.SetAppFrozen
 import com.yzddmr6.prismspace.bridge.SetPackageSuspended
 import com.yzddmr6.prismspace.bridge.SetPackagesFrozen
 import com.yzddmr6.prismspace.data.PrismAppInfo
-import com.yzddmr6.prismspace.engine.PrismManager
-import com.yzddmr6.prismspace.engine.LaunchResult
-import com.yzddmr6.prismspace.mobile.R
-import com.yzddmr6.prismspace.prism.compose.vm.AppLaunchability
-import com.yzddmr6.prismspace.prism.compose.vm.currentLaunchability
-import com.yzddmr6.prismspace.prism.compose.vm.dualEntryAction
-import com.yzddmr6.prismspace.prism.compose.vm.hasLauncherActivity
-import com.yzddmr6.prismspace.prism.service.ProfileEntryLauncher
-import com.yzddmr6.prismspace.bridge.CancelProfileShortcutLaunch
-import com.yzddmr6.prismspace.bridge.PrepareProfileShortcutLaunch
-import com.yzddmr6.prismspace.engine.LAUNCH_OPERATION
-import com.yzddmr6.prismspace.engine.launchReadinessFailure
 import com.yzddmr6.prismspace.failure.Failure
 import com.yzddmr6.prismspace.failure.FailureReason
 import com.yzddmr6.prismspace.prism.failure.FailureCenter
-import com.yzddmr6.prismspace.prism.compose.vm.prismResolver
 import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
 import com.yzddmr6.prismspace.prism.service.runProfileBridgeOperation
-import com.yzddmr6.prismspace.shuttle.DEFAULT_SYNC_TIMEOUT_MS
 import com.yzddmr6.prismspace.util.DevicePolicies
 import com.yzddmr6.prismspace.util.OwnerUser
 import com.yzddmr6.prismspace.util.ProfileUser
@@ -59,92 +40,6 @@ object PrismAppControl {
 			.with(ITEM_CATEGORY, uninstallItemCategory(system))
 			.with(CONTENT, uninstallLaunchContent(launched, failureReason))
 			.send()
-	}
-
-	@JvmStatic fun launch(context: Context, app: PrismAppInfo) {
-		analytics().event("action_launch").with(ITEM_ID, app.packageName).send()
-		val label = app.label.toString()
-		// System-app search intentionally includes packages without a launcher activity. Never thaw
-		// one of those packages for an action that cannot succeed: doing so changes the user's freeze
-		// state and then reports only a launch failure. Same verdict as the list row and the sheet.
-		if (currentLaunchability(app) == AppLaunchability.NoLauncherEntry) {
-			return reportLaunchFailure(context, Failure(FailureReason.AppNoLauncherEntry, LAUNCH_OPERATION, "pkg=${app.packageName}", app.user.toId()), label, app.packageName)
-		}
-		// No launcher activity, but a profile-side action entry (HyperOS Settings): LauncherApps cannot
-		// start it across users, so the profile fires the explicit intent itself.
-		val entryAction = dualEntryAction(app)
-		if (entryAction != null && hasLauncherActivity(app) != true) return launchViaProfileEntry(context, app, entryAction)
-		// Suspended counts as frozen too (hybrid freeze): ensureAppFreeToLaunch lifts both hide and
-		// suspend, but we must route here when EITHER is set — a suspended app won't launch otherwise.
-		if (app.isHidden || app.isSuspended) unfreezeAndLaunch(context, app)
-		else reportLaunch(context, PrismManager.launchApp(context, app.packageName, app.user), label, app.packageName)
-	}
-
-	/** Profile-side launch trampoline shared with profile shortcuts: the profile stores the validated
-	 *  request, PrismSpace's own entry activity in the profile consumes it and starts the target. */
-	private fun launchViaProfileEntry(context: Context, app: PrismAppInfo, action: String) {
-		val pkg = app.packageName
-		val label = app.label.toString()
-		val userId = app.user.toId()
-		if (app.isHidden || app.isSuspended) {
-			when (val ready = runProfileBridgeOperation(context,
-				target = BridgeTargets.profile(userId), timeoutMs = DEFAULT_SYNC_TIMEOUT_MS, command = EnsureAppFreeToLaunch(pkg))) {
-				is ShuttleOutcome.Failed -> return reportLaunchFailure(context, ready.failure, label, pkg)
-				is ShuttleOutcome.Value -> launchReadinessFailure(ready.value.orEmpty(), pkg, userId)
-					?.let { return reportLaunchFailure(context, it, label, pkg) }
-			}
-		}
-		val prepared = runProfileBridgeOperation(context,
-			target = BridgeTargets.profile(userId), timeoutMs = DEFAULT_SYNC_TIMEOUT_MS,
-			command = PrepareProfileShortcutLaunch(pkg, action, null, emptyList()))
-		val accepted = prepared is ShuttleOutcome.Value && prepared.value == true
-		val started = accepted && ProfileEntryLauncher.start(context, app.user)
-		DiagnosticLog.i(TAG, "entry_launch pkg=$pkg action=$action started=$started")
-		if (started) return
-		runProfileBridgeOperation(context, target = BridgeTargets.profile(userId), command = CancelProfileShortcutLaunch)
-		val failure = when {
-			prepared is ShuttleOutcome.Failed -> prepared.failure
-			!accepted -> Failure(FailureReason.LaunchFailed, LAUNCH_OPERATION, "pkg=$pkg entry request refused", userId)
-			else -> Failure(FailureReason.SpaceEntryUnreachable, LAUNCH_OPERATION, "pkg=$pkg entry activity did not start", userId)
-		}
-		reportLaunchFailure(context, failure, label, pkg)
-	}
-
-	private fun unfreezeAndLaunch(context: Context, app: PrismAppInfo) {
-		val pkg = app.packageName
-		val label = app.label.toString()
-		val userId = app.user.toId()
-		val ready = when (val result = runProfileBridgeOperation(
-			context,
-			target = BridgeTargets.profile(userId),
-			timeoutMs = DEFAULT_SYNC_TIMEOUT_MS,
-			command = EnsureAppFreeToLaunch(pkg),
-		)) {
-			is ShuttleOutcome.Value -> result.value
-			is ShuttleOutcome.Failed -> return reportLaunchFailure(context, result.failure, label, pkg)
-		} ?: return reportLaunchFailure(context, Failure(FailureReason.Unexpected, LAUNCH_OPERATION, "pkg=$pkg empty unfreeze result", userId), label, pkg)
-		// The bridge reports a failure string, but DPM can also report success while a
-		// system-imposed suspension stays set — verify the flag either way, then fall back
-		// to the privileged shell before declaring the launch impossible.
-		if (ready.isNotEmpty() || CloneSuspendRecovery.isSuspended(context, app.user, pkg) == true) {
-			// No privileged channel on the launch path: it runs on the main thread, where a live
-			// resolution (PrivilegedExecutor) is not allowed; the opener rewrite wires it in.
-			if (!CloneSuspendRecovery.privilegedUnsuspend(context, app.user, pkg, shell = null)) {
-				val failure = launchReadinessFailure(ready.ifEmpty { "still_suspended" }, pkg, userId)
-				if (failure != null) return reportLaunchFailure(context, failure, label, pkg)
-			}
-			DiagnosticLog.i(TAG, "unfreeze before launch recovered via privileged unsuspend pkg=$pkg")
-		}
-		reportLaunch(context, PrismManager.launchApp(context, pkg, app.user), Apps.of(context).getAppName(pkg).toString(), pkg)
-	}
-
-	private fun reportLaunch(context: Context, result: LaunchResult, label: String, pkg: String) {
-		if (result is LaunchResult.Failed) reportLaunchFailure(context, result.failure, label, pkg)
-	}
-
-	private fun reportLaunchFailure(context: Context, failure: Failure, label: String, pkg: String) {
-		FailureCenter.report(context, failure, subject = label)
-		analytics().event("app_launch_error").with(ITEM_ID, pkg).with(ITEM_CATEGORY, failure.reason.code).send()
 	}
 
 	@JvmStatic fun launchSystemAppSettings(app: PrismAppInfo) {    // Stock app info activity requires the target app not hidden.

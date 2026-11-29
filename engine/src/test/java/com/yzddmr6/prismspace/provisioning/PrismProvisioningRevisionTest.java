@@ -21,8 +21,8 @@ public class PrismProvisioningRevisionTest {
         assertTrue(PrismProvisioning.shouldRunOneTimePostProvisionMigration(9, 10));
     }
 
-    @Test public void revisionIsBumpedForLegacyFilterRemoval() throws Exception {
-        assertEquals(14, currentRevision());
+    @Test public void revisionIsBumpedForLaunchRelayFilter() throws Exception {
+        assertEquals(15, currentRevision());
     }
 
     /** Revision 14 drops the API (FREEZE / UNFREEZE / LAUNCH) and SHOW_APP_INFO filters: a rev-13 space
@@ -31,9 +31,17 @@ public class PrismProvisioningRevisionTest {
         final int revision = currentRevision();
         assertTrue(PrismProvisioning.shouldRunOneTimePostProvisionMigration(13, revision));
         assertTrue(PrismProvisioning.shouldRunOneTimePostProvisionMigration(3, revision));
-        assertFalse(PrismProvisioning.shouldRunOneTimePostProvisionMigration(14, revision));
         assertFalse(PrismProvisioning.shouldRunOneTimePostProvisionMigration(2, revision));
         assertTrue(PrismProvisioning.shouldConvergeIncrementally(14));
+    }
+
+    /** Revision 15 adds the main -> dual launch-relay filter: a rev-14 space must take the one-time
+     *  clear-and-reinstall migration; a rev-15 space is current. */
+    @Test public void revision14SpacesRunLaunchRelayMigration() throws Exception {
+        final int revision = currentRevision();
+        assertTrue(PrismProvisioning.shouldRunOneTimePostProvisionMigration(14, revision));
+        assertFalse(PrismProvisioning.shouldRunOneTimePostProvisionMigration(15, revision));
+        assertTrue(PrismProvisioning.shouldConvergeIncrementally(15));
     }
 
     private static int currentRevision() throws Exception {

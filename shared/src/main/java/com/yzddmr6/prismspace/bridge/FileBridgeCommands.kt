@@ -24,7 +24,8 @@ class ProfileAppPageAccumulator {
 
 enum class BridgeFileStore { Downloads, Media }
 enum class BridgeTransferDirection { ToMain, ToProfile }
-enum class CrossProfileForwardingKind { ProfileDownloads }
+/** [AppLaunch]: the main → dual launch-relay filter, for spaces provisioned before it existed. */
+enum class CrossProfileForwardingKind { ProfileDownloads, AppLaunch }
 enum class BridgeTransferRole { Sent, Received }
 
 /**

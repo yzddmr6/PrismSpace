@@ -12,7 +12,6 @@ import androidx.activity.compose.setContent
 import com.yzddmr6.prismspace.notification.NotificationPermissionPrompt
 import com.yzddmr6.prismspace.settings.profile.PrismProfileEntryScreen
 import com.yzddmr6.prismspace.shuttle.ShuttleProvider
-import com.yzddmr6.prismspace.shortcut.PrismAppShortcut
 import com.yzddmr6.prismspace.util.CredentialStorage
 import com.yzddmr6.prismspace.util.DevicePolicies
 import com.yzddmr6.prismspace.util.PrismLocale
@@ -41,7 +40,7 @@ class PrismSettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // directBootAware so the Shuttle bootstrap below works while this user is locked. Everything
-        // else here (pending shortcut launch, permission prompt, entry screen ledgers) needs
+        // else here (permission prompt, entry screen ledgers) needs
         // credential-encrypted storage, so a locked user only gets the CE-free bootstrap.
         if (CredentialStorage.skipWhenLocked(this, "profile_entry")) {
             if (! Users.isParentProfile()) initializeProfileBridge()
@@ -51,10 +50,6 @@ class PrismSettingsActivity : ComponentActivity() {
         // Sync this profile's display name back to the parent so parent-side UI
         // shows the renamed value promptly.
         if (! Users.isParentProfile()) {
-			if (PrismAppShortcut.launchPendingInProfile(this)) {
-				finish()
-				return
-			}
 			NotificationPermissionPrompt.requestOnce(this)
             initializeProfileBridge()
         }

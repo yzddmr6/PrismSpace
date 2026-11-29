@@ -93,7 +93,7 @@ public class PrismProvisioning extends IntentService {
 	/** Provision type: 0 (default) - Managed provisioning, 1 - Manual provisioning */
 	private static final String PREF_KEY_PROFILE_PROVISION_TYPE = "profile.provision.type";
 	/** The revision for post-provisioning. Increase this const value if post-provisioning needs to be re-performed after upgrade. */
-	private static final int POST_PROVISION_REV = 14;
+	private static final int POST_PROVISION_REV = 15;
 	/** States below this value describe a fresh or still-running initial provisioning transaction. */
 	private static final int FIRST_COMPLETED_POST_PROVISION_REV = 3;
 	private static final String AFFILIATION_ID = "com.yzddmr6.prismspace";
@@ -428,6 +428,8 @@ public class PrismProvisioning extends IntentService {
 		// The single cross-space "open / share a transferred file" route (both directions) and its receivers.
 		TransferOpenForwarding.register(policies::addCrossProfileIntentFilter);
 		TransferOpenForwarding.setReceiverAliases(context);
+		// The main space's "open this clone" request (one-time nonce) to the relay page in this space.
+		CrossProfile.installLaunchRelayForwarding(policies);
 
 		// Keep parent-to-profile app-details forwarding for app management flows.
 		policies.addCrossProfileIntentFilter(IntentFilters.forAction(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).withDataScheme("package"), FLAG_MANAGED_CAN_ACCESS_PARENT);

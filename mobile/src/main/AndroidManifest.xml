@@ -162,6 +162,23 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Dual-space relay for "open this clone": reached from the main space only through the system intent
+             forwarder (filter installed by the dual space's profile owner). Exported because the forwarder starts it;
+             it starts a target only for a one-time nonce registered over the bridge, otherwise it does nothing. -->
+        <activity
+            android:name="com.yzddmr6.prismspace.prism.launch.LaunchRelayActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.yzddmr6.prismspace.action.LAUNCH_RELAY" />
+                <category android:name="com.yzddmr6.prismspace.category.MANAGED_PROFILE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <activity android:name="com.yzddmr6.prismspace.shortcut.PrismAppShortcut$ShortcutLauncher"
             android:hardwareAccelerated="false"
             android:resumeWhilePausing="true"

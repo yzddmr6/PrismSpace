@@ -14,8 +14,8 @@ import android.util.Log
 import androidx.core.content.getSystemService
 import com.yzddmr6.prismspace.failure.Failure
 import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.failure.RouteResult
 import com.yzddmr6.prismspace.failure.failureDetail
-import com.yzddmr6.prismspace.failure.record
 import com.yzddmr6.prismspace.util.Apps
 import com.yzddmr6.prismspace.util.*
 import com.yzddmr6.prismspace.util.Users.Companion.toId
@@ -88,21 +88,21 @@ object PrismManager {
         }
     }
 
-    /** A failed launch is returned with its one record already written (target user and exception). */
-    @JvmStatic @OwnerUser fun launchApp(context: Context, pkg: String, profile: UserHandle): LaunchResult {
+    /**
+     * The direct launch route: [LauncherApps] starts the package's main entry in [profile]. The
+     * failure is not recorded here; the caller's ladder writes the one record of the whole open.
+     */
+    @JvmStatic @OwnerUser fun launchApp(context: Context, pkg: String, profile: UserHandle): RouteResult<Unit> {
         val launcherApps = context.getSystemService<LauncherApps>()!!
-        fun failed(reason: FailureReason, detail: String) =
-            LaunchResult.Failed(Failure(reason, LAUNCH_OPERATION, "pkg=$pkg $detail", profile.toId()).record())
-        try {
+        return try {
             val activities = launcherApps.getActivityList(pkg, profile)
-            if (activities.isNullOrEmpty()) return failed(FailureReason.AppMissing, "no launcher activity")
+            if (activities.isNullOrEmpty()) return directLaunchNoEntry(pkg, profile.toId())
             Log.i(TAG, "Launching $pkg in profile ${profile.toId()}...")
             launcherApps.startMainActivity(activities[0].componentName, profile, null, null)
-            return LaunchResult.Ok }
-        catch (e: SecurityException) {    // SecurityException: Cannot retrieve activities for unrelated profile 10
-            return failed(FailureReason.LaunchDeniedBySystem, e.failureDetail()) }
-        catch (e: RuntimeException) {
-            return failed(FailureReason.LaunchFailed, e.failureDetail()) }
+            RouteResult.Done(Unit)
+        } catch (e: RuntimeException) {
+            directLaunchFailure(e, pkg, profile.toId())
+        }
     }
 
     @JvmStatic fun getProfileIdsIncludingDisabled(context: Context): IntArray =
@@ -113,6 +113,36 @@ object PrismManager {
 }
 
 private const val TAG = "Prism.Manager"
+
+/** No enabled launcher activity: nothing for any route to start; the open ends here. */
+fun directLaunchNoEntry(pkg: String, userId: Int): RouteResult.Fail =
+    RouteResult.Fail(Failure(FailureReason.AppNoLauncherEntry, LAUNCH_OPERATION, "pkg=$pkg no launcher activity", userId), next = false)
+
+/**
+ * The direct route's failure rule: a [SecurityException] is the system refusing a cross-user start
+ * (seen on Android 17 / HyperOS 4), so the next route may try; any other error ends the ladder.
+ */
+fun directLaunchFailure(error: RuntimeException, pkg: String, userId: Int): RouteResult.Fail {
+    val detail = "pkg=$pkg route=direct ${error.failureDetail(2)}"
+    return if (error is SecurityException)
+        RouteResult.Fail(Failure(FailureReason.LaunchDeniedBySystem, LAUNCH_OPERATION, detail, userId), next = true)
+    else RouteResult.Fail(Failure(FailureReason.LaunchFailed, LAUNCH_OPERATION, detail, userId), next = false)
+}
+
+/**
+ * The launch-readiness codes [PrismManager.ensureAppFreeToLaunch] reports, as catalogue failures.
+ * They are typed outcomes of our own check, not exception text: a package that is gone is
+ * `app_missing`; one that stays suspended after the profile owner lifted its own suspension is
+ * held by another manager; anything else is a launch failure with the code as evidence.
+ */
+fun launchReadinessFailure(code: String, packageName: String, targetUser: Int?): Failure? = when (code) {
+    "" -> null
+    "not_installed", "not_found" -> Failure(FailureReason.AppMissing, LAUNCH_OPERATION, "pkg=$packageName readiness=$code", targetUser)
+    "still_suspended" -> Failure(FailureReason.AppFrozenByOther, LAUNCH_OPERATION, "pkg=$packageName readiness=$code", targetUser)
+    else -> Failure(FailureReason.LaunchFailed, LAUNCH_OPERATION, "pkg=$packageName readiness=$code", targetUser)
+}
+
+const val LAUNCH_OPERATION = "app.launch"
 
 internal fun launchReadinessReason(installed: Boolean, hidden: Boolean, suspended: Boolean): String = when {
     !installed -> "not_installed"

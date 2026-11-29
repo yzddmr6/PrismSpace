@@ -43,6 +43,10 @@ internal object BridgeDispatcher {
                 setPackagesFrozen(context, command.packageNames, command.frozen)
             }
             is EnsureAppFreeToLaunch -> appControl(command) { ensureAppFreeToLaunch(context, command.packageName) }
+            is RegisterLaunchRelay -> appControl(command) {
+                registerLaunchRelay(context, command.nonce, command.packageName, command.entryAction)
+            }
+            is AwaitLaunchRelay -> appControl(command) { awaitLaunchRelay(context, command.nonce) }
             is OpenWriteSession -> fileBridge(command) {
                 openWriteSession(context, command.store, command.safeName, command.mimeType, command.relativePath)
             }
@@ -84,18 +88,6 @@ internal object BridgeDispatcher {
             QueryDynamicShortcutLabelEnabled -> shortcut(QueryDynamicShortcutLabelEnabled) {
                 queryDynamicLabelEnabled(context)
             }
-            is PrepareProfileShortcutLaunch -> shortcut(command) {
-                prepareProfileLaunch(
-                    context,
-                    command.packageName,
-                    command.action,
-                    command.dataUri,
-                    command.categories,
-                )
-            }
-            CancelProfileShortcutLaunch -> shortcut(CancelProfileShortcutLaunch) {
-                cancelProfileLaunch(context)
-            }
             is QuerySystemAppSelectionPage -> success(
                 command,
                 SystemAppPolicyRuntime.querySelectionPage(context, command.pageIndex, command.pageSize),
@@ -135,10 +127,6 @@ internal object BridgeDispatcher {
             is StartProfileDeactivation -> success(
                 command,
                 CoreBridgeOperations.startProfileDeactivation(context, command.profileUserId),
-            )
-            is UnfreezeAndLaunchApp -> success(
-                command,
-                CoreBridgeOperations.unfreezeAndLaunch(context, command.packageName),
             )
             is OpenAppDetailsInProfile -> success(
                 command,

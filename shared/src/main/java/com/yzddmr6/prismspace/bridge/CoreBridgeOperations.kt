@@ -1,6 +1,5 @@
 package com.yzddmr6.prismspace.bridge
 
-import com.yzddmr6.prismspace.failure.FailureReason
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.app.PendingIntent
@@ -13,8 +12,6 @@ import android.preference.PreferenceManager
 import android.provider.Settings
 import com.yzddmr6.prismspace.appops.AppOpsHelper
 import com.yzddmr6.prismspace.analytics.DiagnosticLog
-import com.yzddmr6.prismspace.engine.LaunchResult
-import com.yzddmr6.prismspace.engine.PrismManager
 import com.yzddmr6.prismspace.shuttle.ShuttleProvider
 import com.yzddmr6.prismspace.util.DevicePolicies
 import com.yzddmr6.prismspace.util.UserHandles
@@ -61,12 +58,6 @@ internal object CoreBridgeOperations {
         context.startService(implicit.setComponent(component))
     }
 
-    fun unfreezeAndLaunch(context: Context, packageName: String): LaunchOutcomeDto {
-        val reason = PrismManager.ensureAppFreeToLaunch(context, packageName)
-        if (reason.isNotEmpty()) return LaunchOutcomeDto(LaunchOutcomeKind.Unknown, reason)
-        return PrismManager.launchApp(context, packageName, Users.current()).toDto()
-    }
-
     fun openAppDetails(context: Context, packageName: String) {
         val intent = Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -110,15 +101,6 @@ internal object CoreBridgeOperations {
 
     fun closeDiagnosticsSnapshot(context: Context, token: String) =
         DiagnosticLog.closeChunkedSnapshot(token)
-
-    private fun LaunchResult.toDto() = when (this) {
-        LaunchResult.Ok -> LaunchOutcomeDto(LaunchOutcomeKind.Ok)
-        is LaunchResult.Failed -> when (failure.reason) {
-            FailureReason.AppMissing -> LaunchOutcomeDto(LaunchOutcomeKind.AppMissing)
-            FailureReason.LaunchDeniedBySystem -> LaunchOutcomeDto(LaunchOutcomeKind.Denied)
-            else -> LaunchOutcomeDto(LaunchOutcomeKind.Unknown, failure.reason.code)
-        }
-    }
 }
 
 fun isProfileProvisioningComplete(context: Context): Boolean =

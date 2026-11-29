@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug builds only: forces the direct launch route to fail for on-device route verification.
+             DUMP is held by the adb shell, not by apps. -->
+        <receiver
+            android:name="com.yzddmr6.prismspace.prism.launch.LaunchDebugSwitchReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+    </application>
+</manifest>

@@ -22,6 +22,9 @@ class BridgeCommandParcelTest {
         assertRoundTrip(SetPackageSuspended("pkg", true), true)
         assertRoundTrip(SetPackagesFrozen(listOf("a", "b"), true), arrayOf("a"))
         assertRoundTrip(EnsureAppFreeToLaunch("pkg"), "reason")
+        assertRoundTrip(RegisterLaunchRelay("0123456789abcdef0123456789abcdef", "pkg", "android.settings.SETTINGS"), true)
+        assertRoundTrip(RegisterLaunchRelay("0123456789abcdef0123456789abcdef", "pkg", null), false)
+        assertRoundTrip(AwaitLaunchRelay("0123456789abcdef0123456789abcdef"), "started")
         assertRoundTrip(
             QuerySystemAppSelectionPage(0, 50),
             SystemAppSelectionPage(
@@ -97,20 +100,6 @@ class BridgeCommandParcelTest {
             assertRoundTrip(EstablishBackwardGrant, Unit)
             assertRoundTrip(SetAppOpMode("pkg", 1, 2, 1_000_001), Unit)
             assertRoundTrip(StartProfileDeactivation(10), Unit)
-            assertRoundTrip(
-                UnfreezeAndLaunchApp("pkg"),
-                LaunchOutcomeDto(LaunchOutcomeKind.Unknown, "reason"),
-            )
-            assertRoundTrip(
-                PrepareProfileShortcutLaunch(
-                    "pkg",
-                    "android.intent.action.VIEW",
-                    "https://example.test/path#fragment",
-                    listOf("android.intent.category.BROWSABLE"),
-                ),
-                true,
-            )
-            assertRoundTrip(CancelProfileShortcutLaunch, Unit)
             assertRoundTrip(OpenAppDetailsInProfile("pkg"), Unit)
             assertRoundTrip(RequestAppUninstall("pkg"), UninstallLaunchDto(UninstallLaunchKind.Failed, "reason"))
             assertRoundTrip(RequestAppUninstall("pkg"), UninstallLaunchDto(UninstallLaunchKind.Prepared))
@@ -161,6 +150,7 @@ class BridgeCommandParcelTest {
         listOf<BridgeCommand<*>>(
             SetPackagesFrozen(emptyList(), true),
             EnsureAppFreeToLaunch("pkg"),
+            AwaitLaunchRelay("0123456789abcdef0123456789abcdef"),
         ).forEach { command ->
             assertTrue(runCatching { command.decodeResult(Bundle()) }.exceptionOrNull() is IllegalArgumentException)
         }

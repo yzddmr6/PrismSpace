@@ -10,6 +10,8 @@ interface AppControlPort {
     fun setPackageSuspended(context: Context, packageName: String, suspended: Boolean): Boolean
     fun setPackagesFrozen(context: Context, packageNames: List<String>, frozen: Boolean): Array<String>
     fun ensureAppFreeToLaunch(context: Context, packageName: String): String
+    fun registerLaunchRelay(context: Context, nonce: String, packageName: String, entryAction: String?): Boolean
+    fun awaitLaunchRelay(context: Context, nonce: String): String
 }
 
 interface FileBridgePort {
@@ -52,14 +54,6 @@ interface AppListPort {
 }
 
 interface ShortcutPort {
-    fun prepareProfileLaunch(
-        context: Context,
-        packageName: String,
-        action: String?,
-        dataUri: String?,
-        categories: List<String>,
-    ): Boolean
-    fun cancelProfileLaunch(context: Context)
     fun updateAll(context: Context, dynamicLabel: Boolean): Boolean
     fun removeInParent(context: Context, packageName: String, profileUserId: Int): Boolean
     fun refreshInParent(context: Context, packageName: String, profileUserId: Int): Boolean
