@@ -41,6 +41,14 @@ if [[ "${1:-}" != "-s" || "${2:-}" != "$serial" ]]; then
 fi
 shift 2
 
+if [[ -n "${FAKE_ADB_DEVICE_DIR:-}" ]]; then
+  # Stateful device model (see device-model.sh); falls through for static device facts.
+  source "$(dirname "${BASH_SOURCE[0]}")/device-model.sh"
+  device_model "$@"
+  code=$?
+  ((code == 99)) || exit "$code"
+fi
+
 case "$*" in
   "shell getprop ro.product.manufacturer") printf '%s\n' "Fixture" ;;
   "shell getprop ro.product.model") printf '%s\n' "Fixture Model" ;;
