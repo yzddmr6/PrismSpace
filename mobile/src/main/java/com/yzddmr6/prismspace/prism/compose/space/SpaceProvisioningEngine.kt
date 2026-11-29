@@ -153,7 +153,11 @@ object SpaceProvisioningEngine {
         // A refusal printed by pm is final; without output (transport) the effect is unknown and checked.
         val refusedByPm = removal is PmRemoveOutcome.Failed && removal.reason != null
         val gone = !refusedByPm && SpaceDeletionCoordinator.awaitProfileRemoval(context, userId, requireListed = !visible) {
-            parseListedUserIds(shell.run("pm list users"))
+            // The full listing that also says "being removed" (dumpsys user prints <removing>).
+            parseDumpsysUsers(shell.run("dumpsys user")).takeIf { it.isNotEmpty() }?.let { users ->
+                val user = users.firstOrNull { it.userId == userId }
+                when { user == null -> RemovalFact.Gone; user.removing -> RemovalFact.Removing; else -> RemovalFact.Listed }
+            }
         }
         SpaceStateRepository(context).refresh("privileged_delete")
         when {

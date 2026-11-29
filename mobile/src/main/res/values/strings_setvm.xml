@@ -20,7 +20,7 @@
     <string name="lz_setvm_no_apps_to_suspend">There are no clones to freeze yet. Add a clone from the main space first.</string>
     <string name="lz_setvm_no_apps_to_resume">There are no clones to unfreeze in the dual space</string>
     <string name="lz_setvm_partial_fail_suspend">%1$d clones were not frozen; they may be device admin apps, which the system does not allow to freeze.</string>
-    <string name="lz_setvm_partial_fail_resume">%1$d clones were not unfrozen. Try again in a moment.</string>
+    <string name="lz_setvm_partial_fail_resume">%1$d clones were not unfrozen: the system or another app keeps them frozen. Unfreeze them one by one on the Space tab to see why.</string>
     <string name="lz_setvm_update_checking">Checking for updates…</string>
     <string name="lz_setvm_update_latest">You\'re on the latest version (%1$s)</string>
 

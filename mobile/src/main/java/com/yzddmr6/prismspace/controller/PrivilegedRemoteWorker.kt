@@ -19,7 +19,8 @@ class PrivilegedRemoteWorker: Binder() {
 
     /**
      * Runs with privileged permission via Shizuku. installExistingPackage reports no synchronous
-     * result, so verify the real installed state for the target user instead of trusting dispatch.
+     * result: 1 = installed now, 0 = dispatched and not seen yet. The caller's verdict is the
+     * package's presence for the target user read afterwards (verifyInstall), not this answer.
      */
     private fun cloneAppViaShizuku(context: Context, pkg: String, userId: Int): Boolean {
         DiagnosticLog.i(TAG, "cloneAppViaShizuku start pkg=$pkg userId=$userId")
@@ -35,15 +36,6 @@ class PrivilegedRemoteWorker: Binder() {
             PackageManager::class.java.getMethod("installExistingPackageAsUser", String::class.java, Int::class.java)
                 .invoke(pm, pkg, userId)
         } catch (e: PackageManager.NameNotFoundException) { return false }
-        // installExistingPackage is async; an already-on-device package installs fast. Poll the real
-        // installed state (<=3s) and report ground truth instead of assuming success.
-        repeat(20) {
-            if (isInstalledForUser(pm, pkg)) {
-                DiagnosticLog.i(TAG, "cloneAppViaShizuku installed pkg=$pkg userId=$userId poll=$it")
-                return true
-            }
-            try { Thread.sleep(150) } catch (e: InterruptedException) { Thread.currentThread().interrupt(); return isInstalledForUser(pm, pkg) }
-        }
         val installed = isInstalledForUser(pm, pkg)
         DiagnosticLog.i(TAG, "cloneAppViaShizuku finished pkg=$pkg userId=$userId installed=$installed")
         return installed
@@ -77,7 +69,7 @@ class PrivilegedRemoteWorker: Binder() {
                 writeResult(
                     reply,
                     if (result) 1 else 0,
-                    message = if (result) null else "Package installation could not be verified for target user $userId",
+                    message = if (result) null else "install dispatched, not yet seen for target user $userId",
                 ) }
             catch (e: Exception) {
                 DiagnosticLog.e(TAG, "Error cloning $pkg via Shizuku", e)

@@ -7,6 +7,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.failure.PrismFailureException
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -22,6 +24,8 @@ internal interface MediaRows {
     fun delete(uri: String)
     /** One provider transaction: delete [deletes], rename each staged row and clear its pending flag. */
     fun applyBatch(deletes: List<String>, renames: List<Pair<String, String>>)
+    /** Read back: the row exists and is no longer pending (visible to other apps); null when unreadable. */
+    fun published(uri: String): Boolean?
 }
 
 /**
@@ -49,10 +53,22 @@ internal class MediaStorePublisher(private val rows: MediaRows) {
         return PendingRow(uri, handle)
     }
 
-    /** Clears IS_PENDING; the row becomes visible to other apps. */
+    /** Clears IS_PENDING; the row becomes visible to other apps — verified by reading it back. */
     fun publish(uri: String): String {
         rows.setPending(uri, pending = false)
+        requirePublished(listOf(uri))
         return uri
+    }
+
+    /**
+     * A file counts as sent only when its row reads back published (V15): the update's row count and
+     * a batch's results are return values, not the fact. A row that cannot be read back is not visible.
+     */
+    private fun requirePublished(uris: List<String>) {
+        val notVisible = uris.filter { rows.published(it) != true }
+        if (notVisible.isNotEmpty()) throw PrismFailureException(
+            FailureReason.FileWriteFailed, "publish not effective rows=${notVisible.size}/${uris.size}",
+        )
     }
 
     fun abort(uri: String) = rows.delete(uri)
@@ -69,9 +85,11 @@ internal class MediaStorePublisher(private val rows: MediaRows) {
         return row.uri
     }
 
-    /** Deletes [previous] and publishes every staged (uri, canonical name) row in one batch. */
-    fun publishSuite(previous: List<String>, staged: List<Pair<String, String>>) =
+    /** Deletes [previous] and publishes every staged (uri, canonical name) row in one batch, then reads each back. */
+    fun publishSuite(previous: List<String>, staged: List<Pair<String, String>>) {
         rows.applyBatch(previous.distinct(), staged)
+        requirePublished(staged.map { it.first })
+    }
 
     /** Self-test only: small in-memory payloads. */
     fun writeBytes(collection: MediaCollection, displayName: String, mime: String, relativePath: String, bytes: ByteArray): String {
@@ -128,6 +146,23 @@ internal class AndroidMediaRows(context: Context) : MediaRows {
     }.getOrNull()
 
     fun openDescriptor(uri: String): ParcelFileDescriptor? = resolver.openFileDescriptor(Uri.parse(uri), "w")
+
+    override fun published(uri: String): Boolean? = runCatching {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            resolver.query(Uri.parse(uri), arrayOf(MediaStore.MediaColumns._ID), null, null, null)?.use { it.moveToFirst() }
+        } else {
+            // A pending row is only returned to its owner when asked for explicitly: ask, then read the flag.
+            val projection = arrayOf(MediaStore.MediaColumns.IS_PENDING)
+            val cursor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val args = android.os.Bundle().apply { putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE) }
+                resolver.query(Uri.parse(uri), projection, args, null)
+            } else {
+                @Suppress("DEPRECATION")
+                resolver.query(MediaStore.setIncludePending(Uri.parse(uri)), projection, null, null, null)
+            }
+            cursor?.use { it.moveToFirst() && it.getInt(0) == 0 }
+        }
+    }.getOrNull()
 
     override fun setPending(uri: String, pending: Boolean) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return

@@ -21,6 +21,8 @@ import com.yzddmr6.prismspace.failure.FailureReason
 import com.yzddmr6.prismspace.failure.PrismFailureException
 import com.yzddmr6.prismspace.failure.failureDetail
 import com.yzddmr6.prismspace.prism.failure.FailureCenter
+import com.yzddmr6.prismspace.prism.verify.CloneState
+import com.yzddmr6.prismspace.prism.verify.FactVerifiers
 import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
 import com.yzddmr6.prismspace.prism.service.runProfileBridgeOperation
 import com.yzddmr6.prismspace.util.DevicePolicies
@@ -66,9 +68,9 @@ object PrismAppControl {
 	 * @return null when the clone is now in the requested state, else the reason it is not.
 	 * Critical packages are kept available by provisioning convergence (enabled + unhidden +
 	 * unsuspended): a freeze would only leave them half-usable until the next convergence, so it is
-	 * refused outright. An unfreeze is verified on the suspended flag: a suspension imposed by the
-	 * system or the shell survives the profile owner's unsuspend, and DPM can report success while
-	 * the flag stays set (proven on device).
+	 * refused outright. Either way the result is read back from the clone's flags ([checkFrozen]):
+	 * DPM can report success while a flag stays set (proven on device), and a suspension imposed by
+	 * the system or the shell survives the profile owner's unsuspend.
 	 */
 	@JvmStatic fun changeFrozen(app: PrismAppInfo, frozen: Boolean): Failure? {
 		val pkg = app.packageName
@@ -77,15 +79,15 @@ object PrismAppControl {
 			return Failure(FailureReason.PolicyRestricted, OPERATION_SET_FROZEN, "pkg=$pkg critical", app.user.toId())
 		}
 		val result = runProfileBridgeOperation(app.context(), target = BridgeTargets.profile(app.user.toId()), command = SetAppFrozen(pkg, frozen))
-		if (result is ShuttleOutcome.Failed) return result.failure
-		if ((result as ShuttleOutcome.Value).value != true)
-			return Failure(FailureReason.FreezeRejectedBySystem, OPERATION_SET_FROZEN, "pkg=$pkg frozen=$frozen", app.user.toId())
-		if (frozen || CloneSuspendRecovery.isSuspended(app.context(), app.user, pkg) != true) return null
-		if (CloneSuspendRecovery.privilegedUnsuspend(app.context(), app.user, pkg, shell = null)) {
-			DiagnosticLog.i(TAG, "unfreeze pkg=$pkg recovered via privileged unsuspend")
-			return null
+		val after = FactVerifiers.cloneState(app.context(), app.user, pkg)
+		DiagnosticLog.i(TAG, "set_frozen pkg=$pkg frozen=$frozen call=${result.diagnosticValue()} after=$after")
+		return when (val check = checkFrozen(pkg, frozen, app.user.toId(), result, after)) {
+			FreezeCheck.Done -> null
+			is FreezeCheck.Failed -> check.failure
+			FreezeCheck.StillSuspended ->
+				if (CloneSuspendRecovery.privilegedUnsuspend(app.context(), app.user, pkg, shell = null)) null
+				else Failure(FailureReason.AppFrozenByOther, OPERATION_SET_FROZEN, "pkg=$pkg still suspended", app.user.toId())
 		}
-		return Failure(FailureReason.AppFrozenByOther, OPERATION_SET_FROZEN, "pkg=$pkg still suspended", app.user.toId())
 	}
 
 	@OwnerUser @ProfileUser internal fun setAppFrozenLocally(context: Context, pkg: String, hidden: Boolean): Boolean {
@@ -117,15 +119,22 @@ object PrismAppControl {
 	/** Whole-space freeze: hide every user clone of one dual space, routed through
 	 * the profile bridge so the DPM call runs as profile owner inside the work profile. It uses the same
 	 * freeze mechanism as per-app freeze so badge and recovery behavior stay consistent; unfreeze
-	 * also lifts any lingering suspended flag.
-	 *  @return packages that could not be updated, or null if the profile is not ready. */
+	 * also lifts any lingering suspended flag. Every clone's flags are read back afterwards: one the
+	 * profile side reported done but whose flags say otherwise (or cannot be read) is not done.
+	 *  @return packages that are not in the requested state, or null if the profile is not ready. */
 	@JvmStatic fun setSpaceFrozen(apps: List<PrismAppInfo>, frozen: Boolean): Array<String>? {
 		if (apps.isEmpty()) return emptyArray()
 		val pkgs = apps.map { it.packageName }.toTypedArray()
-		return runAppControl(
+		val reported = runAppControl(
 			apps.first().context(), apps.first().user,
 			SetPackagesFrozen(pkgs.toList(), frozen),
-		)
+		) ?: return null
+		val notDone = apps.filter { app ->
+			app.packageName in reported ||
+				FactVerifiers.cloneState(app.context(), app.user, app.packageName)?.let { if (frozen) it.frozen else it.free } != true
+		}.map { it.packageName }
+		DiagnosticLog.i(TAG, "set_space_frozen frozen=$frozen count=${apps.size} reported_failed=${reported.size} verified_not_done=${notDone.size}")
+		return notDone.toTypedArray()
 	}
 
 	/** Freeze/unfreeze [pkg] resiliently across OEM quirks.
@@ -172,6 +181,33 @@ object PrismAppControl {
 
 	private const val TAG = "Prism.AppControl"
 	private const val OPERATION_SET_FROZEN = "app.set_frozen"
+}
+
+/** What one freeze / unfreeze came to, read from the bridge result and the flags read back after it. */
+internal sealed interface FreezeCheck {
+	data object Done : FreezeCheck
+	data class Failed(val failure: Failure) : FreezeCheck
+	/** Unfreeze: unhidden, but a suspension stays (possibly imposed by another manager). */
+	data object StillSuspended : FreezeCheck
+}
+
+/**
+ * The verdict of one freeze ([frozen] true) or unfreeze from the [call]'s result and the clone's
+ * flags read [after] it (null = unreadable). An answered refusal keeps its reason; otherwise only
+ * the flags decide — never the return value alone, in either direction (verdicts spec). Unreadable
+ * flags are never "done".
+ */
+internal fun checkFrozen(pkg: String, frozen: Boolean, userId: Int, call: ShuttleOutcome<Boolean>, after: CloneState?): FreezeCheck {
+	fun failed(reason: FailureReason, detail: String) = FreezeCheck.Failed(Failure(reason, "app.set_frozen", "pkg=$pkg frozen=$frozen $detail", userId))
+	val noAnswer = call is ShuttleOutcome.Failed && call.failure.reason == FailureReason.SpaceNotResponding
+	if (call is ShuttleOutcome.Failed && !noAnswer) return FreezeCheck.Failed(call.failure)
+	val state = after ?: return if (call is ShuttleOutcome.Failed) FreezeCheck.Failed(call.failure)
+		else failed(FailureReason.SpaceNotResponding, "flags unreadable after the call")
+	if (!state.installed) return failed(FailureReason.AppMissing, "not installed")
+	if (if (frozen) state.frozen else state.free) return FreezeCheck.Done
+	if (call is ShuttleOutcome.Failed) return FreezeCheck.Failed(call.failure)
+	if (!frozen && !state.hidden && state.suspended) return FreezeCheck.StillSuspended
+	return failed(FailureReason.FreezeRejectedBySystem, "call=${(call as ShuttleOutcome.Value).value} after=$state")
 }
 
 /** Real app classification for uninstall diagnostics — never a hardcoded constant. */

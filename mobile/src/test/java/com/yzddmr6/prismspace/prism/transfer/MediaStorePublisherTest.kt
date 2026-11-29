@@ -1,5 +1,7 @@
 package com.yzddmr6.prismspace.prism.transfer
 
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.failure.PrismFailureException
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -11,7 +13,7 @@ import org.junit.Test
 
 class MediaStorePublisherTest {
 
-    private class FakeRows(private val failOutput: Boolean = false) : MediaRows {
+    private class FakeRows(private val failOutput: Boolean = false, private val ignorePublish: Boolean = false) : MediaRows {
         val rows = linkedMapOf<String, Boolean>() // uri -> pending
         val names = mutableMapOf<String, String>()
         val batches = mutableListOf<Pair<List<String>, List<Pair<String, String>>>>()
@@ -30,14 +32,30 @@ class MediaStorePublisherTest {
             return ByteArrayOutputStream().also { written[uri] = it }
         }
 
-        override fun setPending(uri: String, pending: Boolean) { rows[uri] = pending }
+        override fun setPending(uri: String, pending: Boolean) { if (!ignorePublish) rows[uri] = pending }
+        override fun published(uri: String): Boolean? = rows[uri]?.let { !it } ?: false
         override fun delete(uri: String) { rows.remove(uri) }
 
         override fun applyBatch(deletes: List<String>, renames: List<Pair<String, String>>) {
             batches += deletes to renames
             deletes.forEach(rows::remove)
-            renames.forEach { (uri, name) -> rows[uri] = false; names[uri] = name }
+            renames.forEach { (uri, name) -> rows[uri] = ignorePublish; names[uri] = name }
         }
+    }
+
+    // V15: the provider accepting the update is not the file being sent; the row is read back.
+    @Test fun aPublishThatDidNotTakeEffectIsNotSent() {
+        val rows = FakeRows(ignorePublish = true)
+        val publisher = MediaStorePublisher(rows)
+        val row = publisher.openPending(MediaCollection.Downloads, "a", "x/y", "Download/PrismSpace/") { "handle" }
+        val failure = runCatching { publisher.publish(row.uri) }.exceptionOrNull() as PrismFailureException
+        assertEquals(FailureReason.FileWriteFailed, failure.reason)
+    }
+
+    @Test fun aSuiteWhoseBatchLeftARowPendingIsNotCopied() {
+        val rows = FakeRows(ignorePublish = true)
+        val failure = runCatching { MediaStorePublisher(rows).publishSuite(emptyList(), listOf("new-0" to "pkg.apk")) }.exceptionOrNull()
+        assertEquals(FailureReason.FileWriteFailed, (failure as PrismFailureException).reason)
     }
 
     @Test fun writeBytesPublishesTheRow() {

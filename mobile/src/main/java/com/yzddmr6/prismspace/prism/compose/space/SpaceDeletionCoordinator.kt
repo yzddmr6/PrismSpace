@@ -19,7 +19,6 @@ import com.yzddmr6.prismspace.util.UserHandles
 import com.yzddmr6.prismspace.util.Users
 import com.yzddmr6.prismspace.util.Users.Companion.toId
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /** What the deletion ladder ended with. */
@@ -82,8 +81,14 @@ object SpaceDeletionCoordinator {
             Failure(FailureReason.DeleteNeedsSystemSettings, DELETE_OPERATION, "route=bridge not profile owner", userId),
         )
         // wipeData() removes the profile asynchronously and may kill the remote process before the
-        // bridge can return. Confirm the parent-side user list instead of trusting dispatch/IPC.
-        return if (awaitProfileRemoval(context, userId) { null }) RemovalRun.Removed
+        // bridge can return. Confirm the parent-side user list instead of trusting dispatch/IPC; the
+        // removal stops the user first, so a stopped, not-paused user after our own wipe is being removed.
+        val handle = UserHandles.of(userId)
+        val stopped = {
+            runCatching { !Users.isProfileRunning(context, handle) && context.getSystemService(UserManager::class.java)?.isQuietModeEnabled(handle) == false }
+                .getOrNull()
+        }
+        return if (awaitProfileRemoval(context, userId) { if (stopped() == true) RemovalFact.Removing else null }) RemovalRun.Removed
         else RemovalRun.SentFailed(Failure(FailureReason.DeleteNeedsSystemSettings, DELETE_OPERATION, "route=bridge removal not confirmed (${request.diagnosticValue()})", userId))
     }
 
@@ -99,23 +104,44 @@ object SpaceDeletionCoordinator {
     }
 
     /**
-     * Polls until the user is gone: absent from the public profile list and, when [listed] can read
-     * the full user list (privileged), absent there too. [listed] returning null means unreadable.
+     * Waits (at most [REMOVAL_CAP_MS]) until the system accepted the removal ([removalAccepted]): the
+     * user is gone from the public profile list and from the full list when [listed] can read it, or
+     * [listed] says the system is removing it. [listed] returning null means unreadable.
      */
-    internal suspend fun awaitProfileRemoval(context: Context, userId: Int, requireListed: Boolean = false, listed: () -> Set<Int>?): Boolean {
+    internal suspend fun awaitProfileRemoval(context: Context, userId: Int, requireListed: Boolean = false, listed: () -> RemovalFact?): Boolean {
         val userManager = context.getSystemService(UserManager::class.java) ?: return false
-        repeat(REMOVAL_CHECKS) {
-            val publicGone = runCatching { userManager.userProfiles.orEmpty().none { it.toId() == userId } }.getOrDefault(false)
-            val listedGone = listed()?.let { userId !in it }
-            if (publicGone && (if (requireListed) listedGone == true else listedGone != false)) return true
-            delay(REMOVAL_POLL_MS)
-        }
-        return false
+        val accepted = awaitFact(
+            read = {
+                val publicGone = runCatching { userManager.userProfiles.orEmpty().none { it.toId() == userId } }.getOrNull()
+                removalAccepted(publicGone, listed(), requireListed)
+            },
+            isSeen = { it },
+            capMs = REMOVAL_CAP_MS,
+            pollMs = REMOVAL_POLL_MS,
+        )
+        DiagnosticLog.i(TAG, "removal user=$userId accepted=${accepted is FactWait.Seen}")
+        return accepted is FactWait.Seen
     }
 
     private const val TAG = "Prism.SpaceDelete"
-    private const val REMOVAL_CHECKS = 40
+    private const val REMOVAL_CAP_MS = 10_000L
     private const val REMOVAL_POLL_MS = 250L
+}
+
+/** What a full user listing says about one user after a removal was sent. */
+enum class RemovalFact { Listed, Removing, Gone }
+
+/**
+ * Whether the system has accepted a removal (verdicts spec, 删除后系统移除用户较慢): a user the system
+ * is removing counts — HyperOS keeps a `<removing>` user listed for minutes. Otherwise the user must
+ * be gone from the public profile list, and from the full listing when [requireListed] (a user that
+ * was never in the public list) or whenever the listing says it is still there.
+ */
+internal fun removalAccepted(publicGone: Boolean?, listed: RemovalFact?, requireListed: Boolean): Boolean = when {
+    listed == RemovalFact.Removing -> true
+    publicGone != true -> false
+    requireListed -> listed == RemovalFact.Gone
+    else -> listed != RemovalFact.Listed
 }
 
 /**

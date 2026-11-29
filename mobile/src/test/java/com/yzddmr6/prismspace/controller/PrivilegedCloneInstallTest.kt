@@ -2,6 +2,7 @@ package com.yzddmr6.prismspace.controller
 
 import com.yzddmr6.prismspace.failure.FailureReason
 import com.yzddmr6.prismspace.prism.compose.space.FakePrivilegedShell
+import com.yzddmr6.prismspace.prism.compose.space.ManualClock
 import com.yzddmr6.prismspace.prism.compose.space.PrivilegedTransport
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -12,19 +13,41 @@ import org.junit.Test
 /** The one privileged install: the su command and the one-shot Shizuku worker lifecycle. */
 class PrivilegedCloneInstallTest {
 
-    @Test fun suInstallIsVerifiedByPmReportingItForTheTargetUser() {
-        val shell = FakePrivilegedShell(PrivilegedTransport.SU, output = listOf("Package com.x installed for user: 22"))
-        assertNull(suInstallExisting("com.x", 22, shell))
+    private fun verdict(attempt: com.yzddmr6.prismspace.failure.Failure?, vararg readings: Boolean?) = runBlocking {
+        val queue = ArrayDeque(readings.toList())
+        verifyInstall("com.x", 22, attempt, installed = { if (queue.size > 1) queue.removeFirst() else queue.first() },
+            clock = ManualClock(stepMs = 250))
+    }
+
+    // V16: the package being there decides, not the words pm printed.
+    @Test fun suOutputWithoutTheExpectedWordsIsAddedWhenThePackageIsThere() {
+        val shell = FakePrivilegedShell(PrivilegedTransport.SU, output = listOf("Package com.x installed for user 22 (vendor wording)"))
+        val attempt = suInstallExisting("com.x", 22, shell)
         assertEquals(listOf("pm install-existing --user 22 com.x"), shell.commands)
+        assertNull(verdict(attempt, true))
     }
 
-    @Test fun suThatAnsweredWithoutTheInstallIsTheSystemRefusing() {
-        val shell = FakePrivilegedShell(PrivilegedTransport.SU, output = listOf("Failure [not installed for 0]"))
-        assertEquals(FailureReason.InstallRejectedBySystem, suInstallExisting("com.x", 22, shell)?.reason)
+    @Test fun suThatAnsweredAndThePackageIsAbsentIsTheSystemRefusing() {
+        val shell = FakePrivilegedShell(PrivilegedTransport.SU, output = listOf("Package com.x installed for user: 22"))
+        assertEquals(FailureReason.InstallRejectedBySystem, verdict(suInstallExisting("com.x", 22, shell), false)?.reason)
     }
 
-    @Test fun suWithNoOutputIsRootDenied() {
-        assertEquals(FailureReason.RootDenied, suInstallExisting("com.x", 22, FakePrivilegedShell(PrivilegedTransport.SU, output = null))?.reason)
+    @Test fun suWithNoOutputIsRootDeniedUnlessThePackageIsThere() {
+        val denied = suInstallExisting("com.x", 22, FakePrivilegedShell(PrivilegedTransport.SU, output = null))
+        assertEquals(FailureReason.RootDenied, verdict(denied, false)?.reason)
+        assertNull(verdict(denied, true))
+    }
+
+    // V7: a Shizuku worker that dispatched without seeing the install yet is not a refusal.
+    @Test fun aSlowShizukuInstallSeenAfterTheWorkerAnsweredIsAdded() {
+        val dispatched = PrivilegedCloneReply(0, null, "install dispatched, not yet seen").failure("com.x", 22)
+        assertNull(verdict(dispatched, false, false, false, true))
+        assertEquals(FailureReason.InstallRejectedBySystem, verdict(dispatched, false)?.reason)
+    }
+
+    @Test fun aReportedInstallThatIsNotThereIsNotAddedAndAnUnreadableOneIsNotClaimed() {
+        assertEquals(FailureReason.InstallRejectedBySystem, verdict(null, false)?.reason)
+        assertEquals(FailureReason.Unexpected, verdict(null, null)?.reason)
     }
 
     private class FakeServices(val connect: ((String) -> Unit, () -> Unit) -> Unit) : OneShotServices<String> {
