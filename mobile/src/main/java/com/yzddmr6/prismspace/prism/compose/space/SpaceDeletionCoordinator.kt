@@ -75,7 +75,7 @@ object SpaceDeletionCoordinator {
         val profile = UserHandles.of(userId)
         val health = runCatching { BridgeHealthRepository(context).refreshHealth(profile) }.getOrNull()
         if (health?.available != true) return RemovalRun.NotSent(
-            Failure(FailureReason.SpaceDisconnected, DELETE_OPERATION, "route=bridge check: ${health?.ping?.diagnosticValue() ?: "failed"}", userId),
+            Failure(FailureReason.SpaceDisconnected, DELETE_OPERATION, "route=bridge check: ${health?.ping?.diagnosticValue() ?: "no_answer"}", userId),
         )
         val request = ProfileRecoveryService.remove(context, profile)
         if (request is ShuttleOutcome.Value && request.value != true) return RemovalRun.NotSent(

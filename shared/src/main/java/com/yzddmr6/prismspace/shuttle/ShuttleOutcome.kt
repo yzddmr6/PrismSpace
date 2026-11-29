@@ -61,31 +61,69 @@ fun availabilityFailureReason(isCurrent: Boolean, running: Boolean, quiet: Boole
 	else -> null
 }
 
+/**
+ * Runs [block] for at most [timeoutMs]. Past it the caller gets `space_not_responding` — "no answer
+ * yet", never "disconnected" — while the call goes on; an answer that still arrives is handed to
+ * [onLate] (the event a waiting caller may judge on), exactly once and only when the caller did not get it.
+ */
 internal fun <R> runBoundedOutcome(
 	timeoutMs: Long,
 	operation: String,
 	targetUser: Int?,
+	onLate: ((ShuttleOutcome<R>) -> Unit)? = null,
 	block: () -> ShuttleOutcome<R>,
 ): ShuttleOutcome<R> {
 	val latch = CountDownLatch(1)
 	val value = AtomicReference<ShuttleOutcome<R>>()
-	val error = AtomicReference<Throwable?>()
-	val finished = AtomicBoolean(false)
+	// Whoever sets this first decides who sees the answer: the caller (in time) or [onLate] (late).
+	val claimed = AtomicBoolean(false)
 	Thread {
-		try {
-			value.set(block())
-			finished.set(true)
+		val outcome = try {
+			block()
 		} catch (e: Throwable) {
-			error.set(e)
-		} finally {
-			latch.countDown()
+			ShuttleOutcome.Failed(Failure(FailureReason.Unexpected, operation, e.failureDetail(), targetUser))
 		}
+		value.set(outcome)
+		if (claimed.compareAndSet(false, true)) latch.countDown()
+		else onLate?.let { late -> runCatching { late(outcome) } }
 	}.apply { isDaemon = true; name = "Shuttle-outcome-bounded" }.start()
-	val completed = latch.await(timeoutMs, TimeUnit.MILLISECONDS)
-	fun timedOut() = ShuttleOutcome.Failed(Failure(FailureReason.SpaceNotResponding, operation, "timeoutMs=$timeoutMs", targetUser))
-	if (!completed) return timedOut()
-	error.get()?.let { return ShuttleOutcome.Failed(Failure(FailureReason.Unexpected, operation, it.failureDetail(), targetUser)) }
-	return if (finished.get()) value.get() else timedOut()
+	if (latch.await(timeoutMs, TimeUnit.MILLISECONDS)) return value.get()
+	if (claimed.compareAndSet(false, true))
+		return ShuttleOutcome.Failed(Failure(FailureReason.SpaceNotResponding, operation, "timeoutMs=$timeoutMs", targetUser))
+	// The answer arrived between the timeout and the claim: it is in time after all.
+	latch.await()
+	return value.get()
+}
+
+/** Pauses between null-response retries: 2 s in total, the self-heal time recorded on HyperOS (ShuttleProvider). */
+internal val BRIDGE_CALL_RETRY_DELAYS_MS = longArrayOf(200L, 300L, 500L, 1_000L)
+
+/**
+ * Calls [call] until it answers non-null: once, then once after each pause of [delaysMs]. Null when
+ * every call answered null (or a pause was interrupted). [log] gets (null answers so far, recovered).
+ */
+internal fun <T : Any> retryNullResponses(
+	delaysMs: LongArray,
+	call: () -> T?,
+	sleep: (Long) -> Unit,
+	log: (Int, Boolean) -> Unit = { _, _ -> },
+): T? {
+	var nulls = 0
+	while (true) {
+		call()?.let { answer ->
+			if (nulls > 0) log(nulls, true)
+			return answer
+		}
+		if (nulls >= delaysMs.size) return null
+		nulls++
+		log(nulls, false)
+		try {
+			sleep(delaysMs[nulls - 1])
+		} catch (e: InterruptedException) {
+			Thread.currentThread().interrupt()
+			return null
+		}
+	}
 }
 
 data class ShuttleHealth(
@@ -103,6 +141,13 @@ data class ShuttleHealth(
 	val packageSuspended: Boolean? = null,
 ) {
 	val available: Boolean get() = running && !quietMode && unlocked && ping is ShuttleOutcome.Value
+
+	/** The probe was made and the other side did not answer within its bound (as opposed to an
+	 *  answered failure or an environment fact): no evidence about the connection either way. */
+	fun isUnanswered(): Boolean {
+		val failed = ping as? ShuttleOutcome.Failed ?: return false
+		return running && !quietMode && unlocked && failed.notReady == null && failed.failure.reason == FailureReason.SpaceNotResponding
+	}
 
 	/** Only a served or transport failure against a running, awake, unlocked profile is a
 	 *  bridge-transient debounce candidate: grant/authority losses ([ShuttleOutcome.Failed.notReady])

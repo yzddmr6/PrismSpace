@@ -302,6 +302,8 @@ private class SpaceStateFactCollector(private val appContext: Context) {
                 }
                 .getOrNull()
         } else null
+        // The one probe → state mapping: no health (the probe was not made, failed, or got no answer
+        // before this profile ever answered) is "not known yet" (null, NotChecked), never "down".
         val bridgeReady = cachedHealth?.available
         val exact = if (!foreign && packagePresent && !markerPresent && bridgeReady == true) exactProfileFacts(profile) else null
         if (exact?.profileOwner == true && exact.provisionComplete) {
