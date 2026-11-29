@@ -2,7 +2,7 @@
 <resources>
     <!-- SettingsScreen.kt -->
     <string name="lz_set_title">设置</string>
-    <string name="lz_set_run_mode">添加分身方式</string>
+    <string name="lz_set_run_mode">权限模式</string>
     <string name="lz_set_check_update_title">检查更新</string>
     <string name="lz_set_update_title">发现新版本 %1$s</string>
     <string name="lz_set_update_download">前往下载</string>
@@ -60,7 +60,7 @@
     <string name="lz_set_about_intro">面向 Android 的双开空间管理器。利用系统自带的隔离功能提供独立的运行环境，让同一个应用用不同账号同时使用，数据互不干扰。</string>
     <!-- 设置分组 -->
     <string name="lz_set_group_space">双开空间</string>
-    <string name="lz_set_group_clone_method">添加分身方式</string>
+    <string name="lz_set_group_clone_method">权限模式</string>
     <string name="lz_set_group_general">通用</string>
     <string name="lz_set_group_support">支持</string>
     <string name="lz_set_group_danger">危险区</string>

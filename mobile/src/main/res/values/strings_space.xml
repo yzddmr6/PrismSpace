@@ -26,7 +26,7 @@
     <string name="lz_space_batch_uninstall_body">The %1$d selected clones will be uninstalled inside the dual space, deleting their accounts and app data for good; the same apps in the main space are not affected. The system asks you to confirm each one.</string>
     <string name="lz_space_batch_uninstall_confirm">Uninstall</string>
     <string name="lz_space_batch_clone_title">Add clones of %1$d apps?</string>
-    <string name="lz_space_batch_clone_body">Clones of the %1$d selected apps are added one by one, the way clones are currently added. In Normal mode the install packages are copied one by one and you confirm each install in the dual space.</string>
+    <string name="lz_space_batch_clone_body">Clones of the %1$d selected apps are added one by one in the current permission mode. In Normal mode the install packages are copied one by one and you confirm each install in the dual space.</string>
     <string name="lz_space_batch_clone_confirm">Add</string>
     <string name="lz_space_dialog_cancel">Cancel</string>
 

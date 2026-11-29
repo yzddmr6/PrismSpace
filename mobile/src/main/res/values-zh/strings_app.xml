@@ -39,7 +39,7 @@
     <string name="lz_clone_confirm_body_system">系统应用只需在双开空间里启用，不用复制安装包。</string>
     <string name="lz_clone_enable_system">启用</string>
     <string name="lz_clone_auto_install">直接安装</string>
-    <string name="lz_clone_step_checking">正在检查添加方式…</string>
+    <string name="lz_clone_step_checking">正在检查用哪种方式添加…</string>
     <string name="lz_clone_step_installing">正在用 %1$s 安装到双开空间…</string>
     <string name="lz_clone_step_enabling">正在双开空间中启用…</string>
     <string name="lz_clone_fallback_note">未使用 %1$s：%2$s</string>

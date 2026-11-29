@@ -48,7 +48,7 @@
     <string name="fail_unknown_sources_not_allowed_title">需要允许安装未知应用</string>
     <string name="fail_unknown_sources_not_allowed_body">双开空间里的 PrismSpace 还不能安装应用。请在系统设置里允许它「安装未知应用」，然后再点「安装」。</string>
     <string name="fail_install_rejected_by_system_title">系统安装器没有完成安装</string>
-    <string name="fail_install_rejected_by_system_body">系统安装器没有完成 %1$s 的安装，这不是你取消的。可以改用系统安装器直接打开安装包，或回到主空间换一种添加方式。</string>
+    <string name="fail_install_rejected_by_system_body">系统安装器没有完成 %1$s 的安装，这不是你取消的。可以改用系统安装器直接打开安装包，或回到主空间更换权限模式后重新添加分身。</string>
     <string name="fail_install_cancelled_title">已取消安装</string>
     <string name="fail_install_cancelled_body">你在系统确认页取消了安装。需要时可以再点「安装」。</string>
     <string name="fail_root_denied_title">没有获得 Root 授权</string>
@@ -111,8 +111,8 @@
     <string name="fail_action_unfreeze_app">解冻</string>
     <string name="fail_action_open_install_entry">去安装</string>
     <string name="fail_action_allow_unknown_sources">去允许</string>
-    <string name="fail_action_change_clone_mode">更改添加分身方式</string>
-    <string name="fail_action_open_root_manager_hint">查看添加分身方式</string>
+    <string name="fail_action_change_clone_mode">更改权限模式</string>
+    <string name="fail_action_open_root_manager_hint">查看权限模式</string>
     <string name="fail_action_open_shizuku">打开 Shizuku</string>
     <string name="fail_action_open_system_profile_settings">打开系统设置</string>
     <string name="fail_action_delete_space">删除双开空间</string>

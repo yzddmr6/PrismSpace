@@ -11,7 +11,7 @@
     <string name="lz_home_dual_space">Dual space</string>
 
     <!-- HomeScreen: info rows -->
-    <string name="lz_home_run_mode">How clones are added</string>
+    <string name="lz_home_run_mode">Permission mode</string>
     <string name="lz_home_android_version">Android version</string>
     <string name="lz_home_device">Device</string>
     <string name="lz_home_pending_title_one">%1$s is waiting for install confirmation</string>

@@ -26,7 +26,7 @@
     <string name="lz_space_batch_uninstall_body">将在双开空间里卸载选中的 %1$d 个分身，它们的账号与应用数据会一并删除且无法恢复；主空间中的同名应用不受影响。系统会逐个弹出卸载确认。</string>
     <string name="lz_space_batch_uninstall_confirm">卸载</string>
     <string name="lz_space_batch_clone_title">为 %1$d 个应用添加分身？</string>
-    <string name="lz_space_batch_clone_body">将按当前的添加分身方式，依次为选中的 %1$d 个应用添加分身。普通模式会逐个复制安装包，之后需要在双开空间中确认安装。</string>
+    <string name="lz_space_batch_clone_body">将按当前的权限模式，依次为选中的 %1$d 个应用添加分身。普通模式会逐个复制安装包，之后需要在双开空间中确认安装。</string>
     <string name="lz_space_batch_clone_confirm">开始添加</string>
     <string name="lz_space_dialog_cancel">取消</string>
 

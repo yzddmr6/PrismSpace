@@ -2,7 +2,7 @@
 <resources>
     <!-- SettingsScreen.kt -->
     <string name="lz_set_title">Settings</string>
-    <string name="lz_set_run_mode">How clones are added</string>
+    <string name="lz_set_run_mode">Permission mode</string>
     <string name="lz_set_check_update_title">Check for updates</string>
     <string name="lz_set_update_title">New version %1$s available</string>
     <string name="lz_set_update_download">Download</string>
@@ -60,7 +60,7 @@
     <string name="lz_set_about_intro">A dual-space manager for Android. It uses the isolation built into the system to give apps a separate place to run, so the same app can be used with different accounts at the same time, with data kept apart.</string>
     <!-- Settings groups -->
     <string name="lz_set_group_space">Dual space</string>
-    <string name="lz_set_group_clone_method">How clones are added</string>
+    <string name="lz_set_group_clone_method">Permission mode</string>
     <string name="lz_set_group_general">General</string>
     <string name="lz_set_group_support">Support</string>
     <string name="lz_set_group_danger">Danger zone</string>

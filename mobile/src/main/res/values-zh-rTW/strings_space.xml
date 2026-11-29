@@ -26,7 +26,7 @@
     <string name="lz_space_batch_uninstall_body">將在雙開空間裡解除安裝選取的 %1$d 個分身，它們的帳號與應用程式資料會一併刪除且無法復原；主空間中的同名應用程式不受影響。系統會逐一跳出解除安裝確認。</string>
     <string name="lz_space_batch_uninstall_confirm">解除安裝</string>
     <string name="lz_space_batch_clone_title">為 %1$d 個應用程式新增分身？</string>
-    <string name="lz_space_batch_clone_body">將依目前的新增分身方式，依序為選取的 %1$d 個應用程式新增分身。一般模式會逐一複製安裝套件，之後需要在雙開空間中確認安裝。</string>
+    <string name="lz_space_batch_clone_body">將依目前的權限模式，依序為選取的 %1$d 個應用程式新增分身。一般模式會逐一複製安裝套件，之後需要在雙開空間中確認安裝。</string>
     <string name="lz_space_batch_clone_confirm">開始新增</string>
     <string name="lz_space_dialog_cancel">取消</string>
 

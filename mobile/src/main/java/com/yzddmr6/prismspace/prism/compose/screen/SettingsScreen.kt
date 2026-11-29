@@ -230,7 +230,7 @@ fun SettingsScreen() {
                 }
             }
 
-            // ── 添加分身方式：当前方式 + 实时能力（每次添加不再询问） ──────────────
+            // ── 权限模式：当前方式 + 实时能力（每次添加不再询问） ──────────────
             GroupCard(title = stringResource(R.string.lz_set_group_clone_method)) {
                 // Single label source avoids Home/Settings drift.
                 val modeLabel = stringResource(prismModeLabelRes(uiState?.selectedMode ?: PrismMode.Normal))

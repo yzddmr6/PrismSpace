@@ -11,7 +11,7 @@
     <string name="lz_home_dual_space">双开空间</string>
 
     <!-- HomeScreen: 信息行 -->
-    <string name="lz_home_run_mode">添加分身方式</string>
+    <string name="lz_home_run_mode">权限模式</string>
     <string name="lz_home_android_version">Android 版本</string>
     <string name="lz_home_device">设备</string>
     <string name="lz_home_pending_title_one">%1$s 等待安装确认</string>

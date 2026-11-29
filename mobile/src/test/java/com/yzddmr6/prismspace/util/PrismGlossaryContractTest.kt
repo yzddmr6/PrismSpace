@@ -14,6 +14,7 @@ import org.junit.Test
  * | the whole dual space off        | 暂停 / 恢复 / 已暂停  | 暫停 / 恢復 / 已暫停  | Pause / Resume / Paused |
  * | putting an app into the space   | 添加分身；分身        | 新增分身；分身        | Add clone; clone       |
  * | the three modes                 | 普通模式 / Shizuku 模式 / Root 模式 | 一般模式 / Shizuku 模式 / Root 模式 | Normal mode / Shizuku mode / Root mode |
+ * | the entry choosing the mode     | 权限模式              | 權限模式              | Permission mode        |
  * | the two spaces                  | 主空间 / 双开空间     | 主空間 / 雙開空間     | main space / dual space |
  * | the link between them           | 连接 / 重新连接       | 連線 / 重新連線       | connection / Reconnect |
  *
@@ -38,6 +39,7 @@ class PrismGlossaryContractTest {
         Rule("add.copy", Regex("复制$zhClause{0,2}应用|应用复制")),
         Rule("add.dualopen", Regex("(已|未)双开|双开应用|双开某")),
         Rule("mode.name", Regex("系统确认安装|文件同步|文件方式|Shizuku ?/ ?(ADB|Sui)|\\bADB\\b|\\bPlay\\b|高级修复|诊断与修复|跨用户")),
+        Rule("mode.entry", Regex("运行模式|添加分身方式|添加方式")),
         Rule("space.profile", Regex("资料|(?i:profile)")),
         Rule("link.bridge", Regex("桥|(?i:shuttle)")),
     )
@@ -52,6 +54,7 @@ class PrismGlossaryContractTest {
         Rule("add.copy", Regex("複製$zhClause{0,2}應用|應用程式?複製")),
         Rule("add.dualopen", Regex("(已|未)雙開|雙開應用|雙開某")),
         Rule("mode.name", Regex("系統確認安裝|檔案同步|檔案方式|Shizuku ?/ ?(ADB|Sui)|\\bADB\\b|\\bPlay\\b|進階修復|跨使用者")),
+        Rule("mode.entry", Regex("運行模式|執行模式|新增分身方式|新增方式|添加分身方式")),
         Rule("space.profile", Regex("工作資料|設定檔|(?i:profile)")),
         Rule("link.bridge", Regex("橋|跨資料|(?i:shuttle)")),
     )
@@ -76,6 +79,7 @@ class PrismGlossaryContractTest {
             "system-confirmed|file sync|shizuku ?/ ?(adb|sui)|standard mode|\\badb\\b|\\bplay\\b|advanced repair|cross-user",
             RegexOption.IGNORE_CASE,
         )),
+        Rule("mode.entry", Regex("\\brun mode\\b|how clones are added|\\bclone method\\b|\\badd method\\b", RegexOption.IGNORE_CASE)),
         Rule("space.profile", Regex("\\bprofiles?\\b", RegexOption.IGNORE_CASE)),
         Rule("link.bridge", Regex("\\bbridg\\w*|cross-profile|\\bshuttle\\b", RegexOption.IGNORE_CASE)),
     )
@@ -112,6 +116,8 @@ class PrismGlossaryContractTest {
             "lz_home_tag_suspended" to "已暂停", "lz_home_profile_suspended" to "已暂停",
             "fail_space_paused_title" to "已暂停", "lz_set_resume_title" to "恢复",
             "lz_mode_normal" to "普通模式", "lz_mode_shizuku" to "Shizuku 模式", "lz_mode_root" to "Root 模式",
+            "lz_set_run_mode" to "权限模式", "lz_set_group_clone_method" to "权限模式", "lz_home_run_mode" to "权限模式",
+            "fail_action_change_clone_mode" to "权限模式", "fail_action_open_root_manager_hint" to "权限模式",
             "lz_home_task_add_clone" to "添加分身", "lz_set_reconnect_title" to "重新连接",
             "action_restart_space" to "锁定", "action_pause_in_settings" to "暂停",
         ),
@@ -122,6 +128,8 @@ class PrismGlossaryContractTest {
             "lz_home_tag_suspended" to "已暫停", "lz_home_profile_suspended" to "已暫停",
             "fail_space_paused_title" to "已暫停", "lz_set_resume_title" to "恢復",
             "lz_mode_normal" to "一般模式", "lz_mode_shizuku" to "Shizuku 模式", "lz_mode_root" to "Root 模式",
+            "lz_set_run_mode" to "權限模式", "lz_set_group_clone_method" to "權限模式", "lz_home_run_mode" to "權限模式",
+            "fail_action_change_clone_mode" to "權限模式", "fail_action_open_root_manager_hint" to "權限模式",
             "lz_home_task_add_clone" to "新增分身", "lz_set_reconnect_title" to "重新連線",
             "action_restart_space" to "鎖定", "action_pause_in_settings" to "暫停",
         ),
@@ -132,6 +140,8 @@ class PrismGlossaryContractTest {
             "lz_home_tag_suspended" to "Paused", "lz_home_profile_suspended" to "Paused",
             "fail_space_paused_title" to "paused", "lz_set_resume_title" to "Resume",
             "lz_mode_normal" to "Normal mode", "lz_mode_shizuku" to "Shizuku mode", "lz_mode_root" to "Root mode",
+            "lz_set_run_mode" to "Permission mode", "lz_set_group_clone_method" to "Permission mode", "lz_home_run_mode" to "Permission mode",
+            "fail_action_change_clone_mode" to "permission mode", "fail_action_open_root_manager_hint" to "permission mode",
             "lz_home_task_add_clone" to "Add clone", "lz_set_reconnect_title" to "Reconnect",
             "action_restart_space" to "Lock", "action_pause_in_settings" to "Pause",
         ),

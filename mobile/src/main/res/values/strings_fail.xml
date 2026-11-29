@@ -48,7 +48,7 @@
     <string name="fail_unknown_sources_not_allowed_title">Allow installing unknown apps</string>
     <string name="fail_unknown_sources_not_allowed_body">PrismSpace in the dual space cannot install apps yet. Allow it to install unknown apps in system settings, then tap Install again.</string>
     <string name="fail_install_rejected_by_system_title">The system installer did not finish</string>
-    <string name="fail_install_rejected_by_system_body">The system installer did not finish installing %1$s; you did not cancel it. You can open the package with the system installer directly, or go back to the main space and add it another way.</string>
+    <string name="fail_install_rejected_by_system_body">The system installer did not finish installing %1$s; you did not cancel it. You can open the package with the system installer directly, or go back to the main space, change the permission mode and add the clone again.</string>
     <string name="fail_install_cancelled_title">Installation cancelled</string>
     <string name="fail_install_cancelled_body">You cancelled the installation on the system confirmation page. Tap Install again when you are ready.</string>
     <string name="fail_root_denied_title">Root not granted</string>
@@ -111,8 +111,8 @@
     <string name="fail_action_unfreeze_app">Unfreeze</string>
     <string name="fail_action_open_install_entry">Install</string>
     <string name="fail_action_allow_unknown_sources">Allow</string>
-    <string name="fail_action_change_clone_mode">Change how clones are added</string>
-    <string name="fail_action_open_root_manager_hint">View how clones are added</string>
+    <string name="fail_action_change_clone_mode">Change permission mode</string>
+    <string name="fail_action_open_root_manager_hint">View permission mode</string>
     <string name="fail_action_open_shizuku">Open Shizuku</string>
     <string name="fail_action_open_system_profile_settings">Open system settings</string>
     <string name="fail_action_delete_space">Delete dual space</string>
