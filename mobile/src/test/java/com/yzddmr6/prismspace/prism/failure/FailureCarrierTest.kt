@@ -157,4 +157,24 @@ class FailureCarrierTest {
         items.forEach { FailureCenter.deliver(it, carrier) }
         assertEquals(items.takeLast(MAX_PENDING_FAILURES), FailureCenter.pending.value)
     }
+
+    // U15: a card's retry runs on its owner; it leaves the card when the owner ends.
+    @Test fun retryLeavesTheCardWhenItsOwnerEnds() {
+        FailureCenter.markHostVisible()
+        val owner = kotlinx.coroutines.Job()
+        var runs = 0
+        FailureCenter.deliverOwned(item(FailureReason.UpdateCheckFailed), FailureRetry(owner) { runs++ }, FakeCarrier())
+        val shown = FailureCenter.pending.value.single()
+        assertTrue("offered while the owner lives", shown.retry != null)
+        owner.cancel()
+        assertEquals(null, FailureCenter.pending.value.single().retry)
+        assertEquals(0, runs)
+    }
+
+    @Test fun retryOfAnOwnerAlreadyEndedIsNeverOffered() {
+        FailureCenter.markHostVisible()
+        val owner = kotlinx.coroutines.Job().apply { cancel() }
+        FailureCenter.deliverOwned(item(FailureReason.UpdateCheckFailed), FailureRetry(owner) {}, FakeCarrier())
+        assertEquals(null, FailureCenter.pending.value.single().retry)
+    }
 }

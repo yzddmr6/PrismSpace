@@ -24,11 +24,12 @@ import com.yzddmr6.prismspace.util.UserHandles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.Channel
+import com.yzddmr6.prismspace.MainActivity
+import com.yzddmr6.prismspace.prism.compose.nav.OneShotSignal
+import com.yzddmr6.prismspace.prism.compose.nav.startShell
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -36,11 +37,36 @@ import kotlinx.coroutines.withContext
 data class DeletionRequest(val userId: Int?, val recreateAfter: Boolean)
 
 object SpaceLifecycleSignals {
-    private val deletion = Channel<DeletionRequest>(Channel.CONFLATED)
-    val deletionRequests: Flow<DeletionRequest> = deletion.receiveAsFlow()
+    private val deletion = OneShotSignal<DeletionRequest>()
+    val deletionRequests: Flow<DeletionRequest> = deletion.requests
 
-    /** [userId] null = the primary dual space. The Settings tab is opened by the caller. */
-    fun requestDeletion(userId: Int?, recreateAfter: Boolean) { deletion.trySend(DeletionRequest(userId, recreateAfter)) }
+    /**
+     * [userId] null = the primary dual space. The Settings tab is opened by the caller. Only the shell
+     * itself may ask ([deletionHandoff]): a deletion request never waits for a later, unrelated start.
+     */
+    fun requestDeletion(userId: Int?, recreateAfter: Boolean): Boolean = deletion.emit(DeletionRequest(userId, recreateAfter))
+}
+
+/** How a destructive space request issued from some screen reaches the user. */
+enum class DeletionHandoff {
+    /** Issued by the shell: the Settings space section plans it and asks for confirmation there. */
+    PlanInShell,
+    /** Issued elsewhere (share sheet, launcher shortcut): the shell is brought to its Settings space
+     *  section, where the user starts the deletion; nothing is confirmed on its own. */
+    OpenSettingsOnly,
+}
+
+internal fun deletionHandoff(issuedByShell: Boolean): DeletionHandoff =
+    if (issuedByShell) DeletionHandoff.PlanInShell else DeletionHandoff.OpenSettingsOnly
+
+/** Whether [context] is (or wraps) the main shell activity. */
+internal fun isShellContext(context: Context): Boolean {
+    var current: Context? = context
+    while (current is android.content.ContextWrapper) {
+        if (current is MainActivity) return true
+        current = current.baseContext
+    }
+    return false
 }
 
 /**
@@ -85,8 +111,17 @@ object SpaceActionRunner {
         return when (action) {
             SpaceAction.Create -> { SetupFlow.open(context); ActionStep.HandedOff }
             SpaceAction.DeleteAndRecreate -> {
-                SpaceLifecycleSignals.requestDeletion(userId, recreateAfter = true)
-                AppLaunchSignals.signalOpenRunMode()   // the Settings tab, whose space section runs the plan
+                when (deletionHandoff(isShellContext(context))) {
+                    DeletionHandoff.PlanInShell -> {
+                        SpaceLifecycleSignals.requestDeletion(userId, recreateAfter = true)
+                        AppLaunchSignals.signalOpenRunMode()   // the Settings tab, whose space section runs the plan
+                    }
+                    DeletionHandoff.OpenSettingsOnly -> {
+                        DiagnosticLog.i(TAG, "delete_and_recreate handoff=open_settings_only")
+                        if (!startShell(context, openSettings = true))
+                            return failed(FailureReason.Unexpected, "shell not started for delete and recreate")
+                    }
+                }
                 ActionStep.HandedOff
             }
             // Not deletable by PrismSpace: say who holds the slot; its next step is system settings.

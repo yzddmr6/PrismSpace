@@ -96,6 +96,7 @@ fun SettingsScreen() {
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
+            // Back in front: capabilities are re-checked and the state source asked to invalidate once.
             if (event == Lifecycle.Event.ON_RESUME) vm.refreshCapabilities()
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -332,8 +333,10 @@ fun SettingsScreen() {
 
     // ── Mode guide sheet ────────────────────────────────────────────────────
     if (showModeSheet) {
+        // The selection is read from its one source (the persisted choice), never from a facts snapshot.
+        val selectedMode by vm.selectedMode.collectAsState()
         ModeGuideSheet(
-            currentMode = uiState?.selectedMode ?: PrismMode.Normal,
+            currentMode = selectedMode,
             shizukuUnavailable = uiState?.shizukuAdbMode?.unavailable,
             rootUnavailable = uiState?.rootMode?.unavailable,
             onDismiss = { showModeSheet = false },

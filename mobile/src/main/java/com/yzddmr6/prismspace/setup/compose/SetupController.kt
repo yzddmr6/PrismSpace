@@ -119,9 +119,9 @@ class SetupController(
                 if (!stateVm.provisioningLaunched) launchManagedProvisioning(precheckRefused = true)
             }
             R.string.button_return_to_prismspace -> {
-                // Land on the Settings space section, where the existing space is handled.
-                com.yzddmr6.prismspace.prism.compose.nav.AppLaunchSignals.signalOpenRunMode()
-                activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                // Land on the Settings space section, where the existing space is handled: the shell
+                // asks for it in its own session (no shell may be alive here to hold a request).
+                com.yzddmr6.prismspace.prism.compose.nav.startShell(activity, openSettings = true)
                 activity.finish()
             }
             else -> Log.w(TAG, "Unhandled extra action: $extraActionRes")

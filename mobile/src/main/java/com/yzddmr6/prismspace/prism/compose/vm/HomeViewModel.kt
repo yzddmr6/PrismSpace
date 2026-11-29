@@ -39,7 +39,14 @@ import com.yzddmr6.prismspace.util.UserHandles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
+import com.yzddmr6.prismspace.prism.failure.FailureRetry
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.job
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 /** The 双开状态 row label of each presentation kind (same projection as the hero card). */
@@ -176,8 +183,27 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val stateRepo: SpaceStateRepository by lazy { SpaceStateRepository(getApplication()) }
     private val capRepo: CapabilityRepository by lazy { CapabilityRepositoryProvider.get(getApplication()) }
 
-    private val _uiState = MutableStateFlow<HomeUiModel?>(null)
-    val uiState: StateFlow<HomeUiModel?> = _uiState
+    /** Re-reads of the stores that do not notify (transfer ledger, pending installs) when the screen returns. */
+    private val storeReads = MutableStateFlow(0)
+
+    /**
+     * Facts only, one writer: the space state source, the package lists, the selected mode and the
+     * store re-reads, built off-main by mapLatest — a slower build for an older state can never land
+     * after the build for the newer one.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val uiState: StateFlow<HomeUiModel?> = combine(
+        stateRepo.state, capRepo.selectedMode, packageChanges(spaceRepo), storeReads,
+    ) { snapshot, _, _, _ -> snapshot }
+        .mapLatest { snapshot ->
+            withContext(Dispatchers.IO) {
+                when (snapshot) {
+                    SpaceSnapshot.Loading, is SpaceSnapshot.Failed -> loadCheckingState()
+                    is SpaceSnapshot.Loaded -> loadState(snapshot.state)
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _updateInfo = MutableStateFlow<UpdateInfo?>(null)
     val updateInfo: StateFlow<UpdateInfo?> = _updateInfo
@@ -186,15 +212,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     val pendingCrashReport: StateFlow<Boolean> = _pendingCrashReport
 
     init {
-        viewModelScope.launch {
-            stateRepo.state.collectLatest { snapshot ->
-                when (snapshot) {
-                    SpaceSnapshot.Loading -> renderChecking()
-                    is SpaceSnapshot.Failed -> renderChecking()
-                    is SpaceSnapshot.Loaded -> render(snapshot.state)
-                }
-            }
-        }
         viewModelScope.launch {
             // Show the still-undismissed pending prompt instantly, then refresh silently in the
             // background (throttled; failures never surface and keep the pending prompt).
@@ -232,7 +249,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 FailureCenter.report(
                     context,
                     Failure(FailureReason.DiagnosticsUnavailable, "diagnostics.crash_report", e.failureDetail()),
-                    retry = ::sendCrashReport,
+                    retry = FailureRetry(viewModelScope.coroutineContext.job, ::sendCrashReport),
                 )
             }
         }
@@ -254,26 +271,16 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         _updateInfo.value = null
     }
 
+    /** Shown or back in front: one invalidation request to the state source, and a re-read of the stores. */
     fun refresh() {
-        viewModelScope.launch {
-            if (stateRepo.refresh("home_explicit")) {
-                (stateRepo.state.value as? SpaceSnapshot.Loaded)?.state?.let { render(it) }
-            } else renderChecking()
-        }
-    }
-
-    private suspend fun render(state: SpaceState) {
-        _uiState.value = withContext(Dispatchers.IO) { loadState(state) }
-    }
-
-    private suspend fun renderChecking() {
-        _uiState.value = withContext(Dispatchers.IO) { loadCheckingState() }
+        stateRepo.requestFromScreen("home")
+        storeReads.update { it + 1 }
     }
 
     /** The hero card's button: the shared primary action, executed here (resume, unlock, reconnect,
      *  continue, create, retry); deleting opens the Settings space section with its plan. */
     fun runPrimaryAction(context: Context) {
-        val action = _uiState.value?.primaryAction ?: return
+        val action = uiState.value?.primaryAction ?: return
         SpaceActionRunner.run(context, action)
     }
 
@@ -328,12 +335,13 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val cloneCount = userClones?.size
         val overviewClones = userClones.orEmpty().sortedBy { it.label.toString().lowercase() }.take(5)
 
-        // Pending installs from the clone-preparation store (reconciled against real dual state);
-        // without a complete list nothing is reconciled.
+        // Pending installs of this space (entries carry its identity), minus what a complete list shows
+        // installed. Rendering never writes the store: markers retire against a freshly read usable
+        // profile (Space reload); a deleted space's markers no longer match the current identity.
+        val installedInDual = dualApps?.mapTo(HashSet()) { it.packageName }.orEmpty()
         val pendingPkgs = runCatching {
-            if (dualApps != null) ClonePreparationStore.reconcileInstalled(context, dualApps.map { it.packageName }.toSet())
-            else ClonePreparationStore.pendingPackages(context)
-        }.getOrElse { emptySet() }
+            ClonePreparationStore.pendingPackages(context).filterNot { it in installedInDual }
+        }.getOrElse { emptyList() }
         val pendingLabels = pendingPkgs.map { pkg ->
             runCatching { Apps.of(context).getAppName(pkg).toString() }.getOrDefault(pkg)
         }.sorted()

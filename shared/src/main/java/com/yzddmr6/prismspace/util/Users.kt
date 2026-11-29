@@ -1,6 +1,5 @@
 package com.yzddmr6.prismspace.util
 
-import android.app.admin.DevicePolicyManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -22,6 +21,7 @@ import com.yzddmr6.prismspace.home.HomeRole
 import com.yzddmr6.prismspace.space.ProfileOwnership
 import com.yzddmr6.prismspace.space.ProfileOwnershipEvidenceCollector
 import com.yzddmr6.prismspace.space.SpaceFacts
+import com.yzddmr6.prismspace.space.SpaceInvalidationEvents
 import com.yzddmr6.prismspace.space.SpaceStateClassifier
 import com.yzddmr6.prismspace.util.PseudoContentProvider
 import java.util.concurrent.CopyOnWriteArraySet
@@ -36,16 +36,8 @@ class Users : PseudoContentProvider() {
 	override fun onCreate(): Boolean {
 		Log.v(TAG, "onCreate()")
 		val priority = IntentFilter.SYSTEM_HIGH_PRIORITY - 1
-		val filter = IntentFilters.forActions(
-			Intent.ACTION_MANAGED_PROFILE_ADDED,
-			Intent.ACTION_MANAGED_PROFILE_REMOVED,
-			Intent.ACTION_MANAGED_PROFILE_AVAILABLE,
-			Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE,
-			Intent.ACTION_MANAGED_PROFILE_UNLOCKED,      // Sent to the parent; ACTION_USER_UNLOCKED only reaches the unlocked user itself
-			Intent.ACTION_USER_UNLOCKED,
-			Intent.ACTION_MY_PACKAGE_REPLACED,
-			DevicePolicyManager.ACTION_PROFILE_OWNER_CHANGED,
-		).inPriority(priority)
+		// The one table of space invalidation events; this provider is its only registration.
+		val filter = IntentFilters.forActions(*SpaceInvalidationEvents.broadcastActions.toTypedArray()).inPriority(priority)
 		if (SDK_INT >= TIRAMISU) {
 			context().registerReceiver(mProfileChangeObserver, filter, Context.RECEIVER_NOT_EXPORTED)
 		} else {

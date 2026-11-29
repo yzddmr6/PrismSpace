@@ -3,17 +3,13 @@ package com.yzddmr6.prismspace.prism.failure
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
-import com.yzddmr6.prismspace.MainActivity
-import com.yzddmr6.prismspace.analytics.DiagnosticLog
 import com.yzddmr6.prismspace.failure.Failure
-import com.yzddmr6.prismspace.failure.FAILURE_TAG
 import com.yzddmr6.prismspace.failure.FailureAction
 import com.yzddmr6.prismspace.failure.record
 import com.yzddmr6.prismspace.prism.compose.vm.prismResolver
@@ -22,6 +18,8 @@ import com.yzddmr6.prismspace.failure.FailureReason
 import com.yzddmr6.prismspace.prism.compose.space.SpaceUsability
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import com.yzddmr6.prismspace.prism.compose.nav.startShell
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -34,6 +32,9 @@ data class PendingFailure(
     val action: FailureAction? = null,
     val retry: (() -> Unit)? = null,
 )
+
+/** A card's retry and the job it belongs to (a view model's scope): the retry ends with its owner. */
+class FailureRetry(val owner: Job, val run: () -> Unit)
 
 /** At most [limit] failures wait; the oldest gives way (it already has its log record). */
 internal fun enqueueFailure(queue: List<PendingFailure>, next: PendingFailure, limit: Int = MAX_PENDING_FAILURES): List<PendingFailure> =
@@ -134,11 +135,23 @@ object FailureCenter {
         failure: Failure,
         subject: String? = null,
         action: FailureAction? = null,
-        retry: (() -> Unit)? = null,
+        retry: FailureRetry? = null,
     ) {
-        val item = PendingFailure(ids.incrementAndGet(), failure.record(), subject, action, retry)
-        deliver(item, AndroidFailureCarrier(context))
+        deliverOwned(PendingFailure(ids.incrementAndGet(), failure.record(), subject, action), retry, AndroidFailureCarrier(context))
     }
+
+    /**
+     * The card's retry runs on [retry]'s owner: it is offered only while that owner is alive, and an
+     * owner that ends (its screen's view model cleared) takes the retry off the card for good.
+     */
+    internal fun deliverOwned(item: PendingFailure, retry: FailureRetry?, port: FailureCarrierPort): FailureCarrierKind {
+        val owned = if (retry != null && retry.owner.isActive) item.copy(retry = retry.run) else item.copy(retry = null)
+        val carrier = deliver(owned, port)
+        if (owned.retry != null) retry?.owner?.invokeOnCompletion { dropRetry(owned.id) }
+        return carrier
+    }
+
+    private fun dropRetry(id: Long) = _pending.update { queue -> queue.map { if (it.id == id) it.copy(retry = null) else it } }
 
     /** Exactly one carrier per failure: queued once (card / handoff) or toasted once, never both. */
     internal fun deliver(item: PendingFailure, port: FailureCarrierPort): FailureCarrierKind {
@@ -199,15 +212,7 @@ private class AndroidFailureCarrier(private val context: Context) : FailureCarri
         return (activity as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == true
     }
 
-    override fun bringShellToFront(): Boolean = try {
-        val intent = appContext.packageManager.getLaunchIntentForPackage(appContext.packageName)
-            ?: Intent(appContext, MainActivity::class.java)
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
-        true
-    } catch (e: RuntimeException) {
-        DiagnosticLog.w(FAILURE_TAG, "failure handoff to the shell failed: ${e.javaClass.simpleName}")
-        false
-    }
+    override fun bringShellToFront(): Boolean = startShell(context, openSettings = false)
 
     override fun toast(item: PendingFailure) {
         val body = presentFailure(item.failure, item.subject, item.action, prismResolver(appContext)).body

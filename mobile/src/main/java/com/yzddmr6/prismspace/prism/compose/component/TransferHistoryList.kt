@@ -72,6 +72,8 @@ internal fun TransferHistoryList(
     onClear: () -> Unit,
     onRemove: (String) -> Unit,
     onApkAction: (TransferLedgerRecord) -> Unit,
+    /** Changes when the facts behind the APK rows may have changed (space state, package lists, an install). */
+    installFactsVersion: Any? = null,
 ) {
     val context = LocalContext.current
     val activity = context.findActivity()
@@ -83,7 +85,7 @@ internal fun TransferHistoryList(
     var noViewerRecord by remember { mutableStateOf<TransferLedgerRecord?>(null) }
     var opening by remember { mutableStateOf(false) }
     // APK suites: whether each is still to install, read from the system off the main thread.
-    val apkStates by produceState(emptyMap<String, ApkSuiteState>(), records, currentIsParent) {
+    val apkStates by produceState(emptyMap<String, ApkSuiteState>(), records, currentIsParent, installFactsVersion) {
         value = withContext(Dispatchers.IO) {
             records.filter { it.kind == TransferKind.ApkSuite }.associate { it.id to apkSuiteState(context, it, currentIsParent) }
         }

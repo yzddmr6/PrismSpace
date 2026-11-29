@@ -1,17 +1,19 @@
 package com.yzddmr6.prismspace.prism.compose.nav
 
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
 
+/**
+ * Cross-page requests of the main shell. Every request is a [OneShotSignal] of the shell's session:
+ * delivered once, never replayed, and dropped when no shell session could act on it.
+ */
 object AppLaunchSignals {
-    // "去启用" from the clone install-method selector (which lives in a Fragment, not the Compose
-    // NavHost): jump to Settings and auto-open the run-mode guide so the user can enable Shizuku/Root.
-    private val runModeChannel = Channel<Unit>(capacity = Channel.CONFLATED)
-    val openRunMode: Flow<Unit> = runModeChannel.receiveAsFlow()
-    fun signalOpenRunMode() { runModeChannel.trySend(Unit) }
+    // "去启用" from the clone install-method selector, a failure card's "space settings", setup: the
+    // Settings tab (its run-mode row and space section are at the top).
+    private val settingsTabSignal = OneShotSignal<Unit>()
+    val openRunMode: Flow<Unit> = settingsTabSignal.requests
+    fun signalOpenRunMode(): Boolean = settingsTabSignal.emit(Unit)
 
     // 「更改」 in the add-clone sheet and the 「更改权限模式」/「查看权限模式」 failure buttons:
     // the Settings tab with the mode sheet open. One-shot, so a recreated Settings screen never reopens it.
@@ -29,18 +31,26 @@ object AppLaunchSignals {
     val multiSelectActive: StateFlow<Boolean> = _multiSelectActive
     fun setMultiSelectActive(active: Boolean) { _multiSelectActive.value = active }
 
-    // Home「添加分身」→ Space tab with the MAIN segment selected (the clone source list).
-    // Nonce StateFlow (not a Channel): the Space screen may be recreated after the signal and must
-    // still see it once — collectors acknowledge via a remembered last-handled nonce.
-    private val _openSpaceMainSegment = MutableStateFlow(0)
-    val openSpaceMainSegment: StateFlow<Int> = _openSpaceMainSegment
-    fun signalOpenSpaceMainSegment() { _openSpaceMainSegment.value += 1 }
+    /** Where the Space screen opens for a cross-tab entry. */
+    enum class SpaceEntry {
+        /** Home「添加分身」: the main segment (the clone source list). */
+        MainSegment,
+        /** Settings「系统应用」: the dual segment with its system-apps view open. */
+        DualSystemApps,
+    }
 
-    // Settings「系统应用」→ Space tab (PrismNavHost switches tabs), dual segment + system-apps
-    // view open (SpaceScreen consumes the same nonce).
-    private val _openSpaceSystemApps = MutableStateFlow(0)
-    val openSpaceSystemApps: StateFlow<Int> = _openSpaceSystemApps
-    fun signalOpenSpaceSystemApps() { _openSpaceSystemApps.value += 1 }
+    // Consumed by the Space screen once; the tab switch itself is the caller's (Home) or the host's (Settings).
+    private val spaceEntrySignal = OneShotSignal<SpaceEntry>()
+    val openSpaceEntry: Flow<SpaceEntry> = spaceEntrySignal.requests
+    fun signalOpenSpaceMainSegment() { spaceEntrySignal.emit(SpaceEntry.MainSegment) }
+
+    // Settings「系统应用」→ the Space tab (PrismNavHost switches tabs), dual segment + system-apps view.
+    private val spaceTabSignal = OneShotSignal<Unit>()
+    val openSpaceTab: Flow<Unit> = spaceTabSignal.requests
+    fun signalOpenSpaceSystemApps() {
+        spaceEntrySignal.emit(SpaceEntry.DualSystemApps)
+        spaceTabSignal.emit(Unit)
+    }
 
     // Space screen「添加系统应用」→ the system-app selection page (PrismNavHost navigates).
     // One-shot: a recreated Activity must never replay an old request (device 9.6 crash / stale space).

@@ -15,6 +15,7 @@ import com.yzddmr6.prismspace.failure.FailureReason
 import com.yzddmr6.prismspace.space.ProfileOwnershipEvidenceCollector
 import com.yzddmr6.prismspace.space.SpaceBridgeCause
 import com.yzddmr6.prismspace.space.SpaceFacts
+import com.yzddmr6.prismspace.space.SpaceInvalidationEvents
 import com.yzddmr6.prismspace.space.SpaceProfileFacts
 import com.yzddmr6.prismspace.space.SpaceState
 import com.yzddmr6.prismspace.space.SpaceStateClassifier
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -86,6 +88,12 @@ class SpaceStateRepository(context: Context) {
 
     /** Re-classify soon, e.g. after a new inventory added owner facts. */
     fun invalidate(reason: String) = store.invalidate(reason)
+
+    /**
+     * A screen came to the front or the user asked to refresh: one invalidation request to the single
+     * source. Screens never read the state themselves; they render what the source publishes.
+     */
+    fun requestFromScreen(screen: String) = store.invalidate("${SpaceInvalidationEvents.InternalEvent.ScreenRequest}:$screen")
 
     /** Java bridge for legacy callers. Invoke from a worker thread only. */
     fun preflightCreateBlocking(): SpaceState? = runBlocking { preflightCreate() }
@@ -209,12 +217,16 @@ private object SpaceStateStores {
 
     private fun create(context: Context): SpaceStateStore {
         lateinit var store: SpaceStateStore
+        val scopedCleanup = SpaceScopedCleanupTracker()
         store = SpaceStateStore(
             collector = { reason ->
                 withContext(Dispatchers.IO) {
                     val facts = SpaceStateFactCollector(context).facts()
                     val classified = SpaceStateClassifier.classify(facts, Modules.MODULE_ENGINE)
                     store.lastFacts = facts
+                    // Caches that live and die with a space are settled before the state is published,
+                    // from this and the previous successful classification only: undetermined concludes nothing.
+                    applySpaceScopedCleanup(context, scopedCleanup.onCollected(facts, classified))
                     // A deciding fact is unknown: the store's unreadable branch (Failed + last known
                     // state, primary action retry), never a guessed state.
                     classified ?: throw SpaceStateUndetermined(facts.diagnosticLine())
@@ -230,7 +242,7 @@ private object SpaceStateStores {
                             scope.launch {
                                 delay(2_500L)
                                 SpaceBridgeHealthStores.app.invalidate(userId)
-                                store.invalidate("auto_recover_recheck:user=$userId")
+                                store.invalidate("${SpaceInvalidationEvents.InternalEvent.AutoRecoverRecheck}:user=$userId")
                             }
                         }
                     }
@@ -243,19 +255,21 @@ private object SpaceStateStores {
                 else DiagnosticLog.e(SpaceStateRepository.TAG, "state collection failed reason=$reason", error)
             },
         )
+        // The one consumer of SpaceInvalidationEvents. Broadcasts arrive through Users' single receiver;
+        // ACTION_PROFILE_OWNER_CHANGED is delivered only inside the managed profile, never here.
         Users.addChangeListener { action ->
-            when (action) {
-                android.content.Intent.ACTION_MANAGED_PROFILE_ADDED ->
-                    SpaceProvisioningTracker.finished(ProvisioningEndSignal.ProfileAdded)
-                android.app.admin.DevicePolicyManager.ACTION_PROFILE_OWNER_CHANGED ->
-                    SpaceProvisioningTracker.finished(ProvisioningEndSignal.ProfileOwnerChanged)
-            }
+            if (action == android.content.Intent.ACTION_MANAGED_PROFILE_ADDED)
+                SpaceProvisioningTracker.finished(ProvisioningEndSignal.ProfileAdded)
             store.invalidate("users:$action")
         }
+        registerProfilePackageInvalidation(context) { event, userId -> store.invalidate("packages:$event:user=$userId") }
         SpaceBridgeHealthStores.app.addAvailabilityListener { profileId, available ->
-            store.invalidate("bridge_health:user=$profileId,available=$available")
+            store.invalidate("${SpaceInvalidationEvents.InternalEvent.BridgeAvailabilityChanged}:user=$profileId,available=$available")
         }
         SpaceProvisioningTracker.addListener { reason -> store.invalidate(reason) }
+        scope.launch {
+            SpaceInventoryStore.inventory.drop(1).collect { store.invalidate(SpaceInvalidationEvents.InternalEvent.InventoryPublished.name) }
+        }
         return store
     }
 }
@@ -393,22 +407,29 @@ private fun SpaceFacts.diagnosticLine(): String = profiles.joinToString(
 /** A fact the classification depends on could not be read (see [SpaceStateClassifier.classify]). */
 internal class SpaceStateUndetermined(factsLine: String) : IllegalStateException(factsLine)
 
+/** The provisioning end signals the main space can observe (ACTION_PROFILE_OWNER_CHANGED is not one: it is
+ *  delivered only to the managed profile, see [SpaceInvalidationEvents.broadcasts]). */
 internal enum class ProvisioningEndSignal {
     ActivityResult,
     ProfileAdded,
-    ProfileOwnerChanged,
     ProvisioningProbe,
 }
 
+/**
+ * [schedule] runs its action after the delay: the deadline has a timer of its own, so an expired
+ * provisioning is re-classified when it expires, not at the next unrelated event.
+ */
 internal class ProvisioningStateMachine(
     private val nowMs: () -> Long,
     private val timeoutMs: Long,
     private val onTimeout: () -> Unit,
+    private val schedule: (delayMs: Long, action: () -> Unit) -> Unit = { _, _ -> },
 ) {
     private var deadlineMs = 0L
 
     @Synchronized fun start() {
         deadlineMs = nowMs() + timeoutMs
+        schedule(timeoutMs) { isActive() }
     }
 
     @Synchronized fun finish(@Suppress("UNUSED_PARAMETER") signal: ProvisioningEndSignal): Boolean {
@@ -444,31 +465,33 @@ object SpaceProvisioningTracker {
     private const val TIMEOUT_MS = 10 * 60_000L
     private const val TAG = "Prism.SpaceProvisioning"
     private val listeners = CopyOnWriteArraySet<(String) -> Unit>()
+    private val timers = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val state = ProvisioningStateMachine(
         nowMs = android.os.SystemClock::elapsedRealtime,
         timeoutMs = TIMEOUT_MS,
         onTimeout = {
             DiagnosticLog.w(TAG, "reason=provisioning_timeout")
-            notifyChanged("provisioning_timeout")
+            notifyChanged(SpaceInvalidationEvents.InternalEvent.ProvisioningTimedOut.name)
         },
+        schedule = { delayMs, action -> timers.launch { delay(delayMs); action() } },
     )
 
     @JvmStatic fun markStarted() {
         state.start()
-        notifyChanged("provisioning_started")
+        notifyChanged(SpaceInvalidationEvents.InternalEvent.ProvisioningStarted.name)
     }
 
     @JvmStatic fun markReturnedSuccess() = finished(ProvisioningEndSignal.ActivityResult)
 
     @JvmStatic fun clear() {
         if (state.clear()) {
-            notifyChanged("provisioning_cleared")
+            notifyChanged(SpaceInvalidationEvents.InternalEvent.ProvisioningCleared.name)
         }
     }
 
     internal fun finished(signal: ProvisioningEndSignal) {
         if (state.finish(signal)) {
-            notifyChanged("provisioning_finished:${signal.name}")
+            notifyChanged("${SpaceInvalidationEvents.InternalEvent.ProvisioningFinished}:${signal.name}")
         }
     }
 
@@ -481,4 +504,30 @@ object SpaceProvisioningTracker {
     private fun notifyChanged(reason: String) {
         listeners.forEach { it(reason) }
     }
+}
+
+/**
+ * LauncherApps callbacks for packages of a profile other than this user ([SpaceInvalidationEvents.PackageEvent]):
+ * an app of the dual space added, removed, changed, suspended or unsuspended, PrismSpace's own components
+ * there enabled by a repair, or its package replaced there. Registered once, by the state source.
+ */
+private fun registerProfilePackageInvalidation(context: Context, onEvent: (SpaceInvalidationEvents.PackageEvent, Int) -> Unit) {
+    val launcherApps = context.getSystemService(android.content.pm.LauncherApps::class.java) ?: return
+    val self = Users.current()
+    fun forward(event: SpaceInvalidationEvents.PackageEvent, user: UserHandle) { if (user != self) onEvent(event, user.toId()) }
+    val callback = object : android.content.pm.LauncherApps.Callback() {
+        override fun onPackageRemoved(packageName: String, user: UserHandle) = forward(SpaceInvalidationEvents.PackageEvent.Removed, user)
+        override fun onPackageAdded(packageName: String, user: UserHandle) = forward(SpaceInvalidationEvents.PackageEvent.Added, user)
+        override fun onPackageChanged(packageName: String, user: UserHandle) = forward(SpaceInvalidationEvents.PackageEvent.Changed, user)
+        override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) =
+            forward(SpaceInvalidationEvents.PackageEvent.Available, user)
+        override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) =
+            forward(SpaceInvalidationEvents.PackageEvent.Unavailable, user)
+        override fun onPackagesSuspended(packageNames: Array<out String>, user: UserHandle) =
+            forward(SpaceInvalidationEvents.PackageEvent.Suspended, user)
+        override fun onPackagesUnsuspended(packageNames: Array<out String>, user: UserHandle) =
+            forward(SpaceInvalidationEvents.PackageEvent.Unsuspended, user)
+    }
+    runCatching { launcherApps.registerCallback(callback, android.os.Handler(android.os.Looper.getMainLooper())) }
+        .onFailure { DiagnosticLog.w(SpaceStateRepository.TAG, "package invalidation unavailable", it) }
 }
