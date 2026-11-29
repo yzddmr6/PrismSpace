@@ -44,8 +44,8 @@ restore_side_effects() {
 
 test_apk_path() {
   prism_find_single_apk \
-    "$PRISM_DEVICE_REPOSITORY_ROOT/assembly/build/outputs/apk/androidTest/completeNormal/debug" \
-    "Complete Normal Debug AndroidTest"
+    "$PRISM_DEVICE_REPOSITORY_ROOT/assembly/build/outputs/apk/androidTest/debug" \
+    "Debug AndroidTest"
 }
 
 install_test_driver() {
@@ -123,8 +123,8 @@ precondition() {
 
   local candidate installed_path local_hash installed_hash
   candidate="$(prism_find_single_apk \
-    "$PRISM_DEVICE_REPOSITORY_ROOT/assembly/build/outputs/apk/completeNormal/debug" \
-    "Complete Normal Debug")"
+    "$PRISM_DEVICE_REPOSITORY_ROOT/assembly/build/outputs/apk/debug" \
+    "Debug")"
   installed_path="$(prism_package_path 0 "$PRISM_PACKAGE")"
   local_hash="$(sha256sum "$candidate" | awk '{print $1}')"
   installed_hash="$(prism_root_shell "sha256sum $installed_path" | awk '{print $1}')"

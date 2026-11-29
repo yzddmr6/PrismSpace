@@ -227,9 +227,9 @@ run_local_gate() {
       :watcher:testDebugUnitTest \
       :open:testDebugUnitTest \
       :probe:testDebugUnitTest \
-      :assembly:assembleCompleteNormalDebug \
-      :assembly:assembleCompleteNormalDebugAndroidTest \
-      :assembly:assembleCompleteNormalRelease \
+      :assembly:assembleDebug \
+      :assembly:assembleDebugAndroidTest \
+      :assembly:assembleRelease \
       :probe:assembleDebug
   ) > "$RUN_DIR/local.stdout" 2> "$RUN_DIR/local.stderr" &
   ACTIVE_CHILD_PID=$!

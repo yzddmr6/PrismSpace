@@ -210,16 +210,16 @@ execute() {
   "$PRISM_DEVICE_REPOSITORY_ROOT/gradlew" \
     -p "$PRISM_DEVICE_REPOSITORY_ROOT" \
     --console=plain \
-    :assembly:assembleCompleteNormalDebug \
-    :assembly:assembleCompleteNormalDebugAndroidTest
+    :assembly:assembleDebug \
+    :assembly:assembleDebugAndroidTest
 
   local candidate_apk test_apk local_hash installed_hash
   candidate_apk="$(find_single_apk \
-    "$PRISM_DEVICE_REPOSITORY_ROOT/assembly/build/outputs/apk/completeNormal/debug" \
-    "Complete Normal Debug")"
+    "$PRISM_DEVICE_REPOSITORY_ROOT/assembly/build/outputs/apk/debug" \
+    "Debug")"
   test_apk="$(find_single_apk \
-    "$PRISM_DEVICE_REPOSITORY_ROOT/assembly/build/outputs/apk/androidTest/completeNormal/debug" \
-    "Complete Normal Debug AndroidTest")"
+    "$PRISM_DEVICE_REPOSITORY_ROOT/assembly/build/outputs/apk/androidTest/debug" \
+    "Debug AndroidTest")"
   local_hash="$(sha256sum "$candidate_apk" | awk '{print $1}')"
   installed_hash="$(root_shell "sha256sum $installed_base_path" | awk '{print $1}')"
   {

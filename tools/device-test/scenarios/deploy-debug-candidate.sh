@@ -47,12 +47,12 @@ execute() {
   "$PRISM_DEVICE_REPOSITORY_ROOT/gradlew" \
     -p "$PRISM_DEVICE_REPOSITORY_ROOT" \
     --console=plain \
-    :assembly:assembleCompleteNormalDebug \
-    :assembly:assembleCompleteNormalDebugAndroidTest
+    :assembly:assembleDebug \
+    :assembly:assembleDebugAndroidTest
   local candidate
   candidate="$(prism_find_single_apk \
-    "$PRISM_DEVICE_REPOSITORY_ROOT/assembly/build/outputs/apk/completeNormal/debug" \
-    "Complete Normal Debug")"
+    "$PRISM_DEVICE_REPOSITORY_ROOT/assembly/build/outputs/apk/debug" \
+    "Debug")"
   local local_hash
   local_hash="$(sha256sum "$candidate" | awk '{print $1}')"
 
