@@ -69,6 +69,8 @@ import com.yzddmr6.prismspace.prism.compose.vm.AppFeedbackBus
 import com.yzddmr6.prismspace.prism.compose.vm.PrismMode
 import com.yzddmr6.prismspace.prism.compose.vm.prismModeLabelRes
 import com.yzddmr6.prismspace.prism.compose.vm.SettingsViewModel
+import com.yzddmr6.prismspace.prism.compose.vm.spaceActionLabelRes
+import com.yzddmr6.prismspace.prism.compose.vm.spaceDisabledReasonRes
 import com.yzddmr6.prismspace.prism.compose.vm.suspendSwitchPresentation
 import com.yzddmr6.prismspace.util.Activities
 import com.yzddmr6.prismspace.util.PrismLocale
@@ -159,6 +161,10 @@ fun SettingsScreen() {
                         },
                     )
                     if (state.spaceUsability != com.yzddmr6.prismspace.prism.compose.space.SpaceUsability.NotProvisioned) {
+                        // Entries that need the dual space: disabled with the state's reason; the way
+                        // out is the state's primary action (the row above, and inline on 系统应用).
+                        val disabledReason = spaceDisabledReasonRes(state.spaceUsability)
+                        val primaryLabel = spaceActionLabelRes(state.spaceAction)
                         val switch = suspendSwitchPresentation(state.spaceFreezeState, state.spaceUsability)
                         SwitchRow(
                             title = stringResource(R.string.lz_set_suspend_title),
@@ -168,11 +174,25 @@ fun SettingsScreen() {
                             enabled = switch.enabled,
                             onCheckedChange = { vm.suspendSpace(it) },
                         )
-                        NavRow(
+                        if (disabledReason == null) NavRow(
                             title = stringResource(R.string.lz_system_apps_title),
                             summary = stringResource(R.string.lz_set_system_apps_summary),
                             leadingIcon = PrismIcons.Droid,
                             onClick = { AppLaunchSignals.signalOpenSpaceSystemApps() },
+                        ) else ActionRow(
+                            title = stringResource(R.string.lz_system_apps_title),
+                            summary = stringResource(disabledReason),
+                            leadingIcon = PrismIcons.Droid,
+                            enabled = false,
+                            trailing = primaryLabel?.let { label ->
+                                {
+                                    PrismTextButton(
+                                        onClick = { vm.runPrimaryAction(Activities.findActivityFrom(context) ?: context) },
+                                        enabled = !running,
+                                    ) { Text(stringResource(label)) }
+                                }
+                            },
+                            onClick = {},
                         )
                     }
                     // 遗留空间（可按删除阶梯清理）与其它空间（只读，不提供删除）。

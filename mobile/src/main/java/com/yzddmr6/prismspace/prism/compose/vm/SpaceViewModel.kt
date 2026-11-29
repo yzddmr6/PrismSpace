@@ -45,6 +45,8 @@ import com.yzddmr6.prismspace.prism.compose.space.DUAL_SPACE_ID
 import com.yzddmr6.prismspace.prism.compose.space.MAIN_SPACE_ID
 import com.yzddmr6.prismspace.prism.compose.space.resolveSpaceSegment
 import com.yzddmr6.prismspace.prism.compose.space.SpaceRepository
+import com.yzddmr6.prismspace.prism.compose.space.SpaceUnavailable
+import com.yzddmr6.prismspace.prism.compose.space.currentSpaceUnavailable
 import com.yzddmr6.prismspace.prism.compose.space.SpaceRepositoryProvider
 import com.yzddmr6.prismspace.prism.compose.space.SpaceSnapshot
 import com.yzddmr6.prismspace.prism.compose.space.SpaceStateRepository
@@ -357,6 +359,8 @@ data class SpaceUiState(
     val feedbackMessage: String? = null,
     val feedbackIsError: Boolean = false,
     val dualUsability: SpaceUsability = SpaceUsability.Unknown,
+    /** Why the dual space cannot be used and its primary action, for the dual segment's empty / cached states. */
+    val dualUnavailable: SpaceUnavailable? = null,
     val mainCopyLostPackage: String? = null,
     // Dead-end escape offer: set when a restore left the clone suspended by a foreign suspender.
     val suspendRecovery: SuspendRecoveryPrompt? = null,
@@ -604,6 +608,7 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
             dual = views[DUAL_SPACE_ID]?.normal ?: if (usability == SpaceUsability.Usable) fallback else SpaceSegmentState.Unavailable,
             systemApps = views[DUAL_SPACE_ID]?.system ?: fallback,
             dualUsability = if (stateRepo.state.value is SpaceSnapshot.Loaded) usability else SpaceUsability.Unknown,
+            dualUnavailable = if (usability == SpaceUsability.Usable) null else currentSpaceUnavailable(getApplication()),
         )
     }
 

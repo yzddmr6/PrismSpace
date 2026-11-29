@@ -49,17 +49,9 @@
 
     <!-- SpaceScreen: empty states -->
     <string name="lz_space_empty_no_match">没有匹配的应用</string>
-    <string name="lz_space_empty_dual_locked">双开空间已锁定</string>
-    <string name="lz_space_empty_dual_suspended">双开空间已暂停</string>
-    <string name="lz_space_empty_dual_bridge">与双开空间的连接中断了</string>
-    <string name="lz_space_empty_dual_unknown">暂时无法确认双开空间的状态</string>
     <string name="lz_space_empty_dual_none">还没有分身</string>
     <string name="lz_space_empty_none">没有可显示的应用</string>
     <string name="lz_space_empty_no_match_hint">尝试其他搜索词</string>
-    <string name="lz_space_empty_dual_locked_hint">解锁后才能查看和打开分身。</string>
-    <string name="lz_space_empty_dual_suspended_hint">恢复后才能查看和打开分身。</string>
-    <string name="lz_space_empty_dual_bridge_hint">重新连接后才能查看和打开分身。</string>
-    <string name="lz_space_empty_dual_unknown_hint">稍后再试，或在搜索框右侧的菜单中点「刷新」。</string>
     <string name="lz_space_empty_dual_none_hint">到「主空间」点按一个应用，为它添加分身。</string>
     <string name="lz_space_empty_none_hint">调整筛选或搜索条件</string>
     <string name="lz_space_main_copy_lost_title">主空间应用已不存在</string>

@@ -87,6 +87,8 @@ import com.yzddmr6.prismspace.prism.compose.component.SuspendRecoveryDialog
 import com.yzddmr6.prismspace.prism.compose.nav.AppLaunchSignals
 import com.yzddmr6.prismspace.prism.compose.nav.SYSTEM_APP_PICKER_ORIGIN_SPACE
 import com.yzddmr6.prismspace.prism.compose.space.SpaceUsability
+import com.yzddmr6.prismspace.prism.compose.space.SpaceUnavailable
+import com.yzddmr6.prismspace.prism.compose.component.SpaceUnavailableNotice
 import com.yzddmr6.prismspace.prism.compose.space.spaceChips
 import com.yzddmr6.prismspace.prism.compose.theme.LocalPrismExtraColors
 import com.yzddmr6.prismspace.prism.compose.theme.PrismRadius
@@ -300,6 +302,11 @@ fun SpaceScreen() {
             }
             if (uiState.spaces.any { it.kind == PrismSpaceKind.Dual } && uiState.dualUsability != SpaceUsability.Usable &&
                 uiState.current is SpaceSegmentState.Content) {
+                // The dual list is a cached projection: say why it is not live and offer the way out.
+                val notice = uiState.dualUnavailable
+                if (uiState.segment == SpaceSegment.Dual && !systemAppsOpen && notice != null) {
+                    SpaceUnavailableNotice(notice, Modifier.padding(horizontal = PrismSpacing.Lg, vertical = PrismSpacing.Sm))
+                }
                 Text(stringResource(R.string.lz_space_cached_list), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = PrismSpacing.Lg))
@@ -320,6 +327,7 @@ fun SpaceScreen() {
                     selectedPkgs = uiState.selectedPkgs,
                     searchQuery = if (systemAppsOpen) systemSearchQuery else searchQuery,
                     dualUsability = uiState.dualUsability,
+                    dualUnavailable = uiState.dualUnavailable,
                     onToggleSelect = { vm.toggleSelect(it) },
                     onEnterMultiSelect = { vm.enterMultiSelect(it, entryDomainRows) },
                     onRowSelected = { selectedRow = it },
@@ -504,6 +512,7 @@ private fun AppListSection(
     selectedPkgs: Set<String>?,
     searchQuery: String,
     dualUsability: SpaceUsability,
+    dualUnavailable: SpaceUnavailable?,
     onToggleSelect: (String) -> Unit,
     onEnterMultiSelect: (String) -> Unit,
     onRowSelected: (SpaceRow) -> Unit,
@@ -526,6 +535,13 @@ private fun AppListSection(
         currentState is SpaceSegmentState.Loading -> {
             LoadingPlaceholder()
         }
+        // An unusable dual space is not "the list could not be read": its reason and primary action.
+        currentState is SpaceSegmentState.Unavailable && segment == SpaceSegment.Dual && !systemAppsMode &&
+            dualUsability != SpaceUsability.Usable && dualUnavailable != null -> {
+            Box(modifier = Modifier.fillMaxSize().padding(PrismSpacing.Xxl), contentAlignment = Alignment.Center) {
+                SpaceUnavailableNotice(dualUnavailable, centered = true)
+            }
+        }
         currentState is SpaceSegmentState.Unavailable -> {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
@@ -541,7 +557,7 @@ private fun AppListSection(
                 segment = segment,
                 hasQuery = searchQuery.isNotBlank(),
                 systemAppsMode = systemAppsMode,
-                dualUsability = dualUsability,
+                dualUnavailable = dualUnavailable.takeIf { dualUsability != SpaceUsability.Usable },
             )
         }
         else -> {
@@ -1234,7 +1250,7 @@ private fun EmptyPlaceholder(
     segment: SpaceSegment,
     hasQuery: Boolean,
     systemAppsMode: Boolean,
-    dualUsability: SpaceUsability,
+    dualUnavailable: SpaceUnavailable?,
 ) {
     Box(
         modifier = Modifier
@@ -1242,6 +1258,12 @@ private fun EmptyPlaceholder(
             .padding(PrismSpacing.Xxl),
         contentAlignment = Alignment.Center,
     ) {
+        // An unusable dual space: its reason and the state's primary action (resume, unlock,
+        // reconnect, continue creating, create), the same table as the Home button.
+        if (segment == SpaceSegment.Dual && !systemAppsMode && !hasQuery && dualUnavailable != null) {
+            SpaceUnavailableNotice(dualUnavailable, centered = true)
+            return@Box
+        }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             // A light icon makes the empty state feel considered rather than like a blank string
             // (search glyph when filtering; the apps-grid otherwise to nudge toward cloning).
@@ -1257,14 +1279,6 @@ private fun EmptyPlaceholder(
                     systemAppsMode && !hasQuery -> stringResource(R.string.lz_system_apps_empty_search_title)
                     systemAppsMode -> stringResource(R.string.lz_system_apps_empty_result_title)
                     hasQuery -> stringResource(R.string.lz_space_empty_no_match)
-                    segment == SpaceSegment.Dual &&
-                        dualUsability == SpaceUsability.LockedNeedsUnlock -> stringResource(R.string.lz_space_empty_dual_locked)
-                    segment == SpaceSegment.Dual &&
-                        dualUsability == SpaceUsability.Suspended -> stringResource(R.string.lz_space_empty_dual_suspended)
-                    segment == SpaceSegment.Dual &&
-                        dualUsability == SpaceUsability.BridgeNotReady -> stringResource(R.string.lz_space_empty_dual_bridge)
-                    segment == SpaceSegment.Dual &&
-                        dualUsability == SpaceUsability.Unknown -> stringResource(R.string.lz_space_empty_dual_unknown)
                     segment == SpaceSegment.Dual -> stringResource(R.string.lz_space_empty_dual_none)
                     else -> stringResource(R.string.lz_space_empty_none)
                 },
@@ -1277,14 +1291,6 @@ private fun EmptyPlaceholder(
                     systemAppsMode && !hasQuery -> stringResource(R.string.lz_system_apps_empty_search_hint)
                     systemAppsMode -> stringResource(R.string.lz_system_apps_empty_result_hint)
                     hasQuery -> stringResource(R.string.lz_space_empty_no_match_hint)
-                    segment == SpaceSegment.Dual &&
-                        dualUsability == SpaceUsability.LockedNeedsUnlock -> stringResource(R.string.lz_space_empty_dual_locked_hint)
-                    segment == SpaceSegment.Dual &&
-                        dualUsability == SpaceUsability.Suspended -> stringResource(R.string.lz_space_empty_dual_suspended_hint)
-                    segment == SpaceSegment.Dual &&
-                        dualUsability == SpaceUsability.BridgeNotReady -> stringResource(R.string.lz_space_empty_dual_bridge_hint)
-                    segment == SpaceSegment.Dual &&
-                        dualUsability == SpaceUsability.Unknown -> stringResource(R.string.lz_space_empty_dual_unknown_hint)
                     segment == SpaceSegment.Dual -> stringResource(R.string.lz_space_empty_dual_none_hint)
                     else -> stringResource(R.string.lz_space_empty_none_hint)
                 },

@@ -47,17 +47,9 @@
     <string name="lz_space_menu_show_system">顯示系統應用程式</string>
     <string name="lz_space_menu_refresh">重新整理</string>
     <string name="lz_space_empty_no_match">沒有相符的應用程式</string>
-    <string name="lz_space_empty_dual_locked">雙開空間已鎖定</string>
-    <string name="lz_space_empty_dual_suspended">雙開空間已暫停</string>
-    <string name="lz_space_empty_dual_bridge">與雙開空間的連線中斷了</string>
-    <string name="lz_space_empty_dual_unknown">暫時無法確認雙開空間的狀態</string>
     <string name="lz_space_empty_dual_none">還沒有分身</string>
     <string name="lz_space_empty_none">沒有可顯示的應用程式</string>
     <string name="lz_space_empty_no_match_hint">嘗試其他搜尋字詞</string>
-    <string name="lz_space_empty_dual_locked_hint">解鎖後才能查看和開啟分身。</string>
-    <string name="lz_space_empty_dual_suspended_hint">恢復後才能查看和開啟分身。</string>
-    <string name="lz_space_empty_dual_bridge_hint">重新連線後才能查看和開啟分身。</string>
-    <string name="lz_space_empty_dual_unknown_hint">稍後再試，或在搜尋框右側的選單中點「重新整理」。</string>
     <string name="lz_space_empty_dual_none_hint">到「主空間」點按一個應用程式，為它新增分身。</string>
     <string name="lz_space_empty_none_hint">調整篩選或搜尋條件</string>
 

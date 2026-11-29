@@ -87,8 +87,21 @@ private fun bridgeCauseSummary(cause: SpaceBridgeCause?): Int = when (cause) {
     null -> R.string.lz_set_reconnect_not_checked
 }
 
-/** Presentation of the 暂停所有分身 switch: driven by the real aggregated freeze state; when the
- *  space is locked or the bridge is down the switch is disabled with the state-specific reason. */
+/**
+ * Why an entry that needs the dual space is disabled, in the state's own words (locked, paused,
+ * disconnected, unreadable); null when the space is usable or absent (then the entry is not shown).
+ * The way out is the state's primary action, offered next to the reason.
+ */
+internal fun spaceDisabledReasonRes(usability: SpaceUsability): Int? = when (usability) {
+    SpaceUsability.LockedNeedsUnlock -> R.string.lz_set_suspend_disabled_locked
+    SpaceUsability.BridgeNotReady -> R.string.lz_set_suspend_disabled_bridge
+    SpaceUsability.Suspended -> R.string.lz_set_suspend_disabled_paused
+    SpaceUsability.Unknown -> R.string.lz_set_disabled_unknown
+    SpaceUsability.Usable, SpaceUsability.NotProvisioned -> null
+}
+
+/** Presentation of the 冻结全部分身 switch: driven by the real aggregated freeze state; when the
+ *  space cannot be used the switch is disabled with the state-specific reason. */
 internal data class SuspendSwitchPresentation(
     val enabled: Boolean,
     val summaryRes: Int,
@@ -101,11 +114,8 @@ internal fun suspendSwitchPresentation(
     if (usability != SpaceUsability.Usable) {
         return SuspendSwitchPresentation(
             enabled = false,
-            summaryRes = when (usability) {
-                SpaceUsability.LockedNeedsUnlock -> R.string.lz_set_suspend_disabled_locked
-                SpaceUsability.BridgeNotReady -> R.string.lz_set_suspend_disabled_bridge
-                else -> R.string.lz_set_suspend_state_unknown
-            },
+            // A paused space reads "resume it first", never "the freeze state cannot be confirmed".
+            summaryRes = spaceDisabledReasonRes(usability) ?: R.string.lz_set_suspend_state_unknown,
         )
     }
     return SuspendSwitchPresentation(
