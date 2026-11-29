@@ -10,8 +10,9 @@ sealed class CreateSpaceResult {
     object ManagedProfileLimitReached : CreateSpaceResult()
     object StateRefreshFailed : CreateSpaceResult()
     data class BlockedByState(val state: SpaceState) : CreateSpaceResult()
-    /** The profile exists but profile-side provisioning did not converge in time; kept, repairable. */
-    data class ConvergenceTimeout(val userId: Int) : CreateSpaceResult()
+    /** The profile exists and profile-side provisioning has not converged within the cap yet: still
+     *  in progress, never "incomplete" (the state flow shows when it is ready). */
+    data class ConvergencePending(val userId: Int) : CreateSpaceResult()
     /** [reason] is decided where the transaction failed; [detail] is its evidence (log only). */
     data class Failed(val reason: FailureReason, val detail: String?, val analyticsPhase: Int = 2) : CreateSpaceResult()
 }
@@ -28,7 +29,7 @@ sealed class SpaceCapProbe {
     object Unknown : SpaceCapProbe()
 }
 
-enum class RootSetupUiOutcome { Success, ExistingProfile, Error }
+enum class RootSetupUiOutcome { Success, Pending, ExistingProfile, Error }
 
 data class RootSetupPresentation(val outcome: RootSetupUiOutcome, val analyticsPhase: Int?)
 
@@ -40,7 +41,7 @@ object RootSetupResultMapping {
         is CreateSpaceResult.CapReached,
         CreateSpaceResult.ManagedProfileLimitReached,
         CreateSpaceResult.StateRefreshFailed -> RootSetupPresentation(RootSetupUiOutcome.Error, 1)
-        is CreateSpaceResult.ConvergenceTimeout -> RootSetupPresentation(RootSetupUiOutcome.Error, 2)
+        is CreateSpaceResult.ConvergencePending -> RootSetupPresentation(RootSetupUiOutcome.Pending, null)
         is CreateSpaceResult.Failed -> RootSetupPresentation(RootSetupUiOutcome.Error, result.analyticsPhase)
     }
 }

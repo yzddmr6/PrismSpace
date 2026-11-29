@@ -10,6 +10,7 @@ import androidx.activity.viewModels
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import com.yzddmr6.prismspace.analytics.DiagnosticLog
+import com.yzddmr6.prismspace.prism.compose.space.SPACE_CONVERGENCE_CAP_MS
 import com.yzddmr6.prismspace.prism.compose.space.SpaceSnapshot
 import com.yzddmr6.prismspace.prism.compose.space.SpaceStateRepository
 import com.yzddmr6.prismspace.setup.compose.PrismSetupScreen
@@ -61,7 +62,7 @@ class SetupActivity : ComponentActivity() {
             val repository = SpaceStateRepository(applicationContext)
             val refreshed = repository.refresh("setup_resumed_after_provisioning")
             DiagnosticLog.i(TAG, "setup resumed awaiting provisioning refreshed=$refreshed state=${repository.currentState()}")
-            val remaining = stateVm.convergenceRemaining(SystemClock.elapsedRealtime(), CONVERGENCE_TIMEOUT_MS)
+            val remaining = stateVm.convergenceRemaining(SystemClock.elapsedRealtime(), SPACE_CONVERGENCE_CAP_MS)
             when (setupConvergenceAction(repository.state.value, remaining)) {
                 SetupConvergenceAction.Finish -> {
                     SetupController.finishSuccessfulProvisioning(this@SetupActivity, stateVm, "healthy_state")
@@ -94,6 +95,5 @@ class SetupActivity : ComponentActivity() {
 
     private companion object {
         const val TAG = "Prism.SetupActivity"
-        const val CONVERGENCE_TIMEOUT_MS = 30_000L
     }
 }

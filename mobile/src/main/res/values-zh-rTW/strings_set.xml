@@ -77,6 +77,7 @@
     <string name="lz_set_checking_summary">正在讀取空間狀態…</string>
     <string name="lz_set_action_running">正在處理…</string>
     <string name="lz_space_action_healthy">雙開空間已可以使用</string>
+    <string name="lz_space_action_pending">雙開空間還在準備中，就緒後這裡會自動更新。</string>
     <string name="lz_space_created">雙開空間已建立</string>
     <string name="lz_set_leftover_title">遺留空間 · 使用者 %1$d</string>
     <string name="lz_set_leftover_hint">它占用了雙開空間的名額，不是正在使用的雙開空間。</string>
