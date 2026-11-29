@@ -220,17 +220,8 @@ run_local_gate() {
     timeout --kill-after=30s 1800s "$REPOSITORY_ROOT/gradlew" \
       -p "$REPOSITORY_ROOT" \
       --console=plain \
-      :mobile:testDebugUnitTest \
-      :shared:testDebugUnitTest \
-      :engine:testDebugUnitTest \
-      :installer:testDebugUnitTest \
-      :watcher:testDebugUnitTest \
-      :open:testDebugUnitTest \
-      :probe:testDebugUnitTest \
-      :assembly:assembleDebug \
-      :assembly:assembleDebugAndroidTest \
-      :assembly:assembleRelease \
-      :probe:assembleDebug
+      prismCheck \
+      :assembly:assembleDebugAndroidTest
   ) > "$RUN_DIR/local.stdout" 2> "$RUN_DIR/local.stderr" &
   ACTIVE_CHILD_PID=$!
   wait "$ACTIVE_CHILD_PID"
