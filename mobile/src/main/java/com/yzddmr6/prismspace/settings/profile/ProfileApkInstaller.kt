@@ -1,5 +1,11 @@
 package com.yzddmr6.prismspace.settings.profile
 
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.failure.failureDetail
+import com.yzddmr6.prismspace.failure.record
+import com.yzddmr6.prismspace.prism.failure.FailureCenter
+import com.yzddmr6.prismspace.prism.failure.openUnknownSourcesSettings
 import android.content.BroadcastReceiver
 import android.content.ContentUris
 import android.content.Context
@@ -40,6 +46,7 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 object ProfileApkInstaller {
 
+    private const val OPERATION = "install.session"
     private const val TAG = "Prism.PAI"
     private const val ACTION_RESULT = "com.yzddmr6.prismspace.action.PROFILE_INSTALL_RESULT"
     private const val EXTRA_BASE = "base"
@@ -94,19 +101,15 @@ object ProfileApkInstaller {
         // Cleared DISALLOW_INSTALL_UNKNOWN_SOURCES is necessary but not sufficient.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !appCtx.packageManager.canRequestPackageInstalls()) {
             DiagnosticLog.i(TAG, "profile apk install needs unknown-source permission pkg=$pkg")
-            runCatching {
-                context.startActivity(
-                    Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${appCtx.packageName}"))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
-            Toast.makeText(context, loc.getString(R.string.lz_pf_install_need_perm), Toast.LENGTH_LONG).show()
+            openUnknownSourcesSettings(context)
+            FailureCenter.report(context, Failure(FailureReason.UnknownSourcesNotAllowed, OPERATION, "pkg=$pkg"), subject = label)
             return
         }
         val safeBase = safeBases(label, pkg).first()
         val uris = copiedApkSet(appCtx, pkg, label)
         if (uris.isEmpty()) {
-            DiagnosticLog.w(TAG, "profile apk install has no copied apk set pkg=$pkg safeBase=$safeBase")
-            Toast.makeText(context, loc.getString(R.string.lz_pf_install_no_apk), Toast.LENGTH_LONG).show(); return
+            FailureCenter.report(context, Failure(FailureReason.SourceUnreadable, OPERATION, "pkg=$pkg safeBase=$safeBase no copied apk set"), subject = label)
+            return
         }
         registerResultReceiver(appCtx)
         val pending = PendingSession(uris)
@@ -140,8 +143,8 @@ object ProfileApkInstaller {
                 }
             } catch (e: Exception) {
                 sessions.remove(pkg)
-                DiagnosticLog.e(TAG, "session install failed for $pkg", e)
-                showToast(appCtx, loc.getString(R.string.lz_pf_install_failed, e.message ?: e.javaClass.simpleName))
+                // design D5: the copied set could not be streamed into the session.
+                FailureCenter.report(appCtx, Failure(FailureReason.SourceUnreadable, OPERATION, "pkg=$pkg session: " + e.failureDetail()), subject = label)
             }
         }.start()
     }
@@ -224,7 +227,10 @@ object ProfileApkInstaller {
                                     val sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, pending?.sessionId ?: -1)
                                     DiagnosticLog.i(TAG, "profile apk install confirm launched installer=$installer sessionId=$sessionId")
                                 }
-                                .onFailure { DiagnosticLog.e(TAG, "cannot launch install confirm", it) }
+                                .onFailure {
+                                    // issue #29: the confirmation page did not open; the user must see it.
+                                    FailureCenter.report(c, Failure(FailureReason.InstallerConfirmUnavailable, OPERATION, it.failureDetail()))
+                                }
                         }
                     }
                     PackageInstaller.STATUS_SUCCESS -> {
@@ -262,19 +268,21 @@ object ProfileApkInstaller {
                                 completeInstall(c, loc, packageName)
                             }
                             is ProfileInstallOutcome.Refused -> {
-                                DiagnosticLog.w(TAG, "profile apk install refused by system installer status=$status message=$msg elapsedMs=$elapsedMs installer=${pending?.installerLabel}")
+                                // Presented by the entry screen's refusal dialog; this is its one record.
+                                Failure(
+                                    FailureReason.InstallRejectedBySystem, OPERATION,
+                                    "pkg=$packageName status=$status message=$msg elapsedMs=$elapsedMs installer=${pending?.installerLabel}",
+                                ).record()
                                 refusedApk = apks.singleOrNull()
                                 refusedPackage = packageName
                                 outcomeState.value = outcome
                             }
                             is ProfileInstallOutcome.Cancelled -> {
-                                DiagnosticLog.i(TAG, "profile apk install verdict=UserCancelled pkg=$packageName elapsedMs=$elapsedMs")
-                                Toast.makeText(c, loc.getString(R.string.lz_pf_install_cancelled), Toast.LENGTH_LONG).show()
+                                FailureCenter.report(c, Failure(FailureReason.InstallCancelled, OPERATION, "pkg=$packageName elapsedMs=$elapsedMs"))
                             }
-                            is ProfileInstallOutcome.Failed -> {
-                                DiagnosticLog.w(TAG, "profile apk install failed status=$status message=$msg")
-                                outcomeState.value = outcome
-                            }
+                            is ProfileInstallOutcome.Failed -> FailureCenter.report(
+                                c, Failure(FailureReason.InstallRejectedBySystem, OPERATION, "pkg=$packageName status=$status message=${outcome.message}"),
+                            )
                         }
                     }
                 }
@@ -340,8 +348,7 @@ object ProfileApkInstaller {
         val uri = refusedApk
         val installerPkg = systemInstallerPackage(context)
         if (uri == null || installerPkg == null) {
-            DiagnosticLog.w(TAG, "profile apk install open with system installer unavailable pkg=$refusedPackage installer=$installerPkg hasApk=${uri != null}")
-            Toast.makeText(context, loc.getString(R.string.lz_pf_open_fail), Toast.LENGTH_LONG).show()
+            FailureCenter.report(context, Failure(FailureReason.InstallerConfirmUnavailable, OPERATION, "open with system installer: installer=$installerPkg hasApk=${uri != null}"))
             return
         }
         val view = Intent(Intent.ACTION_VIEW)
@@ -351,8 +358,7 @@ object ProfileApkInstaller {
         runCatching { context.startActivity(view) }
             .onSuccess { DiagnosticLog.i(TAG, "profile apk install open with system installer pkg=$refusedPackage installer=$installerPkg") }
             .onFailure {
-                DiagnosticLog.e(TAG, "profile apk install open with system installer failed pkg=$refusedPackage installer=$installerPkg", it)
-                Toast.makeText(context, loc.getString(R.string.lz_pf_open_fail), Toast.LENGTH_LONG).show()
+                FailureCenter.report(context, Failure(FailureReason.InstallerConfirmUnavailable, OPERATION, "open with system installer installer=$installerPkg " + it.failureDetail()))
             }
     }
 
@@ -364,9 +370,4 @@ object ProfileApkInstaller {
         )?.activityInfo?.packageName
     }.getOrNull()
 
-    private fun showToast(appCtx: Context, msg: String) {
-        android.os.Handler(android.os.Looper.getMainLooper()).post {
-            Toast.makeText(appCtx, msg, Toast.LENGTH_LONG).show()
-        }
-    }
 }

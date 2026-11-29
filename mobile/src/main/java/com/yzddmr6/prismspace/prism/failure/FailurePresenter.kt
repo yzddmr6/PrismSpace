@@ -127,3 +127,7 @@ internal fun actionLabel(action: FailureAction): Int? = when (action) {
     FailureAction.OpenShizuku -> R.string.fail_action_open_shizuku
     FailureAction.OpenSystemProfileSettings -> R.string.fail_action_open_system_profile_settings
 }
+
+/** The "what happened" sentence of [failure], for a disabled entry's inline explanation. */
+fun failureSentence(context: android.content.Context, failure: Failure?, subject: String? = null): String? =
+    failure?.let { presentFailure(it, subject, res = com.yzddmr6.prismspace.prism.compose.vm.prismResolver(context)).body }

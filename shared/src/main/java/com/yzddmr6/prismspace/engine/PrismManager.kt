@@ -12,6 +12,10 @@ import android.os.UserManager
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.getSystemService
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.failure.failureDetail
+import com.yzddmr6.prismspace.failure.record
 import com.yzddmr6.prismspace.util.Apps
 import com.yzddmr6.prismspace.util.*
 import com.yzddmr6.prismspace.util.Users.Companion.toId
@@ -84,21 +88,21 @@ object PrismManager {
         }
     }
 
+    /** A failed launch is returned with its one record already written (target user and exception). */
     @JvmStatic @OwnerUser fun launchApp(context: Context, pkg: String, profile: UserHandle): LaunchResult {
         val launcherApps = context.getSystemService<LauncherApps>()!!
+        fun failed(reason: FailureReason, detail: String) =
+            LaunchResult.Failed(Failure(reason, LAUNCH_OPERATION, "pkg=$pkg $detail", profile.toId()).record())
         try {
             val activities = launcherApps.getActivityList(pkg, profile)
-            if (activities.isNullOrEmpty())
-                return LaunchResult.AppMissing.also { Log.w(TAG, "Unable to launch $pkg in profile ${profile.toId()}") }
+            if (activities.isNullOrEmpty()) return failed(FailureReason.AppMissing, "no launcher activity")
             Log.i(TAG, "Launching $pkg in profile ${profile.toId()}...")
             launcherApps.startMainActivity(activities[0].componentName, profile, null, null)
             return LaunchResult.Ok }
         catch (e: SecurityException) {    // SecurityException: Cannot retrieve activities for unrelated profile 10
-            Log.e(TAG, "Error launching app: $pkg @ user $profile", e)
-            return LaunchResult.Denied }
+            return failed(FailureReason.LaunchDeniedBySystem, e.failureDetail()) }
         catch (e: RuntimeException) {
-            Log.e(TAG, "Error launching app: $pkg @ user $profile", e)
-            return LaunchResult.Unknown(e.message) }
+            return failed(FailureReason.LaunchFailed, e.failureDetail()) }
     }
 
     @JvmStatic fun getProfileIdsIncludingDisabled(context: Context): IntArray =

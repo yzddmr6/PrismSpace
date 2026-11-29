@@ -12,9 +12,8 @@ import com.yzddmr6.prismspace.bridge.OpenWriteSession
 import com.yzddmr6.prismspace.bridge.PublishedFileDto
 import com.yzddmr6.prismspace.bridge.RecordTransfer
 import com.yzddmr6.prismspace.bridge.TransferLedgerDto
-import com.yzddmr6.prismspace.prism.service.ProfileBridgeResult
+import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
 import com.yzddmr6.prismspace.prism.service.TransferSource
-import com.yzddmr6.prismspace.prism.service.asFailureResult
 import com.yzddmr6.prismspace.prism.service.runDestinationBridgeOperation
 import com.yzddmr6.prismspace.util.Users
 
@@ -35,19 +34,17 @@ internal class AndroidTransferPorts(private val context: Context) : TransferPort
         name: String,
         mime: String,
         relativePath: String,
-    ): ProfileBridgeResult<PendingWrite> {
-        val target = bridgeTargetFor(targetUserId) ?: return ProfileBridgeResult.SpaceMissing
+    ): ShuttleOutcome<PendingWrite> {
+        val target = bridgeTargetFor(targetUserId)
         return when (val result = runDestinationBridgeOperation(
             context,
-            TAG,
-            "xfer open target=$targetUserId",
             target,
             command = OpenWriteSession(store, name, mime, relativePath),
         )) {
-            is ProfileBridgeResult.Value -> ProfileBridgeResult.Value(
+            is ShuttleOutcome.Value -> ShuttleOutcome.Value(
                 result.value?.let { PendingWrite(it.uri, ParcelFileDescriptor.AutoCloseOutputStream(it.descriptor)) },
             )
-            else -> result.asFailureResult()
+            is ShuttleOutcome.Failed -> result
         }
     }
 
@@ -56,12 +53,10 @@ internal class AndroidTransferPorts(private val context: Context) : TransferPort
         store: BridgeFileStore,
         uri: String,
         dto: TransferLedgerDto,
-    ): ProfileBridgeResult<PublishedFileDto> {
-        val target = bridgeTargetFor(targetUserId) ?: return ProfileBridgeResult.SpaceMissing
+    ): ShuttleOutcome<PublishedFileDto> {
+        val target = bridgeTargetFor(targetUserId)
         return runDestinationBridgeOperation(
             context,
-            TAG,
-            "xfer finish target=$targetUserId",
             target,
             command = FinishWriteSession(store, uri, dto),
         )
@@ -72,8 +67,6 @@ internal class AndroidTransferPorts(private val context: Context) : TransferPort
         runCatching {
             runDestinationBridgeOperation(
                 context,
-                TAG,
-                "xfer abort target=$targetUserId",
                 target,
                 command = AbortWriteSession(store, uri, transferId),
             )
@@ -96,15 +89,10 @@ internal class AndroidTransferPorts(private val context: Context) : TransferPort
         val target = bridgeTargetFor(sourceUserId) ?: return false
         val result = runDestinationBridgeOperation(
             context,
-            TAG,
-            "xfer record-sent source=$sourceUserId",
             target,
             command = RecordTransfer(dto, contentUri),
         )
-        return result is ProfileBridgeResult.Value && result.value == true
+        return result is ShuttleOutcome.Value && result.value == true
     }
 
-    private companion object {
-        private const val TAG = "Prism.FileBridge"
-    }
 }

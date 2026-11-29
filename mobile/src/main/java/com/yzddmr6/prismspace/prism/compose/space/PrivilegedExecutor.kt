@@ -3,6 +3,7 @@ package com.yzddmr6.prismspace.prism.compose.space
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import com.yzddmr6.prismspace.analytics.DiagnosticLog
+import com.yzddmr6.prismspace.failure.FailureReason
 import com.yzddmr6.prismspace.prism.compose.vm.CapabilityRepository
 import com.yzddmr6.prismspace.prism.compose.vm.CapabilityRepositoryProvider
 import com.yzddmr6.prismspace.prism.compose.vm.PrismMode
@@ -30,7 +31,11 @@ sealed interface PrivilegedResolution {
     object NotApplicable : PrivilegedResolution
 
     data class Unavailable(val reason: Reason) : PrivilegedResolution {
-        enum class Reason { RootDenied, ShizukuNotRunning, ShizukuNotAuthorized }
+        enum class Reason(val failure: FailureReason) {
+            RootDenied(FailureReason.RootDenied),
+            ShizukuNotRunning(FailureReason.ShizukuNotRunning),
+            ShizukuNotAuthorized(FailureReason.ShizukuNotAuthorized),
+        }
     }
 }
 

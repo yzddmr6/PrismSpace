@@ -160,7 +160,7 @@ class UninstallQueueTest {
     }
 
     @Test fun failedReplyFromStubbedPortCountsAsUnconfirmedAndAdvances() {
-        val port = UninstallLaunchPort { UninstallLaunchReply.Failed("bridge_not_ready") }
+        val port = UninstallLaunchPort { UninstallLaunchReply.Failed(com.yzddmr6.prismspace.failure.Failure(com.yzddmr6.prismspace.failure.FailureReason.SpaceDisconnected, "bridge_not_ready")) }
         var state = UninstallQueueReducer.start(listOf(request("one"), request("two")))
 
         state = driveLaunch(state, port, mainCopyExists = true)
@@ -177,7 +177,7 @@ class UninstallQueueTest {
 
         state = driveLaunch(
             state,
-            UninstallLaunchPort { UninstallLaunchReply.Failed("x") },
+            UninstallLaunchPort { UninstallLaunchReply.Failed(com.yzddmr6.prismspace.failure.Failure(com.yzddmr6.prismspace.failure.FailureReason.SpaceDisconnected, "x")) },
             mainCopyExists = false,
         )
 
@@ -186,7 +186,7 @@ class UninstallQueueTest {
 
     @Test fun stubbedPortDrivesSerialQueueToCompletion() {
         val replies = ArrayDeque<UninstallLaunchReply>(
-            listOf(UninstallLaunchReply.Launched, UninstallLaunchReply.Failed("profile_down")),
+            listOf(UninstallLaunchReply.Launched, UninstallLaunchReply.Failed(com.yzddmr6.prismspace.failure.Failure(com.yzddmr6.prismspace.failure.FailureReason.SpaceDisconnected, "profile_down"))),
         )
         val port = UninstallLaunchPort { replies.removeFirst() }
         var state = UninstallQueueReducer.start(listOf(request("one"), request("two")))
@@ -218,16 +218,16 @@ class UninstallQueueTest {
         state = UninstallQueueReducer.observed(state, true, true, UNINSTALL_CANCEL_GRACE_MS)
         state = UninstallQueueReducer.launchFailed(state, true)
 
-        val fb = uninstallAbortFeedback(state, 1, "请先在设置中修复双开空间连接，然后再卸载分身")
+        val fb = uninstallAbortFeedback(state, 1)
 
-        assertEquals("卸载已停止：已卸载 1 个，未卸载 1 个，未能确认 1 个，3 个未执行。请先在设置中修复双开空间连接，然后再卸载分身", fb.message)
+        assertEquals("卸载已停止：已卸载 1 个，未卸载 1 个，未能确认 1 个，3 个未执行。", fb.message)
         assertTrue(fb.isError)
     }
 
     @Test fun abortBeforeFirstLaunchDoesNotClaimAnyRemoval() {
         val state = UninstallQueueReducer.start(listOf(request("one"), request("two")))
-        val fb = uninstallAbortFeedback(state, 0, "请先恢复双开空间")
-        assertEquals("卸载已停止：已卸载 0 个，未卸载 0 个，未能确认 0 个，2 个未执行。请先恢复双开空间", fb.message)
+        val fb = uninstallAbortFeedback(state, 0)
+        assertEquals("卸载已停止：已卸载 0 个，未卸载 0 个，未能确认 0 个，2 个未执行。", fb.message)
     }
 
     /** Mirrors the production mapping in SpaceViewModel.driveUninstallLaunch: a launched reply

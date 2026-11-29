@@ -57,7 +57,8 @@ class SpaceBridgeHealthStoreTest {
             unlocked = true,
             forwardGrant = available,
             backwardGrant = available,
-            ping = if (available) ShuttleOutcome.Value(true) else ShuttleOutcome.NotReady(
+            ping = if (available) ShuttleOutcome.Value(true) else ShuttleOutcome.Failed(
+                com.yzddmr6.prismspace.failure.Failure(com.yzddmr6.prismspace.failure.FailureReason.SpaceDisconnected, "profile.ping"),
                 com.yzddmr6.prismspace.shuttle.ShuttleNotReadyCause.PermissionDenied,
             ),
         )

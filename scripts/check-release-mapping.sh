@@ -7,7 +7,7 @@
 #
 # Exits non-zero when:
 #   1. the mapping file is missing or empty;
-#   2. BridgeExecutionException is not mapped to itself;
+#   2. PrismFailureException is not mapped to itself;
 #   3. RENAMED: a non-synthetic com.yzddmr6.prismspace.* class maps to a different
 #      real class name;
 #   4. MERGED: a non-synthetic com.yzddmr6.prismspace.* class maps to
@@ -93,7 +93,7 @@ if [ ! -s "$mapping" ]; then
     exit 1
 fi
 
-anchor='com.yzddmr6.prismspace.bridge.BridgeExecutionException -> com.yzddmr6.prismspace.bridge.BridgeExecutionException:'
+anchor='com.yzddmr6.prismspace.failure.PrismFailureException -> com.yzddmr6.prismspace.failure.PrismFailureException:'
 
 # Pass 1 collects class lines; pass 2 finds effective outermost frames.
 result="$(awk '

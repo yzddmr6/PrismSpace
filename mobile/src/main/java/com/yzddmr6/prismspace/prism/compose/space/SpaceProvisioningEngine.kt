@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.pm.LauncherApps
 import android.os.SystemClock
 import com.yzddmr6.prismspace.analytics.DiagnosticLog
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.failure.failureDetail
 import com.yzddmr6.prismspace.util.DeviceAdmins
 import com.yzddmr6.prismspace.util.Hacks
 import com.yzddmr6.prismspace.util.Modules
@@ -76,9 +79,8 @@ object SpaceProvisioningEngine {
         val output = try {
             runDetachedProvisioningTransaction(shell, command)
         } catch (e: RuntimeException) {
-            DiagnosticLog.e(TAG, "privileged provisioning shell failed transport=${shell.name}", e)
             SpaceProvisioningTracker.clear()
-            return@withContext CreateSpaceResult.Failed(e.message, analyticsPhase = 2)
+            return@withContext CreateSpaceResult.Failed(FailureReason.Unexpected, "transport=${shell.name} shell failed: " + e.failureDetail(), analyticsPhase = 2)
         }
         val create = parsePmCreateOutput(output)
         when (create) {
@@ -94,7 +96,7 @@ object SpaceProvisioningEngine {
             }
             is PmCreateOutcome.Failed -> {
                 SpaceProvisioningTracker.clear()
-                return@withContext CreateSpaceResult.Failed(create.reason, analyticsPhase = 1)
+                return@withContext CreateSpaceResult.Failed(FailureReason.ProvisioningRefusedBySystem, "transport=${shell.name} pm create: ${create.reason}", analyticsPhase = 1)
             }
             is PmCreateOutcome.Created -> Unit
         }
@@ -102,8 +104,7 @@ object SpaceProvisioningEngine {
         if (!provisioningCompleted(output, pid)) {
             SpaceProvisioningTracker.clear()
             val reason = provisioningFailure(output) ?: "provisioning transaction incomplete"
-            DiagnosticLog.w(TAG, "privileged create incomplete user=$pid transport=${shell.name} reason=$reason")
-            return@withContext CreateSpaceResult.Failed(reason, analyticsPhase = 2)
+            return@withContext CreateSpaceResult.Failed(FailureReason.SpaceIncomplete, "user=$pid transport=${shell.name} $reason", analyticsPhase = 2)
         }
         // The privileged path never runs the system provisioning flow, so no provisioning
         // broadcast is guaranteed (HyperOS 1 evidence). Drive profile-side convergence through
@@ -140,8 +141,10 @@ object SpaceProvisioningEngine {
     suspend fun deleteSpace(context: Context, space: PrismSpace, shell: PrivilegedShell): DeleteSpaceResult = withContext(Dispatchers.IO) {
         val output = shell.run(buildVerifiedRootRemovalCommand(space.userId, Modules.MODULE_ENGINE))
         if (rootRemovalOwnerMismatch(output)) {
-            DiagnosticLog.w(TAG, "privileged delete refused: owner mismatch user=${space.userId} transport=${shell.name}")
-            return@withContext DeleteSpaceResult.ManualRemovalRequired("PrismSpace is not profile owner")
+            return@withContext DeleteSpaceResult.Failed(
+                Failure(FailureReason.DeleteNeedsSystemSettings, DELETE_OPERATION, "route=privileged transport=${shell.name} owner mismatch", space.userId),
+                routeToSystemRemoval = true,
+            )
         }
         when (val r = parsePmRemoveOutput(output)) {
             PmRemoveOutcome.Removed -> {
@@ -150,8 +153,10 @@ object SpaceProvisioningEngine {
                 DeleteSpaceResult.Success
             }
             is PmRemoveOutcome.Failed -> {
-                DiagnosticLog.w(TAG, "privileged delete failed user=${space.userId} transport=${shell.name} reason=${r.reason}")
-                DeleteSpaceResult.Failed(r.reason)
+                DeleteSpaceResult.Failed(
+                    Failure(FailureReason.DeleteNeedsSystemSettings, DELETE_OPERATION, "route=privileged transport=${shell.name} pm remove: ${r.reason}", space.userId),
+                    routeToSystemRemoval = false,
+                )
             }
         }
     }
@@ -189,6 +194,8 @@ object SpaceProvisioningEngine {
     }
 
     private const val TAG = "Prism.SpaceProvision"
+    const val DELETE_OPERATION = "space.delete"
+    const val CREATE_OPERATION = "space.create"
     private const val ROOT_TRANSACTION_OUTPUT_PATH = "/data/local/tmp/prism-provisioning-transaction.log"
     private const val ROOT_TRANSACTION_TIMEOUT_MS = 120_000L
     private const val ROOT_TRANSACTION_POLL_MS = 200L

@@ -1,75 +1,41 @@
 package com.yzddmr6.prismspace.prism.service
 
-import com.yzddmr6.prismspace.shuttle.ShuttleNotReadyCause
-import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
-import com.yzddmr6.prismspace.mobile.R
+import com.yzddmr6.prismspace.failure.Attribution
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureAction
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.prism.compose.vm.testZhResolver
+import com.yzddmr6.prismspace.prism.failure.presentFailure
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
+/**
+ * spec profile-bridge: a served handler failure and an unavailable bridge stay two kinds, and
+ * neither shows a class name.
+ */
 class ProfileBridgeOperationTest {
 
-    @Test fun valueNullRemainsSuccessfulResult() {
-        val result = ProfileBridgeResult.from(ShuttleOutcome.Value<String>(null))
+    private val served = Failure(FailureReason.Unexpected, "app.set_frozen", "java.lang.IllegalStateException: boom | at x(Y.kt:1)")
+    private val disconnected = Failure(FailureReason.SpaceDisconnected, "app.set_frozen", "cause=PermissionDenied")
 
-        assertTrue(result is ProfileBridgeResult.Value)
-        assertNull((result as ProfileBridgeResult.Value).value)
+    @Test fun handlerFailureIsUnexpectedAndShowsNoClassName() {
+        val shown = presentFailure(served, res = testZhResolver)
+        assertEquals("unexpected", shown.code)
+        assertEquals(Attribution.AppDefect, served.reason.attribution)
+        assertFalse(listOf(shown.title, shown.body).any { it.contains("IllegalStateException") })
     }
 
-    @Test fun notReadyKeepsSpecificCause() {
-        val result = ProfileBridgeResult.from(
-            ShuttleOutcome.NotReady(ShuttleNotReadyCause.UnknownAuthority)
-        )
-
-        assertEquals(
-            ProfileBridgeResult.BridgeNotReady(ShuttleNotReadyCause.UnknownAuthority),
-            result,
-        )
+    @Test fun handlerFailureNeverAsksToReconnect() {
+        val shown = presentFailure(served, res = testZhResolver)
+        assertEquals(FailureAction.ExportDiagnostics, shown.action)
+        assertFalse(shown.body.contains("恢复连接") || shown.body.contains("重新连接"))
     }
 
-    @Test fun timedOutIsDistinctFromBridgeNotReady() {
-        assertSame(ProfileBridgeResult.TimedOut, ProfileBridgeResult.from(ShuttleOutcome.TimedOut))
-    }
-
-    @Test fun skippedProfileLifecycleBecomesSpaceInactive() {
-        val result = ProfileBridgeResult.from(ShuttleOutcome.Skipped("profile_quiet_mode"))
-
-        assertEquals(ProfileBridgeResult.SpaceInactive("profile_quiet_mode"), result)
-        assertEquals(FileTransferFailureReason.SpaceInactive, result.failureReason())
-    }
-
-    @Test fun failedCarriesThrowable() {
-        val error = IllegalStateException("boom")
-        val result = ProfileBridgeResult.from(ShuttleOutcome.Failed(error))
-
-        assertTrue(result is ProfileBridgeResult.Failed)
-        assertSame(error, (result as ProfileBridgeResult.Failed).error)
-    }
-
-    @Test fun internalFailureUsesDifferentMessageFromBridgeRepair() {
-        val failed = profileBridgeFailureMessageSpec(ProfileBridgeResult.Failed(IllegalStateException("boom")))
-        val notReady = profileBridgeFailureMessageSpec(
-            ProfileBridgeResult.BridgeNotReady(ShuttleNotReadyCause.PermissionDenied)
-        )
-
-        assertEquals(R.string.fb_space_internal_operation_failed, failed?.resourceId)
-        assertEquals("IllegalStateException", failed?.argument)
-        assertEquals(R.string.fb_space_bridge_repair_needed, notReady?.resourceId)
-    }
-
-    @Test fun everyNonValueFailureHasAnExplicitMessageMapping() {
-        val failures = listOf(
-            ProfileBridgeResult.SpaceMissing,
-            ProfileBridgeResult.SpaceInactive("quiet"),
-            ProfileBridgeResult.BridgeNotReady(ShuttleNotReadyCause.UnknownAuthority),
-            ProfileBridgeResult.TimedOut,
-            ProfileBridgeResult.Failed(IllegalArgumentException()),
-        )
-
-        failures.forEach { assertNotNull(profileBridgeFailureMessageSpec(it)) }
-        assertNull(profileBridgeFailureMessageSpec(ProfileBridgeResult.Value(Unit)))
+    @Test fun unavailableBridgeLeadsToTheRecoveryFlow() {
+        val shown = presentFailure(disconnected, res = testZhResolver)
+        assertEquals(FailureAction.ReconnectSpace, shown.action)
+        assertNotEquals(presentFailure(served, res = testZhResolver).body, shown.body)
     }
 }

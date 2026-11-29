@@ -1,9 +1,6 @@
 package com.yzddmr6.prismspace.prism.compose.vm
 
 import com.yzddmr6.prismspace.mobile.R
-import com.yzddmr6.prismspace.engine.LaunchResult
-import com.yzddmr6.prismspace.prism.compose.space.CreateSpaceResult
-import com.yzddmr6.prismspace.prism.compose.space.DeleteSpaceResult
 import com.yzddmr6.prismspace.prism.model.PrismSettingsModeState
 import org.w3c.dom.Element
 import java.io.File
@@ -45,8 +42,8 @@ fun batchActionFeedback(action: BatchAction, succeeded: Int, failed: Int) =
     batchActionFeedback(action, succeeded, failed, testZhResolver)
 internal fun uninstallQueueFeedback(summary: UninstallSummary, uninstallSkipped: Int = 0) =
     uninstallQueueFeedback(summary, uninstallSkipped, testZhResolver)
-internal fun uninstallAbortFeedback(queue: UninstallQueueState, skipped: Int, guidance: String) =
-    uninstallAbortFeedback(queue, skipped, guidance, testZhResolver)
+internal fun uninstallAbortFeedback(queue: UninstallQueueState, skipped: Int) =
+    uninstallAbortFeedback(queue, skipped, testZhResolver)
 internal fun batchCloneFeedback(counts: BatchCloneCounts) = batchCloneFeedback(counts, testZhResolver)
 internal fun mapRows(inputs: List<SpaceAppInput>) = mapRows(inputs, testZhResolver)
 internal fun mapSettingsUiModel(
@@ -63,7 +60,4 @@ internal fun mapSettingsUiModel(
     selectedMode,
     testZhResolver,
 )
-fun provisioningFeedback(result: CreateSpaceResult) = provisioningFeedback(result, testZhResolver)
-fun provisioningFeedback(result: DeleteSpaceResult) = provisioningFeedback(result, testZhResolver)
-fun specificRootSetupFailure(result: CreateSpaceResult) = specificRootSetupFailure(result, testZhResolver)
-fun launchFeedback(result: LaunchResult, appLabel: String) = launchFeedback(result, appLabel, testZhResolver)
+

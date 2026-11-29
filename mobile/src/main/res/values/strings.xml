@@ -63,34 +63,20 @@
 
 
 
-    <string name="dialog_title_warning">WARNING</string>
     <string name="dialog_reactivate_message">PrismSpace was unexpectedly deactivated, please grant the Device Admin permission to re-activate.</string>
     <string name="dialog_cannot_destroy_message">To remove the whole PrismSpace space, please open system \"Settings - Accounts\" and select \"Remove work profile\".</string>
     <string name="dialog_critical_app_kept_available">This system component is kept available by PrismSpace so that installation, file and settings flows keep working. It cannot be paused.</string>
-    <string name="dialog_space_setup_failed">Sorry, something went wrong in PrismSpace setup. (stage %1$d)</string>
-    <string name="dialog_root_setup_profile_exists">A PrismSpace clone space already exists on this device. To create it again, first remove the existing one from the main space, then try setup again.</string>
-    <string name="dialog_shizuku_permission_denied">Shizuku permission was not granted, so the privileged setup cannot continue. Tap again and choose Allow, or install and start Shizuku / Sui first.</string>
 
 
     <string name="toast_enable_disabled_system_app">Please re-enable this clone.</string>
 
     <string name="toast_successfully_cloned">%1$s is successfully cloned.</string>
-    <string name="toast_cannot_clone">Sorry, unable to clone %1$s.</string>
-    <string name="toast_clone_root_unavailable">Root access is required for automatic cloning. Enable Root in Settings, or use Shizuku / Play / file methods instead.</string>
     <string name="toast_clone_file_sync_transferring">Transferring the installer to the dual space…</string>
     <string name="toast_clone_file_sync_fallback">%1$s is not currently ready. Using Normal mode to prepare the installer instead…</string>
-    <string name="toast_shortcut_failed">Failed to create the shortcut</string>
-    <string name="toast_error_freeze_failure">Failed to freeze</string>
-    <string name="toast_error_unfreeze_failure">Failed to unfreeze</string>
-    <string name="toast_error_freezing_active_admin">Cannot freeze active device-admin</string>
-    <string name="toast_app_launch_failure">Failed to launch %s</string>
     <string name="prompt_activating_space">Activating PrismSpace…</string>
-    <string name="prompt_activate_space_first">Please activate PrismSpace first.</string>
-    <string name="prompt_invalid_shortcut">Invalid shortcut, please recreate.</string>
 
     <!-- General words -->
     <string name="open_settings">Open Settings</string>
-    <string name="prompt_space_not_ready">PrismSpace is not ready. Open Settings and check setup status or permission mode.</string>
 
     <!-- Settings -->
 

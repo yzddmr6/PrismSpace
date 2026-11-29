@@ -13,9 +13,10 @@ import android.util.Log
 import com.yzddmr6.prismspace.bridge.BridgeCommand
 import com.yzddmr6.prismspace.bridge.Bridge
 import com.yzddmr6.prismspace.bridge.BridgeDispatcher
-import com.yzddmr6.prismspace.bridge.BridgeErrorCategory
-import com.yzddmr6.prismspace.bridge.BridgeExecutionException
 import com.yzddmr6.prismspace.bridge.BridgeLockPolicy
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.failure.failureDetail
 import com.yzddmr6.prismspace.bridge.BridgeTargets
 import com.yzddmr6.prismspace.bridge.BridgePorts
 import com.yzddmr6.prismspace.bridge.BridgeWire
@@ -34,68 +35,49 @@ class ShuttleProvider: ContentProvider() {
 
 	companion object {
 
+		/**
+		 * The single pre-call gate and the call. Failures are returned, not logged: [Bridge] gives
+		 * every failure its one record. A served failure keeps the reason its handler gave — a
+		 * locked serving user answers `space_locked` like the gate would.
+		 */
 		fun <R> call(context: Context, target: UserHandle, command: BridgeCommand<R>): ShuttleOutcome<R> {
 			val targetUser = target.toId()
-			if (isTargetUnavailable(context, target)) {
-				DiagnosticLog.i(
-					TAG,
-					"Bridge call skipped operation=${command.id} targetUser=$targetUser cause=$PROFILE_UNAVAILABLE",
-				)
-				return ShuttleOutcome.Skipped(PROFILE_UNAVAILABLE)
+			unavailableReason(context, target)?.let { reason ->
+				return ShuttleOutcome.Failed(Failure(reason, command.id, "gate"))
 			}
-			if (!isReady(context, target)) {
-				DiagnosticLog.w(
-					TAG,
-					"Bridge call skipped operation=${command.id} targetUser=$targetUser cause=${ShuttleNotReadyCause.PermissionDenied}",
-				)
-				return ShuttleOutcome.NotReady(ShuttleNotReadyCause.PermissionDenied)
-			}
+			if (!isReady(context, target)) return ShuttleOutcome.Failed(
+				Failure(FailureReason.SpaceDisconnected, command.id, "gate: forward grant missing"),
+				ShuttleNotReadyCause.PermissionDenied,
+			)
 			val uri = buildCrossProfileUri(targetUser)
 			return try {
-				val response = callWithTransientRetry(context, uri, command)
-				ShuttleOutcome.Value(BridgeWire.decode(command, response))
+				BridgeWire.decode(command, callWithTransientRetry(context, uri, command))
 			} catch (error: RuntimeException) {
-				if (error is BridgeExecutionException && error.bridgeError.category == BridgeErrorCategory.UserLocked) {
-					// The serving side found its user credential-locked: the same availability
-					// boundary the pre-call gate classifies, observed from the other side.
-					DiagnosticLog.i(
-						TAG,
-						"Bridge call skipped operation=${command.id} targetUser=$targetUser cause=$PROFILE_UNAVAILABLE servingUserLocked=true",
-					)
-					return ShuttleOutcome.Skipped(PROFILE_UNAVAILABLE)
-				}
 				val permissionGranted = isReady(context, target)
 				val cause = classifyShuttleNotReadyCause(error, permissionGranted)
-				if (cause != null) {
-					DiagnosticLog.w(
-						TAG,
-						"Bridge call failed operation=${command.id} targetUser=$targetUser " +
-							"exception=${error.javaClass.name} cause=$cause permissionGranted=$permissionGranted",
-						error,
-					)
-					ShuttleOutcome.NotReady(cause)
-				} else {
-					DiagnosticLog.w(
-						TAG,
-						"Bridge execution failed operation=${command.id} targetUser=$targetUser exception=${error.javaClass.name}",
-						error,
-					)
-					ShuttleOutcome.Failed(error)
-				}
+				if (cause != null) ShuttleOutcome.Failed(
+					Failure(
+						FailureReason.SpaceDisconnected,
+						command.id,
+						"cause=$cause permissionGranted=$permissionGranted " + error.failureDetail(),
+					),
+					cause,
+				)
+				else ShuttleOutcome.Failed(Failure(FailureReason.Unexpected, command.id, error.failureDetail()))
 			}
 		}
 
 		/** A stopped, quiet or locked target cannot serve the provider; calling it only produces
 		 *  `Unknown authority` noise. Unreadable facts never block the call (the call classifies). */
-		private fun isTargetUnavailable(context: Context, target: UserHandle): Boolean {
+		private fun unavailableReason(context: Context, target: UserHandle): FailureReason? {
 			val isCurrent = target == Users.current()
-			if (isCurrent) return false
+			if (isCurrent) return null
 			val running = runCatching { Users.isProfileRunning(context, target) }.getOrDefault(true)
 			val quiet = runCatching { Users.isProfileQuietModeEnabled(context, target) }.getOrDefault(false)
 			val unlocked = runCatching {
 				context.getSystemService(UserManager::class.java)?.isUserUnlocked(target) ?: true
 			}.getOrDefault(true)
-			return shouldSkipForAvailability(isCurrent, running, quiet, unlocked)
+			return availabilityFailureReason(isCurrent, running, quiet, unlocked)
 		}
 
 		private fun isReady(c: Context, profile: UserHandle) = c.isPermissionGranted(buildCrossProfileUri(profile.toId()))
@@ -169,14 +151,17 @@ class ShuttleProvider: ContentProvider() {
 				val packageSuspended = profilePackageInfo?.let {
 					(it.flags and ApplicationInfo.FLAG_SUSPENDED) != 0
 				}
+				// Environment facts decide without a call; they are state, recorded by the health line.
+				fun notCalled(reason: FailureReason, fact: String, notReady: ShuttleNotReadyCause? = null) =
+					ShuttleOutcome.Failed(Failure(reason, Ping.id, fact, profile.toId()), notReady)
 				val ping = when {
-					quietMode -> ShuttleOutcome.Skipped("profile_quiet_mode")
-					!running -> ShuttleOutcome.Skipped("profile_not_running")
-					!unlocked -> ShuttleOutcome.Skipped("profile_locked")
-					!forwardGrant -> ShuttleOutcome.NotReady(ShuttleNotReadyCause.PermissionDenied)
+					quietMode -> notCalled(FailureReason.SpacePaused, "quiet_mode")
+					!running -> notCalled(FailureReason.SpacePaused, "not_running")
+					!unlocked -> notCalled(FailureReason.SpaceLocked, "locked")
+					!forwardGrant -> notCalled(FailureReason.SpaceDisconnected, "forward_grant_missing", ShuttleNotReadyCause.PermissionDenied)
 					else -> BridgeTargets.profile(profile.toId())
 						?.let { com.yzddmr6.prismspace.bridge.Bridge.inProfile(context, it).execute(Ping, timeoutMs) }
-						?: ShuttleOutcome.Skipped("profile_missing")
+						?: notCalled(FailureReason.SpaceMissing, "unmanaged_profile")
 				}
 				return ShuttleHealth(
 					profile.toId(),
@@ -267,7 +252,6 @@ class ShuttleProvider: ContentProvider() {
 		fun buildCrossProfileUri(profileId: Int = Users.currentId()): Uri = Uri.parse("$SCHEME_CONTENT://$profileId@$AUTHORITY")
 
 		private const val AUTHORITY = "com.yzddmr6.prismspace.shuttle"
-		const val PROFILE_UNAVAILABLE = "profile_unavailable"
 		const val CONTENT_URI = "$SCHEME_CONTENT://$AUTHORITY"
 		private const val SHUTTLE_HEALTH_TIMEOUT_MS = 1_500L
 		private const val BRIDGE_CALL_MAX_ATTEMPTS = 3

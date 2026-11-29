@@ -4,8 +4,16 @@ import android.content.Context
 import android.os.UserManager
 import com.yzddmr6.prismspace.analytics.DiagnosticLog
 import com.yzddmr6.prismspace.bridge.ProfileWipe
-import com.yzddmr6.prismspace.prism.service.ProfileBridgeResult
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.failure.LadderOutcome
+import com.yzddmr6.prismspace.failure.Route
+import com.yzddmr6.prismspace.failure.RouteResult
+import com.yzddmr6.prismspace.failure.failureDetail
+import com.yzddmr6.prismspace.failure.runLadder
+import com.yzddmr6.prismspace.prism.compose.space.SpaceProvisioningEngine.DELETE_OPERATION
 import com.yzddmr6.prismspace.prism.service.ProfileRecoveryService
+import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
 import com.yzddmr6.prismspace.util.UserHandles
 import com.yzddmr6.prismspace.util.Users
 import com.yzddmr6.prismspace.util.Users.Companion.toId
@@ -23,48 +31,46 @@ object SpaceDeletionCoordinator {
     ): DeleteSpaceResult =
         withContext(Dispatchers.IO) {
             val currentUserId = Users.currentId()
-            if (currentUserId == space.userId) return@withContext deleteCurrentProfile(context)
-
-            val freshState = SpaceStateRepository(context).preflightDelete()
-            val facts = deletionFacts(currentUserId, space.userId, freshState)
-            // The user just confirmed a deletion: resolve the channel live (may prompt) — but only
-            // once Self/ownership allow any privileged route at all.
-            val resolution = if (deletionResolvesPrivilege(facts)) executor.resolve(ChannelSource.SelectedMode)
-                else PrivilegedResolution.NotApplicable
-            val route = deletionRoute(facts, resolution)
-            DiagnosticLog.i(TAG, "delete route user=${space.userId} owned=${facts.ownedByPrism} bridgeHealthy=${facts.bridgeHealthy} route=$route")
-            when (route) {
-                SpaceDeletionRoute.Self -> deleteCurrentProfile(context)
-                is SpaceDeletionRoute.Privileged -> SpaceProvisioningEngine.deleteSpace(context, space, route.shell)
-                SpaceDeletionRoute.Bridge -> deleteViaBridge(context, space)
-                is SpaceDeletionRoute.Refuse -> DeleteSpaceResult.ManualRemovalRequired(route.reason.message)
-            }
+            // Self-deletion needs no fresh facts; everything else decides on a fresh preflight.
+            val facts = if (currentUserId == space.userId) SpaceDeletionFacts(currentUserId, space.userId, ownedByPrism = true, bridgeHealthy = false)
+                else deletionFacts(currentUserId, space.userId, SpaceStateRepository(context).preflightDelete())
+            deleteSpace(
+                facts,
+                DeletionRoutes(
+                    // The user just confirmed a deletion: the selected mode's channel is resolved live
+                    // (may prompt), and only once self/ownership allow a privileged route at all.
+                    resolve = { executor.resolve(ChannelSource.SelectedMode) },
+                    self = { deleteCurrentProfile(context) },
+                    privileged = { shell -> SpaceProvisioningEngine.deleteSpace(context, space, shell) },
+                    bridge = { deleteViaBridge(context, space) },
+                ),
+                log = { DiagnosticLog.i(TAG, it) },
+            )
         }
 
     private suspend fun deleteViaBridge(context: Context, space: PrismSpace): DeleteSpaceResult {
         val profile = UserHandles.of(space.userId)
-        val health = runCatching { BridgeHealthRepository(context).refreshHealth(profile) }
-            .onFailure { DiagnosticLog.w(TAG, "bridge check before delete failed user=${space.userId}", it) }
-            .getOrNull()
-        if (health?.available != true) {
-            return DeleteSpaceResult.ManualRemovalRequired("cross-profile bridge unavailable")
-        }
+        fun manual(detail: String, reason: FailureReason = FailureReason.DeleteNeedsSystemSettings) =
+            DeleteSpaceResult.Failed(Failure(reason, DELETE_OPERATION, "route=bridge $detail", space.userId), routeToSystemRemoval = true)
+        val health = runCatching { BridgeHealthRepository(context).refreshHealth(profile) }.getOrNull()
+        if (health?.available != true) return manual("bridge check: ${health?.ping?.diagnosticValue() ?: "failed"}", FailureReason.SpaceDisconnected)
         val request = ProfileRecoveryService.remove(context, profile)
-        if (request is ProfileBridgeResult.Value && request.value != true) {
-            return DeleteSpaceResult.ManualRemovalRequired("PrismSpace is not profile owner")
-        }
+        if (request is ShuttleOutcome.Value && request.value != true) return manual("not profile owner")
         // wipeData() removes the profile asynchronously and may kill the remote process before the
         // bridge can return. Confirm the parent-side user list instead of trusting dispatch/IPC.
         return if (awaitProfileRemoval(context, space.userId)) DeleteSpaceResult.Success
-        else DeleteSpaceResult.ManualRemovalRequired("profile removal not confirmed (${request.javaClass.simpleName})")
+        else manual("removal not confirmed (${request.diagnosticValue()})")
     }
 
     /** Direct profile-side route used by the legacy confirmation Activity. */
     @JvmStatic fun deleteCurrentProfile(context: Context): DeleteSpaceResult = try {
         if (ProfileWipe.wipeSelf(context)) DeleteSpaceResult.Success
-        else DeleteSpaceResult.ManualRemovalRequired("PrismSpace is not profile owner")
+        else DeleteSpaceResult.Failed(
+            Failure(FailureReason.DeleteNeedsSystemSettings, DELETE_OPERATION, "route=self not profile owner", Users.currentId()),
+            routeToSystemRemoval = true,
+        )
     } catch (e: RuntimeException) {
-        DeleteSpaceResult.Failed(e.message)
+        DeleteSpaceResult.Failed(Failure(FailureReason.Unexpected, DELETE_OPERATION, "route=self " + e.failureDetail()), routeToSystemRemoval = false)
     }
 
     private suspend fun awaitProfileRemoval(context: Context, userId: Int): Boolean {
@@ -81,35 +87,6 @@ object SpaceDeletionCoordinator {
     private const val TAG = "Prism.SpaceDelete"
     private const val REMOVAL_CHECKS = 40
     private const val REMOVAL_POLL_MS = 250L
-}
-
-internal sealed interface SpaceDeletionRoute {
-    object Self : SpaceDeletionRoute { override fun toString() = "Self" }
-    data class Privileged(val shell: PrivilegedShell) : SpaceDeletionRoute {
-        override fun toString() = "Privileged(${shell.name})"
-    }
-    object Bridge : SpaceDeletionRoute { override fun toString() = "Bridge" }
-    data class Refuse(val reason: DeletionRefusal) : SpaceDeletionRoute
-}
-
-/** Why no deletion route exists; kept distinct so the presentation can name the real cause. */
-internal sealed interface DeletionRefusal {
-    val message: String
-
-    object OwnershipUnconfirmed : DeletionRefusal {
-        override val message get() = "fresh ownership could not be confirmed"
-        override fun toString() = "OwnershipUnconfirmed"
-    }
-
-    data class PrivilegeUnavailable(val reason: PrivilegedResolution.Unavailable.Reason) : DeletionRefusal {
-        override val message get() = "privileged channel unavailable ($reason) and cross-profile bridge unavailable"
-    }
-
-    /** Normal mode: the bridge is the only route and it is down. */
-    object BridgeDisconnected : DeletionRefusal {
-        override val message get() = "cross-profile bridge unavailable"
-        override fun toString() = "BridgeDisconnected"
-    }
 }
 
 internal data class SpaceDeletionFacts(
@@ -135,23 +112,65 @@ private fun deletionFacts(
     )
 }
 
-/** Whether the coordinator resolves the selected mode's channel before [deletionRoute]: never for
- *  self-deletion or an unconfirmed owner, so no su/Shizuku prompt precedes a certain refusal. */
-internal fun deletionResolvesPrivilege(facts: SpaceDeletionFacts): Boolean =
-    facts.currentUserId != facts.targetUserId && facts.ownedByPrism
+/** The side-effecting steps behind each deletion route; tests fake them. */
+internal class DeletionRoutes(
+    val resolve: suspend () -> PrivilegedResolution,
+    val self: suspend () -> DeleteSpaceResult,
+    val privileged: suspend (PrivilegedShell) -> DeleteSpaceResult,
+    val bridge: suspend () -> DeleteSpaceResult,
+)
 
 /**
- * Pure route decision. [resolution] is the live resolution of the selected mode's channel
- * ([PrivilegedResolution.NotApplicable] in Normal mode); Root and Shizuku reach the same
- * verified-removal transaction. A failed resolution never sends the removal command, so it may
- * still use the bridge; once the privileged command was sent, nothing is retried elsewhere.
+ * The deletion ladder: self → privileged → bridge. A route that runs its transaction is Done with
+ * that transaction's result (success or a verified failure): once a removal command was sent,
+ * nothing is retried elsewhere. Root and Shizuku reach the same verified-removal transaction.
+ *
+ * - deleting the current profile: self;
+ * - unconfirmed ownership: no route applies and no channel is resolved (no prompt precedes a
+ *   certain refusal) → `delete_needs_system_settings`;
+ * - a ready channel: privileged, whatever the bridge;
+ * - otherwise a healthy bridge: bridge;
+ * - otherwise an unobtainable channel names itself (`root_denied` / `shizuku_*`), and Normal mode
+ *   with the bridge down is `space_disconnected`.
+ * Every refusal hands over to system settings, as before.
  */
-internal fun deletionRoute(facts: SpaceDeletionFacts, resolution: PrivilegedResolution): SpaceDeletionRoute = when {
-    facts.currentUserId == facts.targetUserId -> SpaceDeletionRoute.Self
-    !facts.ownedByPrism -> SpaceDeletionRoute.Refuse(DeletionRefusal.OwnershipUnconfirmed)
-    resolution is PrivilegedResolution.Ready -> SpaceDeletionRoute.Privileged(resolution.shell)
-    facts.bridgeHealthy -> SpaceDeletionRoute.Bridge
-    resolution is PrivilegedResolution.Unavailable ->
-        SpaceDeletionRoute.Refuse(DeletionRefusal.PrivilegeUnavailable(resolution.reason))
-    else -> SpaceDeletionRoute.Refuse(DeletionRefusal.BridgeDisconnected)
+internal suspend fun deleteSpace(
+    facts: SpaceDeletionFacts,
+    routes: DeletionRoutes,
+    log: (String) -> Unit,
+): DeleteSpaceResult {
+    val isSelf = facts.currentUserId == facts.targetUserId
+    fun preconditions(): String? = when {
+        isSelf -> "self"
+        !facts.ownedByPrism -> "ownership_unconfirmed"
+        else -> null
+    }
+    val outcome = runLadder(
+        DELETE_OPERATION,
+        listOf(
+            Route("self") { if (isSelf) RouteResult.Done(routes.self()) else RouteResult.Skip("other_user") },
+            Route("privileged") {
+                preconditions()?.let { return@Route RouteResult.Skip(it) }
+                when (val resolution = routes.resolve()) {
+                    is PrivilegedResolution.Ready -> RouteResult.Done(routes.privileged(resolution.shell))
+                    PrivilegedResolution.NotApplicable -> RouteResult.Skip("normal_mode")
+                    is PrivilegedResolution.Unavailable -> RouteResult.Fail(
+                        Failure(resolution.reason.failure, DELETE_OPERATION, "route=privileged ${resolution.reason}", facts.targetUserId),
+                        next = true,
+                    )
+                }
+            },
+            Route("bridge") {
+                preconditions()?.let { return@Route RouteResult.Skip(it) }
+                if (facts.bridgeHealthy) RouteResult.Done(routes.bridge()) else RouteResult.Skip("bridge_down")
+            },
+        ),
+        exhausted = if (facts.ownedByPrism) Failure(FailureReason.SpaceDisconnected, DELETE_OPERATION, "normal mode, bridge down", facts.targetUserId)
+            else Failure(FailureReason.DeleteNeedsSystemSettings, DELETE_OPERATION, "ownership unconfirmed", facts.targetUserId),
+        log = log,
+    )
+    return when (outcome) {
+        is LadderOutcome.Value -> outcome.value
+        is LadderOutcome.Failed -> DeleteSpaceResult.Failed(outcome.failure, routeToSystemRemoval = true)
+    }
 }

@@ -28,8 +28,6 @@
     <string name="prism_setup_howto_delete_title">隨時可刪除</string>
     <string name="prism_setup_howto_delete_body">雙開空間只是手機上的一個工作資料，不需要時可以完整刪除。</string>
     <string name="prism_setup_error_title">無法繼續</string>
-    <string name="dialog_root_setup_profile_exists">裝置上已存在 PrismSpace 雙開空間。如需重新建立，請先在主空間中刪除已有的雙開空間，然後再次嘗試設定。</string>
-    <string name="dialog_shizuku_permission_denied">未獲得 Shizuku 授權，無法繼續特權建立。請再次點擊並選擇「允許」；如 Shizuku 未執行，請先安裝並啟動 Shizuku / Sui。</string>
     <string name="setup_root_profile_progress">正在建立雙開空間…</string>
     <string name="setup_error_managed_profile_not_supported">抱歉，此裝置不支援必需的「Android 工作資料」特性。</string>
     <string name="setup_error_provisioning_incomplete">雙開空間的建立不完整，在此之前的建立嘗試可能並未成功。\n\n<b>如果您的裝置或其它三方工具施加了「自啟動」（或類似的）限制，請務必首先將 PrismSpace 解除限制或加入白名單，然後再次建立雙開空間。</b></string>
@@ -61,18 +59,14 @@
 
 
 
-    <string name="dialog_title_warning">注意</string>
     <string name="dialog_reactivate_message">雙開空間入口被意外關閉，請再次授權裝置管理權限以重新開啟。</string>
     <string name="dialog_cannot_destroy_message">如果要刪除整個雙開空間，請打開系統設定 -（帳戶和）帳號，點選「移除工作資料」。</string>
     <string name="dialog_critical_app_kept_available">此系統元件由 PrismSpace 保持可用，以確保安裝、檔案與設定流程正常，無法暫停。</string>
-    <string name="dialog_space_setup_failed">抱歉，建立雙開空間時出現了異常。（階段 %1$d）</string>
 
 
     <string name="toast_enable_disabled_system_app">請重新啟用此分身</string>
 
     <string name="toast_successfully_cloned">%1$s 已完成分身</string>
-    <string name="toast_cannot_clone">抱歉，無法為 %1$s 分身。</string>
-    <string name="lz_app_clone_shizuku_failed">Shizuku 克隆失敗（%1$s）。請檢查 Shizuku/Sui 授權，或改用檔案同步安裝。</string>
     <string name="lz_home_status_needsrepair_body">雙開空間連線需要修復。點擊「修復」並完成可見的空間內步驟；即使拒絕通知權限，此入口仍可使用。</string>
     <string name="lz_space_main_copy_lost_title">主空間應用程式已不存在</string>
     <string name="lz_space_main_copy_lost_body">完成 %1$s 的系統解除安裝流程後，偵測到它在主空間中的副本已不存在。這是 Android 目前回傳的真實狀態；如有需要，請從備份還原應用程式及其資料。</string>
@@ -82,18 +76,10 @@
     <string name="lz_space_suspend_recovery_cancel">取消</string>
     <string name="lz_space_suspend_unknown_suspender">系統元件</string>
     <string name="lz_space_suspend_reinstall_ok">%1$s 已恢復，暫停狀態已清除</string>
-    <string name="lz_space_suspend_reinstall_failed">重裝失敗：需要 Shizuku 或 Root 授權，且主空間仍存在該應用程式</string>
     <string name="lz_vm_uninstall_queue_summary">解除安裝完成：已移除 %1$d 個、未移除 %2$d 個、無法確認 %3$d 個。</string>
-    <string name="lz_vm_uninstall_queue_aborted">解除安裝已停止：已移除 %1$d 個、未移除 %2$d 個、無法確認 %3$d 個、%4$d 個未執行。%5$s</string>
-    <string name="toast_shortcut_failed">快速啟動方式建立失敗</string>
+    <string name="lz_vm_uninstall_queue_aborted">解除安裝已停止：已移除 %1$d 個、未移除 %2$d 個、無法確認 %3$d 個、%4$d 個未執行。</string>
     <string name="lz_app_create_shortcut">新增桌面快速啟動方式</string>
-    <string name="toast_error_freeze_failure">凍結失敗</string>
-    <string name="toast_error_unfreeze_failure">解凍失敗</string>
-    <string name="toast_error_freezing_active_admin">無法凍結已啟用裝置管理器的應用程式</string>
-    <string name="toast_app_launch_failure">未能啟動 %s</string>
     <string name="prompt_activating_space">正在啟用雙開空間…</string>
-    <string name="prompt_activate_space_first">請先啟用雙開空間…</string>
-    <string name="prompt_invalid_shortcut">快速啟動方式已失效，請重新建立</string>
 
     <!-- General words -->
     <string name="open_settings">打開系統設定</string>

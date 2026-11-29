@@ -13,17 +13,14 @@ import com.yzddmr6.prismspace.bridge.BridgeInspectResult
 import com.yzddmr6.prismspace.bridge.BridgeOpenMode
 import com.yzddmr6.prismspace.bridge.InspectTransferredFile
 import com.yzddmr6.prismspace.engine.CrossProfile
-import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.prism.compose.space.SpaceRepositoryProvider
 import com.yzddmr6.prismspace.prism.compose.space.SpaceStateRepository
 import com.yzddmr6.prismspace.prism.compose.space.SpaceUsability
-import com.yzddmr6.prismspace.prism.compose.vm.GateAction
-import com.yzddmr6.prismspace.prism.compose.vm.fileTransferGate
-import com.yzddmr6.prismspace.prism.compose.vm.prismResolver
-import com.yzddmr6.prismspace.prism.service.ProfileBridgeResult
-import com.yzddmr6.prismspace.prism.service.profileBridgeFailureMessage
+import com.yzddmr6.prismspace.prism.compose.vm.spaceActionGate
+import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
 import com.yzddmr6.prismspace.prism.service.runDestinationBridgeOperation
-import com.yzddmr6.prismspace.util.PrismLocale
 import com.yzddmr6.prismspace.util.Users
 import com.yzddmr6.prismspace.util.Users.Companion.toId
 import kotlinx.coroutines.Dispatchers
@@ -36,8 +33,10 @@ internal sealed interface OpenOutcome {
     data class Handoff(val owner: SpaceRole) : OpenOutcome
     data object Missing : OpenOutcome
     data object NoViewer : OpenOutcome
-    data class Blocked(val guidance: String) : OpenOutcome
-    data class Failed(val message: String) : OpenOutcome
+    /** The owner has no record of this file (it was sent before the ledger existed there). */
+    data class Unrecorded(val owner: SpaceRole) : OpenOutcome
+    /** Gated, refused or failed: the catalogue failure the screen presents. */
+    data class Failed(val failure: Failure) : OpenOutcome
 }
 
 /** Where "continue sharing in the other space" was tapped (diagnostics only). */
@@ -52,8 +51,8 @@ internal sealed interface ShareOutcome {
     /** Nothing left to share. */
     data object Missing : ShareOutcome
     data object NoTarget : ShareOutcome
-    data class Blocked(val guidance: String) : ShareOutcome
-    data class Failed(val message: String) : ShareOutcome
+    /** Gated, refused or failed: the catalogue failure the screen presents. */
+    data class Failed(val failure: Failure) : ShareOutcome
 }
 
 private const val STATE_COLLECTION_TIMEOUT_MS = 4_000L
@@ -95,7 +94,7 @@ internal object TransferOpenCoordinator {
             "open.request id=${record.id} role=${record.role} mode=$mode owner=${ownerUserId ?: "-"} " +
                 "current=${Users.currentId()} uriKnown=${record.contentUri != null}",
         )
-        val failedText = failedMessage(activity, owner)
+        fun failed(detail: String) = OpenOutcome.Failed(Failure(FailureReason.Unexpected, OPEN_OPERATION, detail, ownerUserId))
 
         if (record.role == TransferRole.Received) {
             DiagnosticLog.i(TAG, "open.route route=local")
@@ -103,42 +102,40 @@ internal object TransferOpenCoordinator {
                 OpenSurfaceResult.Opened -> OpenOutcome.Opened
                 OpenSurfaceResult.Missing -> OpenOutcome.Missing
                 OpenSurfaceResult.NoViewer -> OpenOutcome.NoViewer
-                OpenSurfaceResult.Failed -> OpenOutcome.Failed(failedText)
+                OpenSurfaceResult.Failed -> failed("local open surface failed")
             }
         }
 
         // Only the main space can compute dual-space usability; inside the dual space the main
         // space is necessarily running, and bridge failures are classified below.
         val usability = if (currentIsParent) withContext(Dispatchers.IO) { currentDualUsability(activity) } else null
-        val gate = usability?.let { fileTransferGate(it, prismResolver(activity), GateAction.Open) }
+        val gate = usability?.let { spaceActionGate(it, OPEN_OPERATION) }
         val route = TransferOpenPlanner.planOpenRoute(record.role, ownerUserId, gate)
         DiagnosticLog.i(TAG, "open.route route=${route.logName()} mode=$mode gate=${usability ?: "-"}")
-        if (route is OpenRoute.Blocked) return OpenOutcome.Blocked(route.guidance)
-        val ownerId = ownerUserId ?: return OpenOutcome.Failed(failedText)
-        val target = bridgeTargetFor(ownerId) ?: return OpenOutcome.Failed(failedText)
+        if (route is OpenRoute.Blocked) return OpenOutcome.Failed(route.failure)
+        val ownerId = ownerUserId ?: return OpenOutcome.Failed(Failure(FailureReason.SpaceMissing, OPEN_OPERATION, "no owner user"))
+        val target = bridgeTargetFor(ownerId)
 
         record.contentUri?.let { uri ->
             val inspected = withContext(Dispatchers.IO) {
                 runDestinationBridgeOperation(
                     activity,
-                    TAG,
-                    "open inspect owner=$ownerId",
                     target,
                     command = InspectTransferredFile(uri, record.mime, mode.toBridge()),
                 )
             }
-            val result = (inspected as? ProfileBridgeResult.Value)?.value
+            val result = (inspected as? ShuttleOutcome.Value)?.value
             DiagnosticLog.i(TAG, "open.inspect result=${result ?: "bridge:${inspected.javaClass.simpleName}"}")
             when (result) {
                 BridgeInspectResult.Missing -> return OpenOutcome.Missing
                 BridgeInspectResult.NoViewer -> return OpenOutcome.NoViewer
-                BridgeInspectResult.Unrecorded -> return OpenOutcome.Failed(unrecordedMessage(activity, owner))
+                BridgeInspectResult.Unrecorded -> return OpenOutcome.Unrecorded(owner)
                 BridgeInspectResult.Exists -> Unit
-                null -> return OpenOutcome.Failed(profileBridgeFailureMessage(activity, inspected, failedText))
+                null -> return OpenOutcome.Failed(inspected.failureOrNull() ?: Failure(FailureReason.Unexpected, OPEN_OPERATION, "empty inspect result", ownerId))
             }
         }
 
-        return if (forward(activity, request, currentIsParent, ownerId)) OpenOutcome.Handoff(owner) else OpenOutcome.Failed(failedText)
+        return if (forward(activity, request, currentIsParent, ownerId)) OpenOutcome.Handoff(owner) else failed("forward failed")
     }
 
     /**
@@ -162,51 +159,49 @@ internal object TransferOpenCoordinator {
             "xfer.share.request origin=${origin.name.lowercase()} id=$handoffId items=${items.size} " +
                 "owner=${ownerUserId ?: "-"} current=$currentUserId",
         )
-        val failedText = shareFailedMessage(activity, owner)
+        fun failed(detail: String) = ShareOutcome.Failed(Failure(FailureReason.Unexpected, SHARE_OPERATION, detail, ownerUserId))
         if (items.isEmpty()) return ShareOutcome.Missing
 
         // Only the main space can compute dual-space usability, and only a dual-space owner needs it.
         val gated = currentIsParent && ownerUserId != currentUserId
         val usability = if (gated) withContext(Dispatchers.IO) { currentDualUsability(activity) } else null
-        val gate = usability?.let { fileTransferGate(it, prismResolver(activity), GateAction.Share) }
+        val gate = usability?.let { spaceActionGate(it, SHARE_OPERATION) }
         val route = TransferOpenPlanner.planShareRoute(ownerUserId, currentUserId, gate)
         DiagnosticLog.i(TAG, "xfer.share.route route=${route.logName()} mode=Share gate=${usability ?: "-"}")
         when (route) {
-            is OpenRoute.Blocked -> return ShareOutcome.Blocked(route.guidance)
+            is OpenRoute.Blocked -> return ShareOutcome.Failed(route.failure)
             OpenRoute.Local -> {
                 val local = withContext(Dispatchers.IO) { TransferOpener.shareLocal(activity, items) }
                 return when (local.result) {
                     OpenSurfaceResult.Opened -> ShareOutcome.Opened(local.dropped)
                     OpenSurfaceResult.Missing -> ShareOutcome.Missing
                     OpenSurfaceResult.NoViewer -> ShareOutcome.NoTarget
-                    OpenSurfaceResult.Failed -> ShareOutcome.Failed(failedText)
+                    OpenSurfaceResult.Failed -> failed("local share surface failed")
                 }
             }
             is OpenRoute.Forwarded -> Unit
         }
-        val ownerId = ownerUserId ?: return ShareOutcome.Failed(failedText)
-        val target = bridgeTargetFor(ownerId) ?: return ShareOutcome.Failed(failedText)
+        val ownerId = ownerUserId ?: return ShareOutcome.Failed(Failure(FailureReason.SpaceMissing, SHARE_OPERATION, "no owner user"))
+        val target = bridgeTargetFor(ownerId)
 
         val results = ArrayList<BridgeInspectResult?>(items.size)
         for (item in items) {
             val inspected = withContext(Dispatchers.IO) {
                 runDestinationBridgeOperation(
                     activity,
-                    TAG,
-                    "share inspect owner=$ownerId",
                     target,
                     command = InspectTransferredFile(item.contentUri, item.mime, BridgeOpenMode.Share),
                 )
             }
-            val value = (inspected as? ProfileBridgeResult.Value)?.value
+            val value = (inspected as? ShuttleOutcome.Value)?.value
             if (value == null) {
                 DiagnosticLog.w(TAG, "xfer.share.inspect kept=- dropped=- result=bridge:${inspected.javaClass.simpleName}")
-                return ShareOutcome.Failed(profileBridgeFailureMessage(activity, inspected, failedText))
+                return ShareOutcome.Failed(inspected.failureOrNull() ?: Failure(FailureReason.Unexpected, SHARE_OPERATION, "empty inspect result", ownerId))
             }
             results += value
         }
         val kept = when (val filter = TransferOpenPlanner.keepPresent(items, results)) {
-            ShareFilter.BridgeFailed -> return ShareOutcome.Failed(failedText)
+            ShareFilter.BridgeFailed -> return failed("inspect results incomplete")
             is ShareFilter.Kept -> filter
         }
         DiagnosticLog.i(TAG, "xfer.share.inspect kept=${kept.items.size} dropped=${kept.dropped} result=ok")
@@ -214,7 +209,7 @@ internal object TransferOpenCoordinator {
 
         val request = TransferOpenRequest(handoffId, OpenMode.Share, null, null, null, kept.items)
         return if (forward(activity, request, currentIsParent, ownerId)) ShareOutcome.Handoff(owner, kept.dropped)
-        else ShareOutcome.Failed(failedText)
+        else failed("forward failed")
     }
 
     /** Ledger-row variant: a Sent file row, owned by the paired space (same owner rule as [open]). */
@@ -222,7 +217,8 @@ internal object TransferOpenCoordinator {
         val currentIsParent = runCatching { Users.isParentProfile() }.getOrDefault(true)
         val owner = if (currentIsParent) SpaceRole.Dual else SpaceRole.Main
         val ownerUserId = if (currentIsParent) Users.profile?.toId() else runCatching { Users.parentProfile.toId() }.getOrNull()
-        val uri = record.contentUri ?: return ShareOutcome.Failed(shareFailedMessage(activity, owner))
+        val uri = record.contentUri
+            ?: return ShareOutcome.Failed(Failure(FailureReason.Unexpected, SHARE_OPERATION, "ledger row without uri", ownerUserId))
         return share(activity, ShareOrigin.Ledger, owner, ownerUserId, listOf(ShareItem(uri, record.mime)), record.id)
     }
 
@@ -271,20 +267,8 @@ internal object TransferOpenCoordinator {
         else -> "error:${e.javaClass.simpleName}"
     }
 
-    private fun unrecordedMessage(context: Context, owner: SpaceRole): String {
-        val strings = PrismLocale.wrap(context)
-        return strings.getString(R.string.lz_xfer_open_unrecorded, strings.getString(owner.sentenceNameRes()))
-    }
-
-    private fun shareFailedMessage(context: Context, owner: SpaceRole): String {
-        val strings = PrismLocale.wrap(context)
-        return strings.getString(R.string.lz_xfer_share_failed, strings.getString(owner.sentenceNameRes()))
-    }
-
-    private fun failedMessage(context: Context, owner: SpaceRole): String {
-        val strings = PrismLocale.wrap(context)
-        return strings.getString(R.string.lz_xfer_open_failed, strings.getString(owner.sentenceNameRes()))
-    }
+    private const val OPEN_OPERATION = "xfer.open"
+    private const val SHARE_OPERATION = "xfer.share"
 
     private fun OpenRoute.logName() = when (this) {
         OpenRoute.Local -> "local"

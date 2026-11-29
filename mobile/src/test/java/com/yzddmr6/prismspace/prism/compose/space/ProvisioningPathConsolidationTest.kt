@@ -1,7 +1,6 @@
 package com.yzddmr6.prismspace.prism.compose.space
 
 import com.yzddmr6.prismspace.space.SpaceState
-import com.yzddmr6.prismspace.prism.compose.vm.specificRootSetupFailure
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -74,7 +73,6 @@ class ProvisioningPathConsolidationTest {
             RootSetupResultMapping.presentation(CreateSpaceResult.BlockedByState(SpaceState.Healthy(22))),
         )
         listOf(
-            CreateSpaceResult.RootUnavailable,
             CreateSpaceResult.CapReached(4),
             CreateSpaceResult.ManagedProfileLimitReached,
             CreateSpaceResult.StateRefreshFailed,
@@ -86,28 +84,13 @@ class ProvisioningPathConsolidationTest {
         }
         assertEquals(
             RootSetupPresentation(RootSetupUiOutcome.Error, 2),
-            RootSetupResultMapping.presentation(CreateSpaceResult.Failed("install", analyticsPhase = 2)),
+            RootSetupResultMapping.presentation(
+                CreateSpaceResult.Failed(com.yzddmr6.prismspace.failure.FailureReason.Unexpected, "install", analyticsPhase = 2),
+            ),
         )
         assertEquals(
             RootSetupPresentation(RootSetupUiOutcome.Error, 2),
             RootSetupResultMapping.presentation(CreateSpaceResult.ConvergenceTimeout(22)),
-        )
-        assertEquals(
-            "已达本设备空间上限（最多 4 个用户），无法再创建",
-            specificRootSetupFailure(CreateSpaceResult.CapReached(4)),
-        )
-        assertEquals(
-            "本设备系统仅允许一个双开空间（已达系统工作资料上限），无法再创建",
-            specificRootSetupFailure(CreateSpaceResult.ManagedProfileLimitReached),
-        )
-        assertEquals(
-            "无法确认双开空间的最新状态，请稍后重试。未执行任何更改。",
-            specificRootSetupFailure(CreateSpaceResult.StateRefreshFailed),
-        )
-        assertEquals(null, specificRootSetupFailure(CreateSpaceResult.Failed("install", analyticsPhase = 2)))
-        assertEquals(
-            "空间已创建，但空间内初始化未在预期时间内完成。请前往「设置 → 修复双开空间」自动完成初始化。",
-            specificRootSetupFailure(CreateSpaceResult.ConvergenceTimeout(22)),
         )
     }
 

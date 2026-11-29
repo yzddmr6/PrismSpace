@@ -1,6 +1,7 @@
 package com.yzddmr6.prismspace.prism.transfer
 
-import com.yzddmr6.prismspace.prism.service.FileTransferFailureReason
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
 
 internal data class ItemSummary(val name: String, val sizeBytes: Long?, val isImage: Boolean)
 
@@ -9,7 +10,7 @@ internal enum class ItemStatus { Sent, Cancelled, Failed }
 internal data class ItemResult(
     val name: String,
     val status: ItemStatus,
-    val reason: FileTransferFailureReason? = null,
+    val failure: Failure? = null,
     val failedSpace: SpaceRole? = null,
 )
 
@@ -26,7 +27,7 @@ internal sealed interface TransferSheetState {
         val hasImages: Boolean,
         val hasFiles: Boolean,
         /** Non-null: sending is blocked and this explains how to make the target usable. */
-        val gateGuidance: String?,
+        val gateFailure: Failure?,
     ) : TransferSheetState
 
     data class Progress(
@@ -65,7 +66,7 @@ internal sealed interface TransferSheetState {
 
 internal sealed interface SheetEvent {
     data object Started : SheetEvent
-    data class Planned(val plan: BatchPlan, val external: Boolean, val gateGuidance: String? = null) : SheetEvent
+    data class Planned(val plan: BatchPlan, val external: Boolean, val gateFailure: Failure? = null) : SheetEvent
     data object SendConfirmed : SheetEvent
     data object Closed : SheetEvent
     data class ItemStarted(val index: Int, val total: Int, val name: String, val declaredSize: Long?) : SheetEvent
@@ -80,7 +81,7 @@ internal object TransferSheetReducer {
         SheetEvent.Started -> TransferSheetState.Resolving
         is SheetEvent.Planned -> planned(event)
         SheetEvent.SendConfirmed -> (state as? TransferSheetState.Confirm)
-            ?.takeIf { it.gateGuidance == null }
+            ?.takeIf { it.gateFailure == null }
             ?.let { confirm ->
                 val first = confirm.items.first()
                 TransferSheetState.Progress(confirm.target, 1, confirm.items.size, first.name, null, first.sizeBytes)
@@ -112,7 +113,7 @@ internal object TransferSheetReducer {
                     skipped = request.skipped.size,
                     hasImages = items.any { it.isImage },
                     hasFiles = items.any { !it.isImage },
-                    gateGuidance = event.gateGuidance,
+                    gateFailure = event.gateFailure,
                 )
             } else {
                 TransferSheetState.Progress(target, 1, items.size, items.first().name, null, items.first().sizeBytes)
@@ -129,12 +130,12 @@ internal object TransferSheetReducer {
             when (val outcome = byId[item.transferId]) {
                 is TransferOutcome.Sent -> ItemResult(outcome.displayName ?: name, ItemStatus.Sent)
                 is TransferOutcome.Cancelled -> ItemResult(name, ItemStatus.Cancelled)
-                is TransferOutcome.Failed -> ItemResult(name, ItemStatus.Failed, outcome.reason, outcome.failedSpace)
+                is TransferOutcome.Failed -> ItemResult(name, ItemStatus.Failed, outcome.failure, outcome.failedSpace)
                 // An item without an outcome never ran: report it as cancelled, never as sent.
                 null -> ItemResult(name, ItemStatus.Cancelled)
             }
         } + request.skipped.map { ref ->
-            ItemResult(skippedName(ref), ItemStatus.Failed, FileTransferFailureReason.SourceUnreadable, source)
+            ItemResult(skippedName(ref), ItemStatus.Failed, Failure(FailureReason.SourceUnreadable, "xfer.item", "source skipped before sending"), source)
         }
         // Only files that really landed can be shared on; cancelled, failed and skipped items never can.
         val shareItems = if (request.kind == TransferKind.File) {

@@ -18,4 +18,5 @@
     <string name="lz_set_leftover_spaces_title">遺留空間</string>
     <string name="lz_set_leftover_spaces_summary">使用者 %1$s 是 PrismSpace 遺留的空間，不是正在使用的雙開空間，仍佔用系統工作資料名額。PrismSpace 不會自動刪除它，也不會對它執行任何操作，可在系統設定中移除。</string>
     <string name="lz_set_leftover_spaces_removal_message">請打開系統設定 -（帳戶和）帳號，找到遺留的工作資料後點選「移除工作資料」。設定中可能同時顯示多個工作資料，請勿誤刪正在使用的雙開空間，否則其中的分身與資料會一併刪除。</string>
+    <string name="lz_setvm_subject_all_clones">所有分身</string>
 </resources>

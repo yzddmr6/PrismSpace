@@ -8,6 +8,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
 import com.yzddmr6.prismspace.shuttle.ShuttleProvider
 
 class BridgeCommandParcelTest {
@@ -130,19 +133,28 @@ class BridgeCommandParcelTest {
     @Test fun providerSetsCommandClassLoaderBeforeFirstBundleRead() {
         val request = roundTripBundleWithoutClassLoader(BridgeWire.request(Ping))
         val response = requireNotNull(ShuttleProvider().call("wrong.method", null, request))
-        val error = runCatching { BridgeWire.decode(Ping, response) }.exceptionOrNull()
+        val failure = (BridgeWire.decode(Ping, response) as ShuttleOutcome.Failed).failure
 
-        assertTrue(error is BridgeExecutionException)
-        assertEquals(BridgeErrorCategory.InvalidRequest, (error as BridgeExecutionException).bridgeError.category)
-        assertEquals("method=wrong.method", error.bridgeError.message)
+        assertEquals(FailureReason.InvalidRequest, failure.reason)
+        assertEquals("method=wrong.method", failure.detail)
     }
 
     @Test fun missingCommandIsAnInvalidRequest() {
         val response = requireNotNull(ShuttleProvider().call(Ping.id, null, null))
-        val error = runCatching { BridgeWire.decode(Ping, response) }.exceptionOrNull()
+        val failure = (BridgeWire.decode(Ping, response) as ShuttleOutcome.Failed).failure
 
-        assertTrue(error is BridgeExecutionException)
-        assertEquals(BridgeErrorCategory.InvalidRequest, (error as BridgeExecutionException).bridgeError.category)
+        assertEquals(FailureReason.InvalidRequest, failure.reason)
+    }
+
+    @Test fun servedFailureRoundTripsReasonOperationAndDetail() {
+        val response = roundTripBundleWithoutClassLoader(
+            BridgeWire.failure(Failure(FailureReason.ProfileStorageUnwritable, "system_apps.apply_selection", "commit=false")),
+        )
+        val failure = (BridgeWire.decode(ApplySystemAppSelection(emptyList(), finish = null), response) as ShuttleOutcome.Failed).failure
+
+        assertEquals(FailureReason.ProfileStorageUnwritable, failure.reason)
+        assertEquals("system_apps.apply_selection", failure.operation)
+        assertEquals("commit=false", failure.detail)
     }
 
     @Test fun requiredResultsFailClosedWhenMissing() {

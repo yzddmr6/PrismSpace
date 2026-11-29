@@ -12,7 +12,6 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.yzddmr6.prismspace.prism.compose.nav.SystemAppPickerPrompt;
-import com.yzddmr6.prismspace.util.Dialogs;
 import com.yzddmr6.prismspace.analytics.Analytics;
 import com.yzddmr6.prismspace.mobile.R;
 import com.yzddmr6.prismspace.prism.compose.space.CreateSpaceResult;
@@ -53,51 +52,34 @@ public class PrismSetup {
 	public static void showPrivilegedChannelUnavailable(final Activity activity, final PrivilegedResolution.Unavailable.Reason reason) {
 		if (reason == PrivilegedResolution.Unavailable.Reason.ShizukuNotAuthorized) {
 			Analytics.$().event("setup_prism_shizuku_denied").send();
-			Dialogs.buildAlert(activity, R.string.dialog_title_warning, R.string.dialog_shizuku_permission_denied)
-					.withOkButton(null).show();
-			return;
+		} else {
+			Analytics.$().event("setup_prism_root_failed").withRaw("phase", "1")
+					.with(CONTENT, reason.name()).send();
 		}
-		Analytics.$().event("setup_prism_root_failed").withRaw("phase", "1")
-				.with(CONTENT, reason.name()).send();
-		final String message = ProvisioningFeedbackBridge.specificRootSetupFailure(activity, CreateSpaceResult.RootUnavailable.INSTANCE);
-		Dialogs.buildAlert(activity, null, message).withOkButton(null).show();
-	}
-
-	private static void showProfileAlreadyExistsDialog(final Activity activity) {
-		Dialogs.buildAlert(activity, R.string.dialog_title_warning, R.string.dialog_root_setup_profile_exists)
-				.withOkButton(null).show();
-			Analytics.$().event("setup_prism_root_skipped").withRaw("reason", "existing_profile").send();
+		ProvisioningFeedbackBridge.showChannelUnavailable(activity, reason);
 	}
 
 	private static void showRootSetupResult(final Activity activity, final @Nullable ProgressDialog progress,
 	                                        final CreateSpaceResult result) {
 		final RootSetupPresentation presentation = RootSetupResultMapping.presentation(result);
+		dismissProgress(progress);
 		if (presentation.getOutcome() == RootSetupUiOutcome.Success) {
-			dismissProgress(progress);
 			Analytics.$().event("setup_prism_root_done").send();
 			// Ask which system apps to bring in; the profile-side status decides if it is still due.
 			SystemAppPickerPrompt.markExpected(activity,
 					result instanceof CreateSpaceResult.Success ? ((CreateSpaceResult.Success) result).getUserId() : null);
 			activity.finish();
-		} else if (presentation.getOutcome() == RootSetupUiOutcome.ExistingProfile) {
-			dismissProgress(progress);
-			showProfileAlreadyExistsDialog(activity);
+			return;
+		}
+		if (presentation.getOutcome() == RootSetupUiOutcome.ExistingProfile) {
+			Analytics.$().event("setup_prism_root_skipped").withRaw("reason", "existing_profile").send();
 		} else {
 			final int phase = presentation.getAnalyticsPhase() == null ? 2 : presentation.getAnalyticsPhase();
 			Analytics.$().event("setup_prism_root_failed")
 					.withRaw("phase", String.valueOf(phase))
 					.with(CONTENT, result.toString()).send();
-			dismissProgressAndShowError(activity, progress, phase, result);
 		}
-	}
-
-	private static void dismissProgressAndShowError(final Activity activity, final @Nullable ProgressDialog progress,
-	                                                final int stage, final CreateSpaceResult result) {
-		dismissProgress(progress);
-		final String specificFailure = ProvisioningFeedbackBridge.specificRootSetupFailure(activity, result);
-		final String message = specificFailure != null
-				? specificFailure : activity.getString(R.string.dialog_space_setup_failed, stage);
-		Dialogs.buildAlert(activity, null, message).withOkButton(null).show();
+		ProvisioningFeedbackBridge.showCreateFailure(activity, result);
 	}
 
 	private static void dismissProgress(final @Nullable ProgressDialog progress) {

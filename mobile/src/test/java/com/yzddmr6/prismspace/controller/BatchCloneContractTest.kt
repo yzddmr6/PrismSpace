@@ -54,7 +54,7 @@ class BatchCloneContractTest {
 
         val batch = requestForBatchSource()
         assertTrue(batch.contains("batchCloneMode(runtime.preferredMode, forceNormalPreparation)"))
-        assertTrue(batch.contains("result.success -> BatchCloneResult.Prepared"))
+        assertTrue(batch.contains("result is FileTransferResult.Done -> BatchCloneResult.Prepared"))
     }
 
     private fun requestForBatchSource(): String =

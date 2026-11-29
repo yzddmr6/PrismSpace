@@ -1,5 +1,8 @@
 package com.yzddmr6.prismspace.prism.compose.screen
 
+import com.yzddmr6.prismspace.prism.service.FileTransferResult
+import com.yzddmr6.prismspace.prism.failure.failureSentence
+import com.yzddmr6.prismspace.prism.failure.FailureCenter
 import android.content.Intent
 import android.graphics.drawable.Drawable
 import android.net.Uri
@@ -200,18 +203,14 @@ fun HomeScreen(nav: NavHostController) {
                 PendingInstallCard(
                     labels = state.pendingInstallLabels,
                     gateEnabled = state.installEntryEnabled,
-                    guidance = state.installEntryGuidance,
+                    guidance = failureSentence(context, state.installEntryFailure),
                     onGoInstall = {
                         if (activity != null) {
                             val result = FileBridgeService().openProfileInstallEntry(activity)
-                            if (!result.success) {
-                                AppFeedbackBus.emit(ActionFeedback(result.message, isError = true))
-                            }
+                            if (result is FileTransferResult.Failed) FailureCenter.report(context, result.failure)
                         }
                     },
-                    onBlocked = { guidance ->
-                        guidance?.let { AppFeedbackBus.emit(ActionFeedback(it, isError = true)) }
-                    },
+                    onBlocked = { state.installEntryFailure?.let { FailureCenter.report(context, it) } },
                 )
             }
 
@@ -327,7 +326,7 @@ private fun PendingInstallCard(
     gateEnabled: Boolean,
     guidance: String?,
     onGoInstall: () -> Unit,
-    onBlocked: (String?) -> Unit,
+    onBlocked: () -> Unit,
 ) {
     val extra = LocalPrismExtraColors.current
     Card(
@@ -353,7 +352,7 @@ private fun PendingInstallCard(
                     modifier = Modifier.padding(top = PrismSpacing.Xs),
                 )
                 Button(
-                    onClick = { if (gateEnabled) onGoInstall() else onBlocked(guidance) },
+                    onClick = { if (gateEnabled) onGoInstall() else onBlocked() },
                     modifier = Modifier
                         .heightIn(min = PrismMinTouchTarget)
                         .padding(top = PrismSpacing.Sm),

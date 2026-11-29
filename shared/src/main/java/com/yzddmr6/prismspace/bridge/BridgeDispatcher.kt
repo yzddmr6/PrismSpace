@@ -3,22 +3,31 @@ package com.yzddmr6.prismspace.bridge
 import android.content.Context
 import android.os.Bundle
 import com.yzddmr6.prismspace.analytics.DiagnosticLog
+import com.yzddmr6.prismspace.failure.FAILURE_TAG
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.failure.PrismFailureException
+import com.yzddmr6.prismspace.failure.failureDetail
 import com.yzddmr6.prismspace.provisioning.SystemAppPolicyRuntime
+import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
 import com.yzddmr6.prismspace.util.Users
 
-enum class BridgeErrorCategory { HandlerUnavailable, InvalidRequest, ExecutionFailed, UserLocked }
-
-data class BridgeError(val category: BridgeErrorCategory, val operation: String, val message: String)
-
-class BridgeExecutionException(val bridgeError: BridgeError) : RuntimeException(
-    "${bridgeError.category}: ${bridgeError.operation}: ${bridgeError.message}",
-)
+/**
+ * The reason a handler failure crosses the wire with. A handler states its reason by throwing
+ * [PrismFailureException]; an [IllegalArgumentException] comes from a command's own `require`
+ * checks; anything else was not foreseen and is `unexpected`, with the evidence in the detail.
+ */
+internal fun handlerFailure(operation: String, error: Throwable): Failure = when (error) {
+    is PrismFailureException -> Failure(error.reason, operation, listOfNotNull(error.detail, error.cause?.failureDetail()).joinToString(" | ").ifEmpty { null })
+    is IllegalArgumentException -> Failure(FailureReason.InvalidRequest, operation, error.failureDetail())
+    else -> Failure(FailureReason.Unexpected, operation, error.failureDetail())
+}
 
 /**
  * Which commands the serving side may execute while its user is still credential-locked. Handlers
  * behind every other command read or write credential-encrypted storage (preferences, ledgers,
  * MediaStore, diagnostics files) somewhere on their path, so they are refused with
- * [BridgeErrorCategory.UserLocked] instead of failing deep inside the handler.
+ * [FailureReason.SpaceLocked] instead of failing deep inside the handler.
  */
 internal object BridgeLockPolicy {
     fun servableWhileLocked(command: BridgeCommand<*>): Boolean = command == Ping
@@ -153,42 +162,34 @@ internal object BridgeDispatcher {
             )
         }
     } catch (error: Throwable) {
-        failure(command.id, BridgeErrorCategory.ExecutionFailed, error.javaClass.name + ": " + error.message.orEmpty())
+        BridgeWire.failure(handlerFailure(command.id, error))
     }
 
     private fun <R> appControl(command: BridgeCommand<R>, block: AppControlPort.() -> R): Bundle {
-        val port = BridgePorts.handlers()?.appControl
-            ?: return failure(command.id, BridgeErrorCategory.HandlerUnavailable, "AppControlPort")
+        val port = BridgePorts.handlers()?.appControl ?: return portMissing(command, "AppControlPort")
         return success(command, port.block())
     }
 
     private fun <R> fileBridge(command: BridgeCommand<R>, block: FileBridgePort.() -> R): Bundle {
-        val port = BridgePorts.handlers()?.fileBridge
-            ?: return failure(command.id, BridgeErrorCategory.HandlerUnavailable, "FileBridgePort")
+        val port = BridgePorts.handlers()?.fileBridge ?: return portMissing(command, "FileBridgePort")
         return success(command, port.block())
     }
 
     private fun <R> appList(command: BridgeCommand<R>, block: AppListPort.() -> R): Bundle {
-        val port = BridgePorts.handlers()?.appList
-            ?: return failure(command.id, BridgeErrorCategory.HandlerUnavailable, "AppListPort")
+        val port = BridgePorts.handlers()?.appList ?: return portMissing(command, "AppListPort")
         return success(command, port.block())
     }
 
     private fun <R> shortcut(command: BridgeCommand<R>, block: ShortcutPort.() -> R): Bundle {
-        val port = BridgePorts.handlers()?.shortcut
-            ?: return failure(command.id, BridgeErrorCategory.HandlerUnavailable, "ShortcutPort")
+        val port = BridgePorts.handlers()?.shortcut ?: return portMissing(command, "ShortcutPort")
         return success(command, port.block())
     }
 
+    private fun portMissing(command: BridgeCommand<*>, port: String) =
+        BridgeWire.failure(Failure(FailureReason.HandlerUnavailable, command.id, "port=$port"))
+
     private fun <R> success(command: BridgeCommand<R>, result: R) = Bundle().apply {
         command.encodeResult(result, this)
-    }
-
-    private fun failure(operation: String, category: BridgeErrorCategory, message: String) = Bundle().apply {
-        putString(ERROR_CATEGORY, category.name)
-        putString(ERROR_OPERATION, operation)
-        putString(ERROR_MESSAGE, message)
-        DiagnosticLog.e(TAG, "bridge_dispatch_failed operation=$operation category=$category message=$message")
     }
 }
 
@@ -208,34 +209,47 @@ internal object BridgeWire {
         putParcelable(KEY_COMMAND, command)
     }
 
-    fun <R> decode(command: BridgeCommand<R>, response: Bundle): R {
+    /**
+     * A served failure arrives with the reason its handler gave, untouched; a response that cannot
+     * be decoded is our own protocol defect and is `unexpected`, never a guess.
+     */
+    fun <R> decode(command: BridgeCommand<R>, response: Bundle): ShuttleOutcome<R> {
         response.classLoader = BridgeCommand::class.java.classLoader
-        val category = response.getString(ERROR_CATEGORY)?.let(BridgeErrorCategory::valueOf)
-        if (category != null) throw BridgeExecutionException(
-            BridgeError(
-                category,
-                response.getString(ERROR_OPERATION).orEmpty(),
-                response.getString(ERROR_MESSAGE).orEmpty(),
+        val code = response.getString(FAILURE_REASON)
+        if (code != null) return ShuttleOutcome.Failed(
+            Failure(
+                FailureReason.fromCode(code),
+                response.getString(FAILURE_OPERATION) ?: command.id,
+                response.getString(FAILURE_DETAIL),
             ),
         )
-        return command.decodeResult(response)
+        return try {
+            ShuttleOutcome.Value(command.decodeResult(response))
+        } catch (error: RuntimeException) {
+            ShuttleOutcome.Failed(Failure(FailureReason.Unexpected, command.id, "undecodable response: " + error.failureDetail()))
+        }
     }
 
-    fun userLocked(operation: String): Bundle = Bundle().apply {
-        putString(ERROR_CATEGORY, BridgeErrorCategory.UserLocked.name)
-        putString(ERROR_OPERATION, operation)
-        putString(ERROR_MESSAGE, "serving user is not unlocked")
+    /** The wire form of a failure: reason code, operation and diagnostic detail. The serving side
+     *  keeps one line of its own (without stack frames); the caller records the full detail. */
+    fun failure(failure: Failure): Bundle = Bundle().apply {
+        putString(FAILURE_REASON, failure.reason.code)
+        putString(FAILURE_OPERATION, failure.operation)
+        failure.detail?.let { putString(FAILURE_DETAIL, it) }
+        DiagnosticLog.w(
+            FAILURE_TAG,
+            "served op=${failure.operation} reason=${failure.reason.code} " +
+                "detail=${failure.detail?.substringBefore(" | at ")?.replace('\n', ' ') ?: "-"}",
+        )
     }
 
-    fun invalidRequest(operation: String, message: String): Bundle = Bundle().apply {
-        putString(ERROR_CATEGORY, BridgeErrorCategory.InvalidRequest.name)
-        putString(ERROR_OPERATION, operation)
-        putString(ERROR_MESSAGE, message)
-        DiagnosticLog.e(TAG, "bridge_invalid_request operation=$operation message=$message")
-    }
+    fun userLocked(operation: String): Bundle =
+        failure(Failure(FailureReason.SpaceLocked, operation, "serving user is not unlocked"))
+
+    fun invalidRequest(operation: String, message: String): Bundle =
+        failure(Failure(FailureReason.InvalidRequest, operation, message))
 }
 
-private const val ERROR_CATEGORY = "bridge.error.category"
-private const val ERROR_OPERATION = "bridge.error.operation"
-private const val ERROR_MESSAGE = "bridge.error.message"
-private const val TAG = "Prism.Bridge"
+private const val FAILURE_REASON = "bridge.failure.reason"
+private const val FAILURE_OPERATION = "bridge.failure.operation"
+private const val FAILURE_DETAIL = "bridge.failure.detail"

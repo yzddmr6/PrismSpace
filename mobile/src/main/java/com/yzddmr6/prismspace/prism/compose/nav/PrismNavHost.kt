@@ -16,7 +16,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.yzddmr6.prismspace.prism.failure.ActivityFailureHost
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -37,7 +39,7 @@ import com.yzddmr6.prismspace.prism.compose.space.SpaceUsability
 import com.yzddmr6.prismspace.prism.compose.space.spaceUsabilityFromState
 import com.yzddmr6.prismspace.prism.compose.vm.AppFeedbackBus
 import com.yzddmr6.prismspace.prism.compose.vm.SystemAppPickerViewModel
-import com.yzddmr6.prismspace.prism.service.ProfileBridgeResult
+import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
 import com.yzddmr6.prismspace.provisioning.SelectionStatus
 import com.yzddmr6.prismspace.space.SpaceState
 import com.yzddmr6.prismspace.util.Users
@@ -132,7 +134,7 @@ fun PrismNavHost(navController: NavHostController) {
             if (expectation == null) return@collect
             val userId = awaitUsableSpace(context, expectation.userId) ?: return@collect   // Keep the mark; retry next start.
             when (val status = withContext(Dispatchers.IO) { SystemAppSelectionClient.readStatus(context, userId) }) {
-                is ProfileBridgeResult.Value -> if (status.value == SelectionStatus.Pending) {
+                is ShuttleOutcome.Value -> if (status.value == SelectionStatus.Pending) {
                     awaitGraph(navController)
                     navController.openSystemAppPicker(userId, SYSTEM_APP_PICKER_ORIGIN_SETUP)
                 } else SystemAppPickerPrompt.clear(context)
@@ -207,6 +209,8 @@ fun PrismNavHost(navController: NavHostController) {
                     SystemAppPickerScreen(onFinished = { navController.exitSystemAppPicker(origin) })
                 }
             }
+            // Failures stay on screen until acted on or closed; success / progress use the snackbar.
+            ActivityFailureHost(Modifier.align(Alignment.BottomCenter))
         }
     }
 }

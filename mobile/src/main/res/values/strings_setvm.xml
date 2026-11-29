@@ -13,37 +13,25 @@
     <string name="lz_setvm_shizuku_connected">Shizuku connected · switched to Shizuku mode</string>
     <string name="lz_setvm_root_requesting">Requesting Root authorization from the system…</string>
     <string name="lz_setvm_root_granted">Root authorization granted · switched to Root mode</string>
-    <string name="lz_setvm_root_denied">Root authorization not granted. Mode unchanged.</string>
 
     <!-- SettingsViewModel: space suspend / resume -->
     <string name="lz_setvm_space_suspended">Entire space frozen</string>
     <string name="lz_setvm_space_resumed">Entire space unfrozen</string>
-    <string name="lz_setvm_space_not_ready">Dual space is not ready yet. Go to Settings → Repair dual space.</string>
     <string name="lz_setvm_no_apps_to_suspend">No clones to freeze yet — clone an app from the main space first</string>
     <string name="lz_setvm_no_apps_to_resume">No apps available to resume in the dual space</string>
     <string name="lz_setvm_partial_fail_suspend">%1$d clone(s) could not be frozen (usually device-admin apps or apps running in the foreground). Close them and try again.</string>
     <string name="lz_setvm_partial_fail_resume">%1$d clone(s) could not be unfrozen. Please try again shortly.</string>
-    <string name="lz_setvm_all_fail_freeze">No clones could be frozen — usually because they are device-admin apps or running in the foreground. Close those apps (or revoke their device-admin in system settings) and try again.</string>
-    <string name="lz_setvm_all_fail_unfreeze">No clones could be unfrozen. Please try again shortly.</string>
     <string name="lz_setvm_update_checking">Checking for updates…</string>
     <string name="lz_setvm_update_latest">You\'re on the latest version (%1$s)</string>
-    <string name="lz_setvm_update_failed">Update check failed. Check your connection and retry.</string>
-    <string name="lz_setvm_suspend_failed">Suspend failed: %1$s. Export the diagnostic log for details.</string>
-    <string name="lz_setvm_resume_failed">Resume failed: %1$s. Export the diagnostic log for details.</string>
 
     <!-- SettingsViewModel: repair space -->
     <string name="lz_setvm_opening_setup">Opening dual-space setup…</string>
     <string name="lz_setvm_repairing">Repairing dual space…</string>
-    <string name="lz_setvm_repair_failed">Repair failed: %1$s</string>
-    <string name="lz_setvm_profile_activation_failed">Android did not resume the work profile</string>
     <string name="lz_setvm_space_already_ready">Dual space is already ready</string>
     <string name="lz_setvm_bridge_repairing">Reconnecting dual space…</string>
     <string name="lz_setvm_bridge_repair_opened_profile">Opened the dual space. Return to PrismSpace and retry after it reconnects.</string>
     <string name="lz_setvm_unlock_opened_profile">Opened the dual-space entry. Complete Android’s work-profile unlock, then return to PrismSpace.</string>
     <string name="lz_setvm_incomplete_repaired">Dual-space repair started. Rechecking its state…</string>
-    <string name="lz_setvm_incomplete_cannot_auto_repair">PrismSpace cannot safely resume this incomplete profile automatically. Remove it and create the dual space again.</string>
-    <string name="lz_setvm_orphan_profile">This work profile is managed by %1$s, not PrismSpace. Remove it from Android system settings; PrismSpace will not delete another manager’s profile.</string>
-    <string name="lz_setvm_orphan_manager_unknown">an unknown device-policy controller</string>
     <string name="lz_setvm_provisioning_active">Dual-space setup is still in progress. Keep the Android setup screen open.</string>
     <string name="lz_setvm_state_refresh_failed">Could not confirm the latest dual-space state. Try again; no changes were made.</string>
 
@@ -51,19 +39,14 @@
     <string name="lz_setvm_report_subject">PrismSpace diagnostic report</string>
     <string name="lz_setvm_sharing_report">Sharing diagnostic report…</string>
     <string name="lz_setvm_report_attached">Diagnostic report attached: %1$s</string>
-    <string name="lz_setvm_export_failed">Export failed: %1$s</string>
 
     <!-- SettingsViewModel: diagnostic report body labels -->
 
     <!-- SettingsViewModel: PrismProbe -->
-    <string name="lz_setvm_probe_not_installed">PrismProbe is not installed and cannot be opened.</string>
-    <string name="lz_setvm_probe_open_failed">Failed to open PrismProbe: %1$s</string>
 
     <!-- SettingsViewModel: performance snapshot -->
 
     <!-- SettingsViewModel: Shizuku manager / permission -->
-    <string name="lz_setvm_shizuku_not_installed">Shizuku is not installed and cannot be opened.</string>
-    <string name="lz_setvm_shizuku_open_failed">Failed to open Shizuku.</string>
     <string name="lz_setvm_shizuku_permission_requested">Shizuku authorization requested…</string>
-    <string name="lz_setvm_shizuku_permission_failed">Shizuku authorization request failed: %1$s</string>
+    <string name="lz_setvm_subject_all_clones">all clones</string>
 </resources>

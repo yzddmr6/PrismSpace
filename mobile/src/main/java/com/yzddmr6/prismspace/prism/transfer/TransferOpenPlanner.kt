@@ -2,6 +2,8 @@ package com.yzddmr6.prismspace.prism.transfer
 
 import com.yzddmr6.prismspace.bridge.BridgeInspectResult
 import com.yzddmr6.prismspace.bridge.BridgeOpenMode
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
 import com.yzddmr6.prismspace.prism.compose.vm.SpaceActionGate
 
 internal enum class OpenMode { Folder, File, Share }
@@ -62,7 +64,7 @@ internal sealed interface ShareFilter {
 internal sealed interface OpenRoute {
     data object Local : OpenRoute
     data class Forwarded(val ownerUserId: Int) : OpenRoute
-    data class Blocked(val guidance: String) : OpenRoute
+    data class Blocked(val failure: Failure) : OpenRoute
 }
 
 /** Pure decisions behind "open folder" / "open file". */
@@ -109,8 +111,8 @@ internal object TransferOpenPlanner {
      */
     fun planOpenRoute(role: TransferRole, ownerUserId: Int?, ownerGate: SpaceActionGate?): OpenRoute {
         if (role == TransferRole.Received) return OpenRoute.Local
-        if (ownerGate != null && !ownerGate.enabled) return OpenRoute.Blocked(ownerGate.guidance.orEmpty())
-        val owner = ownerUserId ?: return OpenRoute.Blocked(ownerGate?.guidance.orEmpty())
+        ownerGate?.failure?.takeIf { !ownerGate.enabled }?.let { return OpenRoute.Blocked(it) }
+        val owner = ownerUserId ?: return OpenRoute.Blocked(Failure(FailureReason.SpaceMissing, "xfer.open", "no owner user"))
         return OpenRoute.Forwarded(owner)
     }
 

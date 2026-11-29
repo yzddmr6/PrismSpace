@@ -1,5 +1,6 @@
 package com.yzddmr6.prismspace.prism.service
 
+import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
 import android.app.Activity
 import android.app.admin.DevicePolicyManager.FLAG_MANAGED_CAN_ACCESS_PARENT
 import android.content.ComponentName
@@ -9,7 +10,10 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager.MATCH_DEFAULT_ONLY
 import android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS
 import android.os.UserHandle
-import com.yzddmr6.prismspace.analytics.DiagnosticLog
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.failure.failureDetail
+import com.yzddmr6.prismspace.util.Users.Companion.toId
 import com.yzddmr6.prismspace.bridge.CrossProfileForwardingKind
 import com.yzddmr6.prismspace.bridge.InstallCrossProfileForwarding
 import com.yzddmr6.prismspace.engine.CrossProfile
@@ -43,54 +47,43 @@ internal class ProfileDownloadsOpener {
         val context = activity.applicationContext
         return try {
             val profile = Users.profile
-                ?: return FileTransferResult(
-                    false,
-                    str(context, R.string.fb_need_create_space),
-                    failureReason = FileTransferFailureReason.SpaceMissing,
-                )
+                ?: return FileTransferResult.Failed(Failure(FailureReason.SpaceMissing, OPERATION, "no managed dual space"))
             if (preferProfileEntry && startProfileEntry(activity, profile)) {
-                return FileTransferResult(true, str(context, R.string.fb_opened_profile_entry))
+                return FileTransferResult.Done(str(context, R.string.fb_opened_profile_entry))
             }
             when (val result = prepareForwarderIntent(context, forwarderIntent())) {
-                is ProfileBridgeResult.Value -> {
+                is ShuttleOutcome.Value -> {
                     val intent = result.value
                     if (intent != null) {
                         activity.startActivity(intent)
-                        return FileTransferResult(true, str(context, R.string.fb_opened_downloads))
+                        return FileTransferResult.Done(str(context, R.string.fb_opened_downloads))
                     }
                 }
-                else -> return FileTransferResult(
-                    false,
-                    profileBridgeFailureMessage(context, result, str(context, R.string.fb_open_files_failed)),
-                    failureReason = result.failureReason(),
-                )
+                is ShuttleOutcome.Failed -> return FileTransferResult.Failed(result.failure)
             }
             if (startProfileEntry(activity, profile)) {
-                return FileTransferResult(true, str(context, R.string.fb_opened_profile_entry))
+                return FileTransferResult.Done(str(context, R.string.fb_opened_profile_entry))
             }
-            FileTransferResult(false, str(context, R.string.fb_open_files_failed))
-        } catch (e: Throwable) {
-            DiagnosticLog.e(TAG, "open profile downloads failed", e)
-            FileTransferResult(false, e.message ?: str(context, R.string.fb_open_downloads_failed))
+            FileTransferResult.Failed(Failure(FailureReason.SpaceEntryUnreachable, OPERATION, "entry and forwarder both unavailable", profile.toId()))
+        } catch (e: RuntimeException) {
+            FileTransferResult.Failed(Failure(FailureReason.Unexpected, OPERATION, e.failureDetail()))
         }
     }
 
     private fun startProfileEntry(activity: Activity, profile: UserHandle): Boolean =
         ProfileEntryLauncher.start(activity, profile)
 
-    private fun prepareForwarderIntent(context: Context, intent: Intent): ProfileBridgeResult<Intent?> {
+    private fun prepareForwarderIntent(context: Context, intent: Intent): ShuttleOutcome<Intent?> {
         val install = installForwarding(context)
-        if (install !is ProfileBridgeResult.Value) return install.asFailureResult()
-        if (install.value != true) return ProfileBridgeResult.Value(null)
-        val forwarder = findCrossProfileForwarder(context, intent) ?: return ProfileBridgeResult.Value(null)
-        return ProfileBridgeResult.Value(intent.setComponent(forwarder).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
+        if (install is ShuttleOutcome.Failed) return install
+        if ((install as ShuttleOutcome.Value).value != true) return ShuttleOutcome.Value(null)
+        val forwarder = findCrossProfileForwarder(context, intent) ?: return ShuttleOutcome.Value(null)
+        return ShuttleOutcome.Value(intent.setComponent(forwarder).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
     }
 
-    private fun installForwarding(context: Context): ProfileBridgeResult<Boolean> =
+    private fun installForwarding(context: Context): ShuttleOutcome<Boolean> =
         runProfileBridgeOperation(
             context,
-            TAG,
-            "profile downloads forwarding install",
             command = InstallCrossProfileForwarding(CrossProfileForwardingKind.ProfileDownloads),
         )
 
@@ -107,7 +100,7 @@ internal class ProfileDownloadsOpener {
         PrismLocale.wrap(context).getString(id, *args)
 
     private companion object {
-        private const val TAG = "Prism.ProfileDownloadsOpen"
+        private const val OPERATION = "space.open_install_entry"
     }
 }
 

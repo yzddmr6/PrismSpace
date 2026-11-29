@@ -93,3 +93,18 @@ fun FailureCard(
         }
     }
 }
+
+/** [FailureHost] wired to the dispatch table of the activity it is shown in. */
+@Composable
+fun ActivityFailureHost(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val activity = remember(context) { context.findHostActivity() } ?: return
+    val kind = remember(activity) { failureHostKind(activity) }
+    FailureHost(modifier, dispatch = remember(activity, kind) { failureDispatch(activity, kind) }, hint = remember(activity, kind) { failureHint(activity, kind) })
+}
+
+private tailrec fun android.content.Context.findHostActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findHostActivity()
+    else -> null
+}

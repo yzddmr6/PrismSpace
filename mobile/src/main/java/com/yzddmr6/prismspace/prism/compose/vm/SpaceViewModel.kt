@@ -18,10 +18,12 @@ import com.yzddmr6.prismspace.controller.PrismAppClones
 import com.yzddmr6.prismspace.controller.PrismAppControl
 import com.yzddmr6.prismspace.controller.ClonePreparationStore
 import com.yzddmr6.prismspace.controller.SystemAppSelectionClient
-import com.yzddmr6.prismspace.prism.service.ProfileBridgeResult
-import com.yzddmr6.prismspace.prism.service.profileBridgeFailureMessage
+import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
+import com.yzddmr6.prismspace.engine.LAUNCH_OPERATION
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.prism.failure.FailureCenter
 import com.yzddmr6.prismspace.data.PrismAppListProvider
-import com.yzddmr6.prismspace.engine.LaunchResult
 import com.yzddmr6.prismspace.prism.compose.space.ChannelSource
 import com.yzddmr6.prismspace.prism.compose.space.PrismSpace
 import com.yzddmr6.prismspace.prism.compose.space.PrismSpaceKind
@@ -403,7 +405,7 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
             getApplication(), request.packageName, request.targetUserId, canLaunch = { uninstallHostResumed },
         )) {
             ProfileUninstallLauncher.Result.Launched -> UninstallLaunchReply.Launched
-            is ProfileUninstallLauncher.Result.Failed -> UninstallLaunchReply.Failed(result.message, result.reason)
+            is ProfileUninstallLauncher.Result.Failed -> UninstallLaunchReply.Failed(result.failure)
         }
     }
 
@@ -464,7 +466,10 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
         _uiState.value = _uiState.value.copy(feedbackMessage = null, feedbackIsError = false)
     }
 
-    fun reportTransientError(message: String) { setFeedback(message, isError = true) }
+    /** The one way this screen reports a failure: through the failure presenter and its carrier. */
+    fun reportFailure(failure: Failure, subject: String? = null) {
+        FailureCenter.report(getApplication(), failure, subject)
+    }
 
     fun clearMainCopyLostWarning() {
         _uiState.value = _uiState.value.copy(mainCopyLostPackage = null)
@@ -749,9 +754,8 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
         val app = appFor(pkg, segment) ?: return
         if (segment == SpaceSegment.Dual) {
             viewModelScope.launch checkSpace@{
-                if (selectedDualUsability() != SpaceUsability.Usable) {
-                    val fb = launchFeedback(LaunchResult.SpaceNotReady, app.label.toString(), prismResolver(context))
-                    setFeedback(fb.message, isError = fb.isError)
+                spaceActionGate(selectedDualUsability(), LAUNCH_OPERATION).failure?.let {
+                    reportFailure(it, app.label.toString())
                     return@checkSpace
                 }
                 PrismAppControl.launch(context, app)
@@ -768,17 +772,16 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
         if (dual == null) SpaceUsability.NotProvisioned else spaceRepo.usabilityOf(dual)
     }
 
-    /** Emits the state-specific uninstall guidance for an unusable space; fires no request. */
+    /** Presents the state-specific reason for an unusable space; fires no request. */
     private fun blockUninstallWithGuidance(usability: SpaceUsability) {
-        uninstallGate(usability, prismResolver(getApplication())).guidance
-            ?.let { setFeedback(it, isError = true) }
+        spaceActionGate(usability, "app.uninstall").failure?.let { reportFailure(it) }
     }
 
     fun setFrozen(pkg: String, frozen: Boolean) {
         val app = appFor(pkg, SpaceSegment.Dual) ?: return
         if (frozen && app.isCritical) {
             DiagnosticLog.i(TAG, "freeze refused for critical pkg=$pkg")
-            reportTransientError(prismResolver(getApplication())(R.string.dialog_critical_app_kept_available, emptyArray()))
+            setFeedback(prismResolver(getApplication())(R.string.dialog_critical_app_kept_available, emptyArray()), isError = false)
             return
         }
         viewModelScope.launch {
@@ -834,7 +837,10 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
                 }
                 refresh()
             } else {
-                setFeedback(res(R.string.lz_space_suspend_reinstall_failed, arrayOf()), isError = true)
+                // Without a ready channel, or when the privileged recovery did not lift it, the clone
+                // stays suspended by the other manager; an unobtainable channel names itself.
+                val reason = (privileged as? PrivilegedResolution.Unavailable)?.reason?.failure ?: FailureReason.AppFrozenByOther
+                reportFailure(Failure(reason, "clone.force_recover", "pkg=${prompt.pkg} channel=$privileged", app.user.toId()), app.label.toString())
             }
         }
     }
@@ -867,7 +873,7 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
         val app = appFor(pkg, SpaceSegment.Dual) ?: return
         if (!app.isSystem) return
         if (!available && app.isCritical) {
-            reportTransientError(prismResolver(getApplication())(R.string.dialog_critical_app_kept_available, emptyArray()))
+            setFeedback(prismResolver(getApplication())(R.string.dialog_critical_app_kept_available, emptyArray()), isError = false)
             return
         }
         viewModelScope.launch {
@@ -878,17 +884,21 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
             val result = withContext(Dispatchers.IO) {
                 SystemAppSelectionClient.setAvailable(context, app.user.toId(), pkg, available)
             }
-            val report = (result as? ProfileBridgeResult.Value)?.value
+            val report = (result as? ShuttleOutcome.Value)?.value
             val label = app.label.toString()
+            fun policyFailure(reason: FailureReason, bucket: String) =
+                reportFailure(Failure(reason, "system_apps.set_available", "pkg=$pkg available=$available policy=$bucket", app.user.toId()), label)
             when {
-                report == null -> setFeedback(profileBridgeFailureMessage(context, result,
-                    res(R.string.toast_cannot_clone, arrayOf(label))), isError = true)
+                report == null -> reportFailure(
+                    result.failureOrNull() ?: Failure(FailureReason.Unexpected, "system_apps.set_available", "pkg=$pkg empty report"),
+                    label,
+                )
                 available && pkg in report.available ->
                     setFeedback(res(R.string.toast_successfully_cloned, arrayOf(label)), isError = false)
                 !available && pkg in report.unavailable ->
                     setFeedback(res(R.string.lz_app_removed_system_from_space, arrayOf(label)), isError = false)
-                pkg in report.absent -> setFeedback(res(R.string.lz_sysapp_picker_result_issues, arrayOf(1, 0)), isError = true)
-                else -> setFeedback(res(R.string.lz_sysapp_picker_result_issues, arrayOf(0, 1)), isError = true)
+                pkg in report.absent -> policyFailure(FailureReason.AppMissing, "absent")
+                else -> policyFailure(FailureReason.PolicyRestricted, if (pkg in report.failed) "failed" else "refused")
             }
             reloads.request(SpaceReloadRequest(setOf(app.user.toId()), reason = "policy"))
         }
@@ -982,9 +992,9 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
                 is UninstallLaunchReply.Failed -> {
                     PrismAppControl.logUninstallLaunchOutcome(
                         request.packageName, system, launched = false,
-                        failureReason = reply.reason ?: reply.message,
+                        failureReason = reply.failure.reason.code,
                     )
-                    reply.message?.let { setFeedback(it, isError = true) }
+                    reportFailure(reply.failure, appFor(request.packageName, SpaceSegment.Dual)?.label?.toString())
                     val mainExists = withContext(Dispatchers.IO) { mainCopyExists(request.packageName) }
                     completeUninstallTransition(UninstallQueueReducer.launchFailed(uninstallQueue, mainExists))
                 }
@@ -996,9 +1006,8 @@ class SpaceViewModel(app: Application, private val savedState: SavedStateHandle)
      *  their verified outcomes; unlaunched heads are honestly reported as not attempted. */
     private fun abortUninstallQueue(usability: SpaceUsability) {
         val res = prismResolver(getApplication())
-        val guidance = uninstallGate(usability, res).guidance
-            ?: res(R.string.prompt_space_not_ready, emptyArray())
-        AppFeedbackBus.emit(uninstallAbortFeedback(uninstallQueue, uninstallSkipped, guidance, res))
+        AppFeedbackBus.emit(uninstallAbortFeedback(uninstallQueue, uninstallSkipped, res))
+        spaceActionGate(usability, "app.uninstall").failure?.let { reportFailure(it) }
         uninstallValidationJob?.cancel()
         uninstallQueue = UninstallQueueState()
         uninstallSkipped = 0

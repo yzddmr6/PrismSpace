@@ -1,5 +1,7 @@
 package com.yzddmr6.prismspace.provisioning
 
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.failure.PrismFailureException
 import android.content.Context
 import android.os.SystemClock
 import android.preference.PreferenceManager
@@ -92,7 +94,7 @@ internal class SystemAppPolicyEngine(
             null -> initial.status
         }
         val updated = initial.copy(status = status, overrides = overrides)
-        if (!persistence.write(updated)) error("Failed to persist system app selection")
+        if (!persistence.write(updated)) throw PrismFailureException(FailureReason.ProfileStorageUnwritable, "persist system app selection: write=false")
         val force = accepted.mapTo(LinkedHashSet()) { it.pkg }
         val report = applyPolicy(updated, collected, ConvergeReason.Selection, force)
         // Report the packages this selection touched plus any whose target flipped with the status.
@@ -176,7 +178,7 @@ internal class SystemAppPolicyEngine(
         if (stored.status != null) return stored
         val initialized = if (needsPolicySeeding(provisionState, stored.status)) seed(stored, collected)
             else stored.copy(status = SelectionStatus.Pending)
-        if (!persistence.write(initialized)) error("Failed to persist system app policy state")
+        if (!persistence.write(initialized)) throw PrismFailureException(FailureReason.ProfileStorageUnwritable, "persist system app policy state: write=false")
         return initialized
     }
 

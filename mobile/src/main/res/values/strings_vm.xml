@@ -21,7 +21,7 @@
     <string name="lz_vm_batch_uninstall_ok">Uninstalling %1$d apps</string>
     <string name="lz_vm_batch_uninstall_partial">Uninstall started: %1$d succeeded, %2$d failed</string>
     <string name="lz_vm_uninstall_queue_summary">Uninstall complete: %1$d removed, %2$d not removed, %3$d unconfirmed.</string>
-    <string name="lz_vm_uninstall_queue_aborted">Uninstall stopped: %1$d removed, %2$d not removed, %3$d unconfirmed, %4$d not attempted. %5$s</string>
+    <string name="lz_vm_uninstall_queue_aborted">Uninstall stopped: %1$d removed, %2$d not removed, %3$d unconfirmed, %4$d not attempted.</string>
 
     <!-- Batch clone results: staging is "prepared" (never "cloned"); installed = verified enhanced-route install. -->
     <string name="lz_vm_batch_clone_prepared">Prepared install packages for %1$d apps — confirm installation in the dual space</string>
@@ -32,28 +32,13 @@
     <string name="lz_vm_batch_clone_failed">Failed to clone %1$d apps</string>
 
     <!-- ProvisioningFeedback: create -->
-    <string name="lz_vm_create_success">A new dual space has been created</string>
-    <string name="lz_vm_create_root_unavailable">A privileged channel is required to create a space: install and start Shizuku (Android 11+ can activate it via wireless debugging) or Sui, or enable Root, then retry</string>
-    <string name="lz_vm_create_convergence_timeout">The space was created, but in-space initialization did not finish in time. Go to Settings → Repair dual space to finish it automatically.</string>
-    <string name="lz_vm_create_cap_reached">Reached this device\'s space limit (up to %1$d users); cannot create more</string>
-    <string name="lz_vm_create_managed_profile_limit">This device only allows one dual space (the system work-profile limit has been reached); cannot create more</string>
-    <string name="lz_vm_create_failed">Failed to create space: %1$s. You can retry</string>
-    <string name="lz_vm_create_blocked_existing">A dual-space profile already exists. Repair it or remove it before creating another.</string>
-    <string name="lz_vm_create_blocked_orphan">Android already has a work profile not managed by PrismSpace. Remove it from system settings before creating a dual space.</string>
-    <string name="lz_vm_delete_manual_required">PrismSpace cannot remove this profile in-app. Complete removal in Android system settings.</string>
 
     <!-- ProvisioningFeedback: delete -->
     <string name="lz_vm_delete_success">The dual space has been deleted</string>
-    <string name="lz_vm_delete_failed">Failed to delete space: %1$s. The space was not destroyed; you can retry</string>
 
     <!-- Shared fallback for unknown reasons -->
-    <string name="lz_vm_unknown_error">Unknown error</string>
 
     <!-- LaunchFeedback -->
-    <string name="lz_vm_launch_space_not_ready">The dual space is not ready yet; check the space status or permission mode in Settings</string>
-    <string name="lz_vm_launch_app_missing">%1$s has no launchable entry in this space</string>
-    <string name="lz_vm_launch_denied">No permission to access this space; please check the permission mode</string>
-    <string name="lz_vm_launch_unknown">Could not launch %1$s: %2$s</string>
 
     <!-- PrismSettingsModeState: mode cards -->
     <string name="lz_vm_mode_normal_title">Normal mode</string>

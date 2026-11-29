@@ -61,9 +61,13 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import com.yzddmr6.prismspace.prism.service.FileBridgeService
-import com.yzddmr6.prismspace.prism.service.FileTransferFailureReason
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.prism.failure.FailureCenter
+import com.yzddmr6.prismspace.prism.failure.presentFailure
+import com.yzddmr6.prismspace.prism.compose.vm.prismResolver
 import com.yzddmr6.prismspace.prism.service.FileTransferResult
-import com.yzddmr6.prismspace.prism.service.ProfileBridgeResult
+import com.yzddmr6.prismspace.shuttle.ShuttleOutcome
 import com.yzddmr6.prismspace.prism.service.ProfileEntryLauncher
 import com.yzddmr6.prismspace.prism.service.TransferDirection
 import com.yzddmr6.prismspace.prism.transfer.TransferKind
@@ -71,7 +75,6 @@ import com.yzddmr6.prismspace.prism.transfer.TransferLedger
 import com.yzddmr6.prismspace.prism.transfer.TransferLedgerRecord
 import com.yzddmr6.prismspace.prism.transfer.TransferPaths
 import com.yzddmr6.prismspace.prism.transfer.TransferRole
-import com.yzddmr6.prismspace.prism.service.profileBridgeFailureMessage
 import com.yzddmr6.prismspace.prism.service.runProfileBridgeOperation
 import rikka.shizuku.Shizuku
 import rikka.shizuku.Shizuku.UserServiceArgs
@@ -92,7 +95,7 @@ class PrismAppClones(
 
 	fun request(): CloneRequestOutcome {
 		val target = Users.profile ?: run {
-			feedback(PrismLocale.wrap(context).getString(R.string.fb_need_create_space), isError = true)
+			FailureCenter.report(context, Failure(FailureReason.SpaceMissing, CLONE_OPERATION, "pkg=$pkg"))
 			return CloneRequestOutcome.Unavailable
 		}
 
@@ -175,8 +178,8 @@ class PrismAppClones(
 					// single per-run activation attempt and the retry of this package.
 					val result = stageApkSetToProfile(context, app, apks, allowActivationRetry = false)
 					when {
-						result.success -> BatchCloneResult.Prepared
-						result.failureReason == FileTransferFailureReason.SpaceInactive ->
+						result is FileTransferResult.Done -> BatchCloneResult.Prepared
+						(result as FileTransferResult.Failed).failure.reason == FailureReason.SpacePaused ->
 							BatchCloneResult.Failed(needsActivation = true)
 						else -> BatchCloneResult.Failed()
 					}
@@ -220,7 +223,7 @@ class PrismAppClones(
 		}
 
 		var result = importOnce()
-		if (allowActivationRetry && !result.success && result.failureReason == FileTransferFailureReason.SpaceInactive) {
+		if (allowActivationRetry && (result as? FileTransferResult.Failed)?.failure?.reason == FailureReason.SpacePaused) {
 			val profile = Users.profile
 			val activated = if (profile != null && SDK_INT >= P) {
 				onActivating()
@@ -235,7 +238,7 @@ class PrismAppClones(
 				result = importOnce()
 			}
 		}
-		if (result.success) {
+		if (result is FileTransferResult.Done) {
 			ClonePreparationStore.add(context, pkg)
 			// The outgoing half in the main-space ledger, titled "label-package"; the dual half is
 			// recorded where the suite is published (MobileFileBridgePort.importApkSet).
@@ -321,11 +324,11 @@ class PrismAppClones(
 
 					override fun onServiceDisconnected(name: ComponentName?) {
 						DiagnosticLog.w(TAG, "Shizuku batch service disconnected before completion pkg=$pkg")
-						finish(PrivilegedCloneReply(-1, "ServiceDisconnected", "service_disconnected"))
+						finish(PrivilegedCloneReply(-1, "ServiceDisconnected", "service_disconnected", noResponse = true))
 					}
 				}
 				main.postDelayed({
-					finish(PrivilegedCloneReply(-1, "Timeout", "service_timeout"))
+					finish(PrivilegedCloneReply(-1, "Timeout", "service_timeout", noResponse = true))
 				}, 20_000)
 				cont.invokeOnCancellation { finish(PrivilegedCloneReply(-1, "Cancelled", "cancelled")) }
 				try {
@@ -355,18 +358,19 @@ class PrismAppClones(
 	 *  profile, no APK copy, no privilege). Only a verified "available" result counts as cloned. */
 	private suspend fun enableSystemAppViaPolicy(target: UserHandle) {
 		val result = withContext(Dispatchers.IO) { SystemAppSelectionClient.setAvailable(context, target.toId(), pkg, available = true) }
-		val report = (result as? ProfileBridgeResult.Value)?.value
-		if (report == null) {
-			feedback(
-				profileBridgeFailureMessage(context, result, PrismLocale.wrap(context).getString(R.string.toast_cannot_clone, app.label)),
-				isError = true,
-			)
-			return
-		}
+		val report = when (result) {
+			is ShuttleOutcome.Failed -> return FailureCenter.report(context, result.failure, app.label.toString())
+			is ShuttleOutcome.Value -> result.value
+		} ?: return FailureCenter.report(context, Failure(FailureReason.Unexpected, CLONE_OPERATION, "pkg=$pkg empty policy report"), app.label.toString())
 		if (pkg in report.available) {
 			onCloneStateChanged()
 			feedback(PrismLocale.wrap(context).getString(R.string.toast_successfully_cloned, app.label))
-		} else feedback(PrismLocale.wrap(context).getString(R.string.toast_cannot_clone, app.label), isError = true)
+		} else {
+			// The profile-side policy answered without making it available: gone from the device, or refused.
+			val reason = if (pkg in report.absent) FailureReason.AppMissing else FailureReason.PolicyRestricted
+			val bucket = when (pkg) { in report.unavailable -> "unavailable"; in report.absent -> "absent"; in report.failed -> "failed"; else -> "ignored" }
+			FailureCenter.report(context, Failure(reason, CLONE_OPERATION, "pkg=$pkg policy=$bucket", target.toId()), app.label.toString())
+		}
 	}
 
 	private suspend fun cloneApp(source: PrismAppInfo, target: UserHandle, mode: PrismMode) {
@@ -401,12 +405,9 @@ class PrismAppClones(
 						onCloneStateChanged()
 						feedback(PrismLocale.wrap(context).getString(R.string.toast_successfully_cloned, source.label))
 					} else {
-						val localized = PrismLocale.wrap(context)
-						feedback(
-							if (result.rootAvailable) localized.getString(R.string.toast_cannot_clone, source.label)
-							else localized.getString(R.string.toast_clone_root_unavailable),
-							isError = true,
-						)
+						// su answered but `pm install-existing` did not report the install: the system refused it.
+						val reason = if (result.rootAvailable) FailureReason.InstallRejectedBySystem else FailureReason.RootDenied
+						FailureCenter.report(context, Failure(reason, CLONE_OPERATION, "pkg=$pkg route=root", target.toId()), source.label.toString())
 					}
 					return
 				}
@@ -433,10 +434,8 @@ class PrismAppClones(
 					val args = UserServiceArgs(component).daemon(false).processNameSuffix(pkg).tag(shizukuServiceTag)
 					val done = java.util.concurrent.atomic.AtomicBoolean(false)
 					val main = Handler(Looper.getMainLooper())
-					fun fail(reason: String) = feedback(
-						PrismLocale.wrap(context).getString(R.string.lz_app_clone_shizuku_failed, reason),
-						isError = true,
-					)
+					fun fail(reply: PrivilegedCloneReply) =
+						FailureCenter.report(context, reply.failure(pkg, target.toId()), source.label.toString())
 					lateinit var conn: ServiceConnection
 					conn = object : ServiceConnection {
 						override fun onServiceConnected(name: ComponentName, service: IBinder) {
@@ -459,7 +458,7 @@ class PrismAppClones(
 									onCloneStateChanged()
 									feedback(PrismLocale.wrap(context).getString(R.string.toast_successfully_cloned, source.label))
 								} else {
-									fail(result.userFacingReason())
+									fail(result)
 								}
 							}
 						}
@@ -468,14 +467,14 @@ class PrismAppClones(
 							DiagnosticLog.i(TAG, "Shizuku service disconnected before completion pkg=$pkg targetUser=${target.toId()} name=$name")
 							if (done.compareAndSet(false, true)) {
 								main.removeCallbacksAndMessages(null)
-								fail("service_disconnected")
+								fail(PrivilegedCloneReply(-1, "ServiceDisconnected", "service_disconnected", noResponse = true))
 							}
 						}
 					}
 					main.postDelayed({
 						if (done.compareAndSet(false, true)) {
 							runCatching { Shizuku.unbindUserService(args, conn, true) }
-							fail("service_timeout")
+							fail(PrivilegedCloneReply(-1, "Timeout", "service_timeout", noResponse = true))
 						}
 					}, 20_000)
 					try {
@@ -485,7 +484,7 @@ class PrismAppClones(
 						DiagnosticLog.e(TAG, "Shizuku bindUserService failed for $pkg", e)
 						if (done.compareAndSet(false, true)) {
 							main.removeCallbacksAndMessages(null)
-							fail(e.javaClass.simpleName.ifBlank { "bind_failed" })
+							fail(PrivilegedCloneReply(-1, e.javaClass.name, e.message, noResponse = true))
 						}
 					}
 					return
@@ -512,7 +511,7 @@ class PrismAppClones(
 			analytics().event("clone_file_sync").with(Analytics.Param.ITEM_ID, pkg).send()
 			val apks = fullApkSet(source)
 			if (apks.isEmpty()) {
-				feedback(PrismLocale.wrap(context).getString(R.string.toast_cannot_clone, source.label), isError = true)
+				FailureCenter.report(context, Failure(FailureReason.SourceUnreadable, CLONE_OPERATION, "pkg=$pkg empty apk set"), source.label.toString())
 				return
 			}
 			val localized = PrismLocale.wrap(context)
@@ -532,27 +531,30 @@ class PrismAppClones(
 			        ClonePreparationSheet(source.label.toString(), prepared.value, preparationError.value,
 			            onInstall = {
 			                val openResult = FileBridgeService().openProfileInstallEntry(activity)
-			                if (openResult.success) progressSheet.dismiss()
-			                else feedback(openResult.message, isError = true)
+			                when (openResult) {
+			                    is FileTransferResult.Done -> progressSheet.dismiss()
+			                    is FileTransferResult.Failed -> FailureCenter.report(context, openResult.failure)
+			                }
 			            }, onDismiss = { progressSheet.dismiss() })
 			    }
 			}
 			vm.viewModelScope.launch {
 				val result = stageApkSetToProfile(context, source, apks, onActivating = {
-					feedback(PrismLocale.wrap(context).getString(R.string.prompt_activating_space), isError = false)
+					feedback(PrismLocale.wrap(context).getString(R.string.prompt_activating_space))
 				})
 
-				if (!result.success) {
-					preparationError.value = result.message
-					if (result.failureReason == FileTransferFailureReason.BridgeNotReady) {
+				if (result is FileTransferResult.Failed) {
+					val failure = result.failure
+					preparationError.value = presentFailure(failure, source.label.toString(), res = prismResolver(context)).body
+					if (failure.reason == FailureReason.SpaceDisconnected) {
 						val profile = Users.profile
 						if (profile != null && ProfileEntryLauncher.start(activity, profile)) {
-							feedback(PrismLocale.wrap(context).getString(R.string.fb_opened_profile_entry_retry), isError = false)
+							feedback(PrismLocale.wrap(context).getString(R.string.fb_opened_profile_entry_retry))
 						} else {
-							feedback(result.message, isError = true)
+							FailureCenter.report(context, failure, source.label.toString())
 						}
 					} else {
-						feedback(result.message, isError = true)
+						FailureCenter.report(context, failure, source.label.toString())
 					}
 					return@launch
 				}
@@ -562,9 +564,8 @@ class PrismAppClones(
 			}
 		}
 
-		// Clone results surface through the unified Snackbar bus hosted by MainActivity.
-		private fun feedback(message: String, isError: Boolean = false) =
-			AppFeedbackBus.emit(ActionFeedback(message, isError))
+		// Progress and success go to the short channel; failures go to the failure carrier.
+		private fun feedback(message: String) = AppFeedbackBus.emit(ActionFeedback(message, isError = false))
 
 
 
@@ -579,14 +580,23 @@ internal data class PrivilegedCloneReply(
 	val resultCode: Int,
 	val exceptionClass: String?,
 	val message: String?,
+	/** The worker never answered (disconnect, timeout, bind failure): Shizuku did not respond. */
+	val noResponse: Boolean = false,
 ) {
-	fun userFacingReason(): String {
-		val type = exceptionClass?.substringAfterLast('.')?.takeIf { it.isNotBlank() }
-		val detail = message?.replace(Regex("\\s+"), " ")?.trim()?.take(120)?.takeIf { it.isNotBlank() }
-		return listOfNotNull(type, detail).joinToString(": ").ifBlank { "result_$resultCode" }
+	/** 0 = the worker ran but the install could not be verified for the target user (the system
+	 *  refused it); a silent worker is Shizuku not responding; anything else is unforeseen. */
+	fun failure(pkg: String, targetUser: Int): Failure {
+		val detail = "pkg=$pkg code=$resultCode exception=${exceptionClass ?: "-"} message=${message ?: "-"}"
+		val reason = when {
+			noResponse -> FailureReason.ShizukuNoResponse
+			resultCode == 0 -> FailureReason.InstallRejectedBySystem
+			else -> FailureReason.Unexpected
+		}
+		return Failure(reason, CLONE_OPERATION, detail, targetUser)
 	}
 }
 
+private const val CLONE_OPERATION = "clone.install"
 private const val TAG = "Prism.AC"
 
 enum class CloneRequestOutcome { Started, Unavailable }

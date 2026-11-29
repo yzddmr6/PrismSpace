@@ -46,8 +46,10 @@ class TransferOpenPlannerTest {
         assertEquals(ViewerChoice.Chooser(emptyList()), TransferOpenPlanner.selectViewer(listOf(gallery, photos)))
     }
 
+    private val PAUSED = com.yzddmr6.prismspace.failure.Failure(com.yzddmr6.prismspace.failure.FailureReason.SpacePaused, "xfer.open")
+
     @Test fun receivedRowsOpenLocally() {
-        assertEquals(OpenRoute.Local, TransferOpenPlanner.planOpenRoute(TransferRole.Received, 0, SpaceActionGate(false, "x")))
+        assertEquals(OpenRoute.Local, TransferOpenPlanner.planOpenRoute(TransferRole.Received, 0, SpaceActionGate(false, PAUSED)))
         assertEquals(OpenRoute.Local, TransferOpenPlanner.planOpenRoute(TransferRole.Received, null, null))
     }
 
@@ -59,8 +61,8 @@ class TransferOpenPlannerTest {
 
     @Test fun closedGateBlocksWithItsGuidance() {
         assertEquals(
-            OpenRoute.Blocked("resume first"),
-            TransferOpenPlanner.planOpenRoute(TransferRole.Sent, 23, SpaceActionGate(false, "resume first")),
+            OpenRoute.Blocked(PAUSED),
+            TransferOpenPlanner.planOpenRoute(TransferRole.Sent, 23, SpaceActionGate(false, PAUSED)),
         )
     }
 
@@ -79,13 +81,13 @@ class TransferOpenPlannerTest {
 
     @Test fun shareFromTheOwningUserIsLocalEvenWhenTheGateIsClosed() {
         // Vendor share proxy: the receiver ran in the target user, so the files already live here.
-        assertEquals(OpenRoute.Local, TransferOpenPlanner.planShareRoute(0, 0, SpaceActionGate(false, "x")))
+        assertEquals(OpenRoute.Local, TransferOpenPlanner.planShareRoute(0, 0, SpaceActionGate(false, PAUSED)))
         assertEquals(OpenRoute.Local, TransferOpenPlanner.planShareRoute(24, 24, null))
     }
 
     @Test fun shareToTheOtherUserRoutesLikeOpeningASentRow() {
         val usable = SpaceActionGate(true, null)
-        val closed = SpaceActionGate(false, "resume first")
+        val closed = SpaceActionGate(false, PAUSED)
         val cases = listOf<Pair<Int?, SpaceActionGate?>>(
             24 to usable,
             24 to closed,
@@ -101,7 +103,7 @@ class TransferOpenPlannerTest {
         }
         assertEquals(OpenRoute.Forwarded(24), TransferOpenPlanner.planShareRoute(24, 0, usable))
         assertEquals(OpenRoute.Forwarded(0), TransferOpenPlanner.planShareRoute(0, 24, null))
-        assertEquals(OpenRoute.Blocked("resume first"), TransferOpenPlanner.planShareRoute(24, 0, closed))
+        assertEquals(OpenRoute.Blocked(PAUSED), TransferOpenPlanner.planShareRoute(24, 0, closed))
         assertTrue(TransferOpenPlanner.planShareRoute(null, 0, usable) is OpenRoute.Blocked)
     }
 

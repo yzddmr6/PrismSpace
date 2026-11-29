@@ -1,5 +1,8 @@
 package com.yzddmr6.prismspace.data
 
+import com.yzddmr6.prismspace.failure.Failure
+import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.failure.record
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -114,20 +117,9 @@ class PrismAppListProvider : AppListProvider<PrismAppInfo>() {
 					mLauncherEntries[profile] = entries.filter(ProfileAppEntry::launcherEntry).mapTo(HashSet(), ProfileAppEntry::packageName)
 					mEntryActions[profile] = entries.mapNotNull { e -> e.entryAction?.let { e.packageName to it } }.toMap()
 				}?.asSequence()?.map(ProfileAppEntry::toApplicationInfo)
-				is ShuttleOutcome.NotReady -> null.also {
-					Log.w(TAG, "Unable to refresh profile apps user=${profile.toId()}: shuttle not ready ${outcome.cause}")
-				}
-				ShuttleOutcome.TimedOut -> null.also {
-					Log.w(TAG, "Unable to refresh profile apps user=${profile.toId()}: shuttle timed out")
-				}
-				is ShuttleOutcome.Failed -> null.also {
-					Log.w(TAG, "Unable to refresh profile apps user=${profile.toId()}", outcome.error)
-				}
-				is ShuttleOutcome.Skipped -> null.also {
-					// A paused/locked space is an expected state, not a fault.
-					val message = "Unable to refresh profile apps user=${profile.toId()}: ${outcome.reason}"
-					if (outcome.reason == ShuttleProvider.PROFILE_UNAVAILABLE) Log.i(TAG, message) else Log.w(TAG, message)
-				}
+				// The failure already has its one record (bridge or query below); a paused or locked
+				// space simply shows no dual-space list.
+				is ShuttleOutcome.Failed -> null
 			}
 		} else (context().packageManager.getInstalledApplications(PM_FLAGS_APP_INFO)
 				+ context().queryLaunchableAppsInCurrentUser()).asSequence()
@@ -150,7 +142,7 @@ class PrismAppListProvider : AppListProvider<PrismAppInfo>() {
 
 	private fun queryProfileApps(profile: UserHandle): ShuttleOutcome<List<ProfileAppEntry>> {
 		val target = BridgeTargets.profile(profile.toId())
-			?: return ShuttleOutcome.Skipped("profile_missing")
+			?: return ShuttleOutcome.Failed(Failure(FailureReason.SpaceMissing, QUERY_APPS_OPERATION, "unmanaged profile", profile.toId()))
 		val accumulator = ProfileAppPageAccumulator()
 		var pageIndex = 0
 		do {
@@ -159,18 +151,17 @@ class PrismAppListProvider : AppListProvider<PrismAppInfo>() {
 			)) {
 				is ShuttleOutcome.Value -> {
 					val page = outcome.value ?: return ShuttleOutcome.Failed(
-						IllegalStateException("Profile app page returned null"),
+						Failure(FailureReason.Unexpected, QUERY_APPS_OPERATION, "page $pageIndex returned null", profile.toId()).record(),
 					)
 					if (!accumulator.accept(page)) return ShuttleOutcome.Value(accumulator.entries)
 					pageIndex++
 				}
-				is ShuttleOutcome.NotReady -> return outcome
-				ShuttleOutcome.TimedOut -> return ShuttleOutcome.TimedOut
 				is ShuttleOutcome.Failed -> return outcome
-				is ShuttleOutcome.Skipped -> return outcome
 			}
 		} while (pageIndex < MAX_PROFILE_APP_PAGES)
-		return ShuttleOutcome.Failed(IllegalStateException("Profile app pagination exceeded $MAX_PROFILE_APP_PAGES pages"))
+		return ShuttleOutcome.Failed(
+			Failure(FailureReason.Unexpected, QUERY_APPS_OPERATION, "pagination exceeded $MAX_PROFILE_APP_PAGES pages", profile.toId()).record(),
+		)
 	}
 
 	private fun getAppInfo(pkg: String, profile: UserHandle): ApplicationInfo? {
@@ -362,3 +353,5 @@ internal fun mergeAppsByPackage(
 	profileApps.forEach { merged[it.packageName] = it }
 	return merged.values.asSequence()
 }
+
+private const val QUERY_APPS_OPERATION = "app_list.query_profile_apps"

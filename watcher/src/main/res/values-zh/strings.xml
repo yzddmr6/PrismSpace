@@ -18,4 +18,5 @@
     <string name="notification_permission_was_granted_text">是否撤销此权限？</string>
     <string name="action_revoke_granted">撤销</string>
     <string name="action_keep_granted">保持授予</string>
+    <string name="toast_quiet_mode_settings_unavailable">这个系统没有可以暂停双开空间的设置页面。请在 PrismSpace 里暂停。</string>
 </resources>

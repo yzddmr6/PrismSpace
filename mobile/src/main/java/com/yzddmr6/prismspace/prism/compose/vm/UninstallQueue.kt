@@ -30,8 +30,7 @@ internal enum class UninstallOutcomeStatus { Success, Cancelled, TimedOut }
 internal sealed interface UninstallLaunchReply {
     data object Launched : UninstallLaunchReply
 
-    /** @param message user-facing guidance; @param reason classified cause for diagnostics. */
-    data class Failed(val message: String?, val reason: String? = null) : UninstallLaunchReply
+    data class Failed(val failure: com.yzddmr6.prismspace.failure.Failure) : UninstallLaunchReply
 }
 
 /** The launch step of the uninstall queue: routes the request into the managed profile. */

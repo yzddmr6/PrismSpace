@@ -17,4 +17,5 @@
     <string name="notification_permission_was_granted_text">Would you like to revoke this permission?</string>
     <string name="action_revoke_granted">Revoke</string>
     <string name="action_keep_granted">Keep granted</string>
+    <string name="toast_quiet_mode_settings_unavailable">This system has no settings page for pausing the dual space. Pause it from PrismSpace instead.</string>
 </resources>

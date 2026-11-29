@@ -1,5 +1,8 @@
 package com.yzddmr6.prismspace.prism.compose.component
 
+import com.yzddmr6.prismspace.prism.failure.FailureCenter
+import com.yzddmr6.prismspace.prism.failure.failureSentence
+import com.yzddmr6.prismspace.prism.service.FileTransferResult
 import android.app.Activity
 import android.content.Context
 import android.util.Log
@@ -200,7 +203,7 @@ fun AppActionSheet(
                 if (!row.system) SheetAction(
                     icon = PrismIcons.Trash,
                     title = stringResource(R.string.lz_app_uninstall_clone),
-                    subtitle = if (uninstallEntry.enabled) null else uninstallEntry.guidance,
+                    subtitle = if (uninstallEntry.enabled) null else failureSentence(context, uninstallEntry.failure),
                     danger = true,
                     enabled = uninstallEntry.enabled,
                 ) {
@@ -208,7 +211,7 @@ fun AppActionSheet(
                     // fires no uninstall request (fail closed; the request itself is re-checked
                     // against fresh usability inside vm.remove).
                     if (!uninstallEntry.enabled) {
-                        uninstallEntry.guidance?.let(vm::reportTransientError)
+                        uninstallEntry.failure?.let { vm.reportFailure(it) }
                         return@SheetAction
                     }
                     dismiss()
@@ -252,19 +255,19 @@ fun AppActionSheet(
                     SheetAction(
                         icon = PrismIcons.Add,
                         title = stringResource(R.string.lz_app_continue_install),
-                        subtitle = if (installEntry.enabled) null else installEntry.guidance,
+                        subtitle = if (installEntry.enabled) null else failureSentence(context, installEntry.failure),
                         enabled = installEntry.enabled,
                     ) {
                         // Pending-install gate: the 待安装 record stays untouched; a blocked tap only
                         // surfaces the state guidance and fires no install flow.
                         if (!installEntry.enabled) {
-                            installEntry.guidance?.let(vm::reportTransientError)
+                            installEntry.failure?.let { vm.reportFailure(it) }
                             return@SheetAction
                         }
                         dismiss()
                         if (activity != null) {
                             val result = FileBridgeService().openProfileInstallEntry(activity)
-                            if (!result.success) AppFeedbackBus.emit(ActionFeedback(result.message, true))
+                            if (result is FileTransferResult.Failed) FailureCenter.report(context, result.failure)
                         }
                     }
                 } else {

@@ -22,7 +22,6 @@
     <string name="lz_app_method_root_summary_ready">Silently install into the dual space via Root</string>
     <string name="lz_app_filesync_install_later">Install later</string>
     <string name="lz_app_continue_install">Continue installation</string>
-    <string name="lz_app_clone_shizuku_failed">Clone via Shizuku failed (%1$s). Check Shizuku/Sui authorization, or use file-sync installation instead.</string>
 
     <!-- DeleteSpaceSheets -->
     <string name="lz_app_delete_dual_space">Delete dual space</string>
