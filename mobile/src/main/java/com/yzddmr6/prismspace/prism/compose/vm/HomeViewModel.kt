@@ -8,7 +8,7 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.yzddmr6.prismspace.prism.compose.space.countsAsUserClone
+import com.yzddmr6.prismspace.prism.compose.space.isCountedClone
 import com.yzddmr6.prismspace.analytics.CrashMarker
 import com.yzddmr6.prismspace.analytics.DiagnosticLog
 import com.yzddmr6.prismspace.controller.ClonePreparationStore
@@ -320,7 +320,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         } else emptyList()
         val userClones = dualApps.filter { app ->
             // Count user apps and system apps the profile policy enables by choice, not provisioned tools.
-            app.shouldShowAsEnabled() && app.countsAsUserClone(context.packageName)
+            app.isCountedClone(context.packageName)
         }
         val cloneCount = userClones.size
         val overviewClones = userClones.sortedBy { it.label.toString().lowercase() }.take(5)

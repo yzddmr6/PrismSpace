@@ -14,6 +14,7 @@
     <string name="lz_shell_prepare_confirm">3 · 在系統安裝程式中確認安裝</string>
     <string name="lz_shell_space_details">空間詳細資訊</string>
     <string name="lz_shell_space_details_summary">雙開空間中有 %1$d 個分身，應用程式、帳號和檔案與主空間互相隔離。</string>
+    <string name="lz_shell_space_details_summary_uncounted">雙開空間中的應用程式、帳號和檔案與主空間互相隔離。</string>
     <string name="lz_shell_pending_unavailable">暫時讀不到待安裝的應用程式。請回到主空間的 PrismSpace 重新連線雙開空間後再試。</string>
     <string name="lz_space_detail_unknown">分身狀態待確認</string>
     <string name="lz_space_cached_list">目前讀不到雙開空間，清單裡的分身狀態可能不是最新的。</string>

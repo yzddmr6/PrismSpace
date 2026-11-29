@@ -45,6 +45,7 @@
     <string name="lz_clone_fallback_note">%1$s not used: %2$s</string>
     <string name="lz_clone_done">Done</string>
     <string name="lz_app_delete_dual_space_warning_count">Permanently deletes %1$d clones together with their accounts, app data and the files in the space. This cannot be undone.</string>
+    <string name="lz_app_delete_dual_space_warning_all">Permanently deletes every clone in the dual space together with their accounts, app data and the files in the space. This cannot be undone.</string>
     <string name="lz_app_freeze_subtitle">A frozen clone does not run or show on the home screen; its data is kept and you can unfreeze it any time</string>
     <string name="lz_app_frozen_ok">%1$s is frozen</string>
     <string name="lz_app_unfrozen_ok">%1$s is unfrozen</string>

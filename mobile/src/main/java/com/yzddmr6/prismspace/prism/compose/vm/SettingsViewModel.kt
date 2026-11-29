@@ -17,6 +17,7 @@ import com.yzddmr6.prismspace.bridge.BridgeTargets
 import com.yzddmr6.prismspace.controller.ClonePreparationStore
 import com.yzddmr6.prismspace.controller.PrismAppControl
 import com.yzddmr6.prismspace.prism.compose.space.countsAsUserClone
+import com.yzddmr6.prismspace.prism.compose.space.isCountedClone
 import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.prism.compose.component.PrismLevel
 import com.yzddmr6.prismspace.prism.compose.space.DeletionEvent
@@ -102,7 +103,8 @@ data class SettingsUiModel(
     // Real aggregated dual-space usability (locked / bridge-down drive the 暂停所有分身 switch's
     // disabled reason) and the clone count used by the danger-zone delete confirmation.
     val spaceUsability: SpaceUsability = SpaceUsability.Unknown,
-    val cloneCount: Int = 0,
+    /** null = not known (the space's package list is not readable now): no number is shown. */
+    val cloneCount: Int? = null,
     // Single source of truth for which mode the user has selected
     val selectedMode: PrismMode = PrismMode.Normal,
     // Non-null when an update check found a newer release.
@@ -726,15 +728,11 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         )
         val dual = spaceRepo.dualSpace()
         val usability = dual?.let { spaceRepo.usabilityOf(it) } ?: SpaceUsability.NotProvisioned
-        val cloneCount = runCatching {
-            val self = context.packageName
-            // Same counting rule as Home: user apps and system apps enabled by choice.
-            spaceRepo.dualSpace()?.let { d ->
-                spaceRepo.installedApps(d).count { app ->
-                    app.shouldShowAsEnabled() && app.countsAsUserClone(self)
-                }
-            } ?: 0
-        }.getOrElse { 0 }
+        // The same 分身 rule as Home; known only while the space's package list can be read (usable),
+        // otherwise the list is empty for lack of access, not for lack of clones.
+        val cloneCount = if (dual == null || usability != SpaceUsability.Usable) null else runCatching {
+            spaceRepo.installedApps(dual).count { it.isCountedClone(context.packageName) }
+        }.getOrNull()
         return result.copy(
             feedbackMessage = current?.feedbackMessage,
             feedbackIsError = current?.feedbackIsError ?: false,

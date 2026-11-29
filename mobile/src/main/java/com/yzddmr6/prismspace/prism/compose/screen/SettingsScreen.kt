@@ -116,7 +116,8 @@ fun SettingsScreen() {
     if (showSpaceDetails) AlertDialog(
         onDismissRequest = { showSpaceDetails = false },
         title = { Text(stringResource(R.string.lz_shell_space_details)) },
-        text = { Text(stringResource(R.string.lz_shell_space_details_summary, uiState?.cloneCount ?: 0)) },
+        text = { Text(uiState?.cloneCount?.let { stringResource(R.string.lz_shell_space_details_summary, it) }
+            ?: stringResource(R.string.lz_shell_space_details_summary_uncounted)) },
         confirmButton = { PrismTextButton(onClick = { showSpaceDetails = false }) { Text(stringResource(android.R.string.ok)) } },
     )
 
@@ -364,7 +365,7 @@ fun SettingsScreen() {
     val deleteFinalStep = uiState?.deleteFinalStep == true
     if (prompt != null && !deleteFinalStep) when (prompt.route) {
         DeletionRoute.BridgeSelf, DeletionRoute.Privileged -> DeleteWarningSheet(
-            cloneCount = uiState?.cloneCount ?: 0,
+            cloneCount = uiState?.cloneCount,
             message = if (prompt.target.category == SpaceCategory.Mine) null
                 else stringResource(R.string.lz_delete_leftover_warning, prompt.target.userId),
             onContinue = { vm.continueDeletion() },

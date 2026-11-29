@@ -38,6 +38,8 @@ import com.yzddmr6.prismspace.prism.compose.component.PrismTextButton
 import com.yzddmr6.prismspace.prism.compose.component.StatusRow
 import com.yzddmr6.prismspace.prism.compose.space.DeleteSpaceResult
 import com.yzddmr6.prismspace.prism.compose.space.SpaceDeletionCoordinator
+import com.yzddmr6.prismspace.prism.compose.space.isCountedClone
+import com.yzddmr6.prismspace.provisioning.SystemAppPolicyRuntime
 import com.yzddmr6.prismspace.prism.compose.space.systemProfileSettingsIntent
 import com.yzddmr6.prismspace.prism.failure.FailureCenter
 import com.yzddmr6.prismspace.prism.failure.openSystemSettingsScreen
@@ -127,7 +129,7 @@ private fun ProfileSelfDelete() {
     var showWarning by remember { mutableStateOf(false) }
     var showFinal by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
-    var cloneCount by remember { mutableIntStateOf(0) }
+    var cloneCount by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(Unit) { cloneCount = withContext(Dispatchers.IO) { localCloneCount(context) } }
     GroupCard(title = stringResource(R.string.lz_set_group_danger)) {
         ActionRow(
@@ -180,14 +182,23 @@ private fun ProfileNotOwnerRemoval() {
     }
 }
 
-/** The clones in this space, from this space's own package list: every installed non-system package but PrismSpace. */
-private fun localCloneCount(context: Context): Int = runCatching {
+/**
+ * The 分身 in this space by the main space's rule ([isCountedClone]), from this space's own package list
+ * and its system app policy (which system apps the user enabled); null when either cannot be read.
+ */
+private fun localCloneCount(context: Context): Int? = runCatching {
+    val policy = SystemAppPolicyRuntime.listSnapshot(context)
     context.packageManager.getInstalledApplications(PackageManager.MATCH_UNINSTALLED_PACKAGES).count { info ->
-        info.packageName != context.packageName &&
-            (info.flags and ApplicationInfo.FLAG_INSTALLED) != 0 &&
-            (info.flags and ApplicationInfo.FLAG_SYSTEM) == 0
+        isCountedClone(
+            installed = (info.flags and ApplicationInfo.FLAG_INSTALLED) != 0,
+            isSelf = info.packageName == context.packageName,
+            isSystem = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
+            enabled = info.enabled,
+            policyEnabled = info.packageName in policy.policyEnabled,
+            policyHidden = info.packageName in policy.policyHidden,
+        )
     }
-}.getOrDefault(0)
+}.onFailure { DiagnosticLog.w(TAG, "clone count unavailable", it) }.getOrNull()
 
 private const val TAG = "Prism.ProfileLifecycle"
 private const val CONNECTION_CHECKS = 10
