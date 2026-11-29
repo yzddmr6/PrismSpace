@@ -97,6 +97,23 @@ class TransferRowModelTest {
         assertNull(model.share!!.disabledReason)
     }
 
+    @Test fun anInstalledSuiteNoLongerOffersInstallAndSaysSo() {
+        val dual = transferRowModel(record(TransferRole.Received, TransferDirection.ToProfile, TransferKind.ApkSuite),
+            testZhResolver, false, time, apkState = ApkSuiteState.Installed)
+        val main = transferRowModel(record(TransferRole.Sent, TransferDirection.ToProfile, TransferKind.ApkSuite),
+            testZhResolver, true, time, apkState = ApkSuiteState.Installed)
+        assertNull(dual.primary)
+        assertNull(main.primary)
+        assertTrue(dual.summary.contains("已安装"))
+    }
+
+    @Test fun aSuiteSentToASpaceThatIsGoneOffersNoContinueInstall() {
+        val main = transferRowModel(record(TransferRole.Sent, TransferDirection.ToProfile, TransferKind.ApkSuite),
+            testZhResolver, true, time, apkState = ApkSuiteState.SpaceGone)
+        assertNull(main.primary)
+        assertTrue(main.summary.contains("双开空间已不存在"))
+    }
+
     @Test fun receivedAndApkSuiteRowsHaveNoShareAction() {
         assertNull(transferRowModel(record(TransferRole.Received, TransferDirection.ToProfile), testZhResolver, false, time).share)
         assertNull(

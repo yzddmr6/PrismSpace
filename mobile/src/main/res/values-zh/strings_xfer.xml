@@ -32,6 +32,8 @@
     <string name="lz_xfer_row_received_from">已接收 · 来自%1$s</string>
     <string name="lz_xfer_row_received">已接收</string>
     <string name="lz_xfer_kind_apk_suite">APK 套件</string>
+    <string name="lz_xfer_apk_installed">已安装</string>
+    <string name="lz_xfer_apk_space_gone">双开空间已不存在</string>
     <string name="lz_xfer_open_folder">打开所在文件夹</string>
     <string name="lz_xfer_open_file">打开文件</string>
     <string name="lz_xfer_remove_record">移除记录</string>
