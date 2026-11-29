@@ -37,7 +37,7 @@ class SpaceInvalidationEventsTest {
         assertEquals(
             listOf(
                 "BridgeAvailabilityChanged", "ProvisioningStarted", "ProvisioningFinished", "ProvisioningCleared",
-                "ProvisioningTimedOut", "InventoryPublished", "AutoRecoverRecheck", "ScreenRequest",
+                "ProvisioningTimedOut", "InventoryPublished", "ScreenRequest",
             ),
             SpaceInvalidationEvents.InternalEvent.entries.map { it.name },
         )

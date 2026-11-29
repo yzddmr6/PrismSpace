@@ -122,4 +122,7 @@
     <string name="lz_set_slot_held_summary_unknown">This space is not managed by PrismSpace and takes the dual-space slot; remove it in the app that manages it or in system settings.</string>
     <string name="lz_set_suspend_disabled_paused">Resume the dual space to manage this</string>
     <string name="lz_set_disabled_unknown">Manage this once the dual space state is confirmed</string>
+    <string name="lz_notif_off_title">Notifications are off</string>
+    <string name="lz_notif_off_summary">When PrismSpace needs you to finish a step, it says so in a notification.</string>
+    <string name="lz_notif_off_enable">Turn on</string>
 </resources>

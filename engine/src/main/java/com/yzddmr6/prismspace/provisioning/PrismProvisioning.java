@@ -12,7 +12,6 @@ import static android.content.Intent.ACTION_SEND;
 import static android.content.Intent.ACTION_SEND_MULTIPLE;
 import static android.content.Intent.ACTION_VIEW;
 import static android.content.Intent.CATEGORY_BROWSABLE;
-import static android.content.Intent.FLAG_ACTIVITY_NEW_TASK;
 import static android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
 import static android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
 import static android.content.pm.PackageManager.DONT_KILL_APP;
@@ -36,7 +35,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
-import android.content.pm.LauncherApps;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.os.Bundle;
@@ -209,7 +207,6 @@ public class PrismProvisioning extends IntentService {
 		if (! mayRecordCompletion(failedStep, enabled)) {
 			DiagnosticLog.INSTANCE.w(TAG, "post_provision incomplete manual=" + is_manual_setup + " failed="
 					+ (failedStep != null ? failedStep : "-") + " enabled=" + enabled + " state=" + ProvisionProgress.STARTED, null);
-			if (is_manual_setup) finishByLaunchingOwnerUser(context);
 			return;
 		}
 		Analytics.$().event("profile_post_provision_done").send();
@@ -217,18 +214,8 @@ public class PrismProvisioning extends IntentService {
 		final boolean committed = prefs.edit().putInt(PREF_KEY_PROVISION_STATE, POST_PROVISION_REV).commit();
 		DiagnosticLog.INSTANCE.i(TAG, "post_provision complete manual=" + is_manual_setup + " revision=" + POST_PROVISION_REV + " committed=" + committed);
 
-		// ManagedProvisioning owns the normal task hand-off. Starting the parent UI from this profile
-		// activity races with the system restoring the original task, so only historical manual setup
-		// keeps the compatibility launch attempt.
-		if (is_manual_setup) finishByLaunchingOwnerUser(context);
-	}
-
-	private static void finishByLaunchingOwnerUser(final Context context) {
-		if (! launchMainActivityInOwnerUser(context)) {
-			Analytics.$().event("error_launch_main_ui").send();
-			DiagnosticLog.INSTANCE.e(TAG, "Failed to launch main activity in owner user.", null);
-			Toasts.show(context, R.string.toast_setup_complete, Toast.LENGTH_LONG);
-		}
+		// Nothing is brought to the front here: the main space observes the end of provisioning from facts
+		// (profile added, connection, provisioning-complete), and the user stays wherever they are.
 	}
 
 	/** Completion is recorded only when every step succeeded and the profile is observed enabled. */
@@ -294,27 +281,6 @@ public class PrismProvisioning extends IntentService {
 	@Override public void onDestroy() {
 		stopForeground(true);
 		super.onDestroy();
-	}
-
-	@ProfileUser private static boolean launchMainActivityInOwnerUser(final Context context) {
-		final ComponentName activity = Modules.getMainLaunchActivity(context);
-		final LauncherApps apps = (LauncherApps) context.getSystemService(Context.LAUNCHER_APPS_SERVICE);
-		if (apps == null) return false;
-		if (apps.isActivityEnabled(activity, Users.getParentProfile())) {
-			DiagnosticLog.INSTANCE.i(TAG, "Launching main activity through LauncherApps compatibility route.");
-			apps.startMainActivity(activity, Users.getParentProfile(), null, null);
-			return true;
-		}
-		DiagnosticLog.INSTANCE.i(TAG, "Launching main activity through intent-forwarder compatibility route.");
-		try {   // Since Android O, activities in owner user is invisible to managed profile.
-			final Intent intent = new Intent(ACTION_MAIN).addFlags(FLAG_ACTIVITY_NEW_TASK);
-			CrossProfile.decorateIntentForActivityInParentProfile(context, intent);
-			context.startActivity(intent);
-			return true;
-		} catch (final RuntimeException e) {
-			DiagnosticLog.INSTANCE.w(TAG, "Intent-forwarder main launch failed.", e);
-			return false;
-		}
 	}
 
 	@ProfileUser private static void setupLauncherActivityInPrism(final Context context) {
@@ -527,7 +493,14 @@ public class PrismProvisioning extends IntentService {
 		@Override protected void onCreate(@Nullable final Bundle savedInstanceState) {
 			super.onCreate(savedInstanceState);
 			if (! Users.isParentProfile() && new DevicePolicies(this).isProfileOwner()) {
-				DiagnosticLog.INSTANCE.i(TAG, "converge trampoline entered; starting profile reprovision");
+				// The handshake needs a foreground activity in this profile, and this trampoline is one: the
+				// connection that convergence is judged by is made here, not by a background self-start.
+				DiagnosticLog.INSTANCE.i(TAG, "converge trampoline entered; connecting, then starting profile reprovision");
+				try {
+					ShuttleProvider.Companion.initializeFromProfileForeground(this);
+				} catch (final RuntimeException e) {
+					DiagnosticLog.INSTANCE.w(TAG, "converge trampoline handshake request failed", e);
+				}
 				PrismProvisioning.start(this, DevicePolicyManager.ACTION_PROVISION_MANAGED_PROFILE);
 			} else {
 				Log.w(TAG, "ConvergeActivity started outside an owned profile; ignoring.");

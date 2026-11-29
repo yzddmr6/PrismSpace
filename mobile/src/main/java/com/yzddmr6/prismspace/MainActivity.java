@@ -24,6 +24,7 @@ import com.yzddmr6.prismspace.mobile.R;
 import com.yzddmr6.prismspace.prism.compose.host.PrismComposeHostFragment;
 import com.yzddmr6.prismspace.prism.compose.nav.OneShotSignalKt;
 import com.yzddmr6.prismspace.prism.compose.nav.ShellEntryKt;
+import com.yzddmr6.prismspace.prism.compose.space.MainUiPresence;
 import com.yzddmr6.prismspace.prism.compose.space.SpaceStateRepository;
 import com.yzddmr6.prismspace.setup.SetupActivity;
 import com.yzddmr6.prismspace.space.SpaceState;
@@ -63,6 +64,8 @@ public class MainActivity extends FragmentActivity {
 		// The shell's session: cross-page requests issued from now on belong to it and end with it.
 		OneShotSignalKt.getShellSession().begin();
 		mSessionBegun = true;
+		// Automatic behaviour may only act while this UI is resumed; it reads this activity's lifecycle.
+		MainUiPresence.attach(this);
 		if (savedInstanceState == null) ShellEntryKt.consumeShellIntent(getIntent());
 		mIsDeviceOwner = new DevicePolicies(this).isProfileOrDeviceOwnerOnCallingUser();
 		// Restored fragments attach during onStart. Their container must exist before asynchronous

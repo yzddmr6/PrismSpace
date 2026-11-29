@@ -4,7 +4,6 @@
     <string name="notification_provisioning_mainland_title">Provisioning main space…</string>
     <string name="notification_provisioning_text">This may take a few minutes</string>
 
-    <string name="toast_setup_complete">The dual space is created.</string>
     <string name="toast_reprovision_done">Done repairing.</string>
     <string name="toast_reprovision_failed">Repair could not be completed. Your dual space was not changed.</string>
 </resources>

@@ -8,6 +8,7 @@ import com.yzddmr6.prismspace.analytics.DiagnosticLog
 import com.yzddmr6.prismspace.failure.Failure
 import com.yzddmr6.prismspace.failure.FailureAction
 import com.yzddmr6.prismspace.failure.FailureReason
+import com.yzddmr6.prismspace.failure.LadderOutcome
 import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.prism.compose.nav.AppLaunchSignals
 import com.yzddmr6.prismspace.prism.compose.vm.ActionFeedback
@@ -145,8 +146,12 @@ object SpaceActionRunner {
             }
             SpaceAction.Reconnect -> {
                 val profile = UserHandles.of(userId ?: return failed(FailureReason.SpaceMissing, "no user"))
-                if (ProfileEntryLauncher.start(context, profile)) ActionStep.Started
-                else failed(FailureReason.SpaceEntryUnreachable, "entry did not start")
+                // No page first; the entry page only when the no-UI step could not connect (design D1).
+                // Either way the executor's wait reads the healthy classification back.
+                when (val connected = connectSpace(context, profile, allowPage = true)) {
+                    is LadderOutcome.Value -> ActionStep.Started
+                    is LadderOutcome.Failed -> ActionStep.Failed(connected.failure)
+                }
             }
             SpaceAction.ContinueSetup -> continueSetup(context, state as? SpaceState.HalfProvisioned ?: return failed(FailureReason.SpaceIncomplete, "state=$state"))
             SpaceAction.Retry, SpaceAction.None -> ActionStep.HandedOff

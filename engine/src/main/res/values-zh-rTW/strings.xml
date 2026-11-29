@@ -4,7 +4,6 @@
     <string name="notification_provisioning_mainland_title">正在管理主空間…</string>
     <string name="notification_provisioning_text">可能需要幾分鐘</string>
 
-    <string name="toast_setup_complete">雙開空間已建立完成。</string>
     <string name="toast_reprovision_done">修復已完成</string>
     <string name="toast_reprovision_failed">修復未能完成，雙開空間未被更動。</string>
 </resources>

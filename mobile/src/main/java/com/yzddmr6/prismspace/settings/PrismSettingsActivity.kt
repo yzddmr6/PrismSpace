@@ -9,7 +9,6 @@ import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import com.yzddmr6.prismspace.notification.NotificationPermissionPrompt
 import com.yzddmr6.prismspace.settings.profile.PrismProfileEntryScreen
 import com.yzddmr6.prismspace.shuttle.ShuttleProvider
 import com.yzddmr6.prismspace.util.CredentialStorage
@@ -43,19 +42,15 @@ class PrismSettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // directBootAware so the Shuttle bootstrap below works while this user is locked. Everything
-        // else here (permission prompt, entry screen ledgers) needs
-        // credential-encrypted storage, so a locked user only gets the CE-free bootstrap.
+        // else here (entry screen ledgers) needs credential-encrypted storage, so a locked user only
+        // gets the CE-free bootstrap. Opening this page asks for no permission: the notification row
+        // on the screen asks only when the user taps it.
         if (CredentialStorage.skipWhenLocked(this, "profile_entry")) {
             if (! Users.isParentProfile()) initializeProfileBridge()
             finish()
             return
         }
-        // Sync this profile's display name back to the parent so parent-side UI
-        // shows the renamed value promptly.
-        if (! Users.isParentProfile()) {
-			NotificationPermissionPrompt.requestOnce(this)
-            initializeProfileBridge()
-        }
+        if (! Users.isParentProfile()) initializeProfileBridge()
         setContent { PrismProfileEntryScreen() }
     }
 

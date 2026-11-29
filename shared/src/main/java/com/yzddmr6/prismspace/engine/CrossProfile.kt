@@ -23,6 +23,9 @@ object CrossProfile {
 	 *  dual space's relay page. It carries only a one-time nonce registered over the bridge beforehand. */
 	const val ACTION_LAUNCH_RELAY = "com.yzddmr6.prismspace.action.LAUNCH_RELAY"
 	const val EXTRA_LAUNCH_RELAY_NONCE = "com.yzddmr6.prismspace.extra.LAUNCH_RELAY_NONCE"
+	/** The same forwarded request without a nonce: "connect" — the relay page runs the Shuttle grant handshake
+	 *  from the foreground and finishes. No parameters, idempotent: it only re-exchanges PrismSpace's own grants. */
+	const val EXTRA_LAUNCH_RELAY_CONNECT = "com.yzddmr6.prismspace.extra.LAUNCH_RELAY_CONNECT"
 	/** AOSP: FLAG_MANAGED_CAN_ACCESS_PARENT lets intents fired in the parent resolve in the managed profile. */
 	const val LAUNCH_RELAY_DIRECTION = FLAG_MANAGED_CAN_ACCESS_PARENT
 

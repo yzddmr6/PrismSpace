@@ -17,6 +17,7 @@ import org.junit.Test
  * | the entry choosing the mode     | 权限模式              | 權限模式              | Permission mode        |
  * | the two spaces                  | 主空间 / 双开空间     | 主空間 / 雙開空間     | main space / dual space |
  * | the link between them           | 连接 / 重新连接       | 連線 / 重新連線       | connection / Reconnect |
+ * | notifications off, and its fix  | 通知未开启 / 开启     | 通知未開啟 / 開啟     | Notifications are off / Turn on |
  *
  * A rule matches the banned words of one meaning, in context where the word alone is also correct
  * for another meaning (暂停 is right for the space and wrong for a clone). The allowlist holds only
@@ -120,6 +121,7 @@ class PrismGlossaryContractTest {
             "fail_action_change_clone_mode" to "权限模式", "fail_action_open_root_manager_hint" to "权限模式",
             "lz_home_task_add_clone" to "添加分身", "lz_set_reconnect_title" to "重新连接",
             "action_restart_space" to "锁定", "action_pause_in_settings" to "暂停",
+            "lz_notif_off_title" to "通知未开启", "lz_notif_off_enable" to "开启",
         ),
         "values-zh-rTW" to mapOf(
             "lz_app_freeze" to "凍結", "lz_app_unfreeze" to "解凍", "lz_vm_chip_paused" to "已凍結",
@@ -132,6 +134,7 @@ class PrismGlossaryContractTest {
             "fail_action_change_clone_mode" to "權限模式", "fail_action_open_root_manager_hint" to "權限模式",
             "lz_home_task_add_clone" to "新增分身", "lz_set_reconnect_title" to "重新連線",
             "action_restart_space" to "鎖定", "action_pause_in_settings" to "暫停",
+            "lz_notif_off_title" to "通知未開啟", "lz_notif_off_enable" to "開啟",
         ),
         "values" to mapOf(
             "lz_app_freeze" to "Freeze", "lz_app_unfreeze" to "Unfreeze", "lz_vm_chip_paused" to "Frozen",
@@ -144,6 +147,7 @@ class PrismGlossaryContractTest {
             "fail_action_change_clone_mode" to "permission mode", "fail_action_open_root_manager_hint" to "permission mode",
             "lz_home_task_add_clone" to "Add clone", "lz_set_reconnect_title" to "Reconnect",
             "action_restart_space" to "Lock", "action_pause_in_settings" to "Pause",
+            "lz_notif_off_title" to "Notifications are off", "lz_notif_off_enable" to "Turn on",
         ),
     )
 
