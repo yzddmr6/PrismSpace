@@ -99,7 +99,11 @@ fun SettingsScreen() {
             if (event == Lifecycle.Event.ON_RESUME) vm.refreshCapabilities()
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            // A confirmation left by leaving the screen is cancelled, never shown again unrequested.
+            vm.dismissDeletion()
+        }
     }
 
     // Sheet visibility state
@@ -107,7 +111,6 @@ fun SettingsScreen() {
     LaunchedEffect(Unit) { AppLaunchSignals.openModeSheet.collect { showModeSheet = true } }
     var showSpaceDetails by remember { mutableStateOf(false) }
     var showAboutSheet by remember { mutableStateOf(false) }
-    var showDeleteFinal by remember { mutableStateOf(false) }
     var showLangDialog by remember { mutableStateOf(false) }
 
     if (showSpaceDetails) AlertDialog(
@@ -358,12 +361,13 @@ fun SettingsScreen() {
     // Deletion: the route was planned before this point. Routes that delete on confirmation get the
     // two-step destructive confirmation; "delete inside the dual space" is presented directly.
     val prompt = uiState?.deletionPrompt
-    if (prompt != null && !showDeleteFinal) when (prompt.route) {
+    val deleteFinalStep = uiState?.deleteFinalStep == true
+    if (prompt != null && !deleteFinalStep) when (prompt.route) {
         DeletionRoute.BridgeSelf, DeletionRoute.Privileged -> DeleteWarningSheet(
             cloneCount = uiState?.cloneCount ?: 0,
             message = if (prompt.target.category == SpaceCategory.Mine) null
                 else stringResource(R.string.lz_delete_leftover_warning, prompt.target.userId),
-            onContinue = { showDeleteFinal = true },
+            onContinue = { vm.continueDeletion() },
             onDismiss = { vm.dismissDeletion() },
         )
         DeletionRoute.InsideSpace -> DeleteInSpaceSheet(
@@ -372,13 +376,10 @@ fun SettingsScreen() {
         )
         DeletionRoute.SystemSettings -> Unit
     }
-    if (showDeleteFinal) {
+    if (prompt != null && deleteFinalStep) {
         DeleteFinalSheet(
-            onConfirm = {
-                showDeleteFinal = false
-                vm.deleteDualSpace(Activities.findActivityFrom(context))
-            },
-            onDismiss = { showDeleteFinal = false; vm.dismissDeletion() },
+            onConfirm = { vm.deleteDualSpace(Activities.findActivityFrom(context)) },
+            onDismiss = { vm.dismissDeletion() },
         )
     }
 
