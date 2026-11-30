@@ -1,96 +1,106 @@
 package com.yzddmr6.prismspace.prism.compose.space
 
 import android.content.Context
-import android.os.SystemClock
 import android.os.UserManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import com.yzddmr6.prismspace.analytics.DiagnosticLog
-import com.yzddmr6.prismspace.prism.service.ProfileEntryLauncher
+import com.yzddmr6.prismspace.failure.LadderOutcome
 import com.yzddmr6.prismspace.space.SpaceBridgeCause
 import com.yzddmr6.prismspace.space.SpaceState
 import com.yzddmr6.prismspace.util.Users.Companion.toId
+import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
- * Self-healing for recoverable bridge-down states. Manual repair is empirically 100% effective
- * (launching the profile-side entry both revives the profile-side provider and forces a grant
- * re-exchange), so requiring the user to tap repair every time the ROM breaks the bridge is
- * pure friction. This watchdog fires the same action automatically, throttled and fused, from
- * the single point where the space state is classified.
+ * Whether the main UI ([com.yzddmr6.prismspace.MainActivity]) is resumed right now: read from that
+ * activity's own lifecycle, which the system drives; nothing here keeps a copy of the state.
+ */
+object MainUiPresence {
+    @Volatile private var shell: WeakReference<LifecycleOwner>? = null
+
+    /** Called by the main UI when it is created in the main space. */
+    @JvmStatic fun attach(owner: LifecycleOwner) { shell = WeakReference(owner) }
+
+    fun isResumed(): Boolean = shell?.get()?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true
+}
+
+/**
+ * Self-healing for recoverable bridge-down states (profile-bridge spec, design D2): one no-UI connect
+ * step ([connectSpace] with no entry page), at most once per BridgeDown interval, and only while the main
+ * UI is in front. Not in front: nothing is started and nothing is queued; the classification made when the
+ * user is back decides again. Not recovered: the space stays "disconnected · reconnect" for the user.
  *
- * Only provider-unresolvable and grant-lost causes qualify: both are cured by the entry launch.
- * Environmental states (profile stopped/quiet/locked) never reach BridgeDown — the classifier
- * maps them to Inactive/Locked first — and HalfProvisioned belongs to the convergence trampoline.
+ * Only provider-unresolvable and grant-lost causes qualify: both are cured by a foreground handshake.
+ * Environmental states (profile stopped/quiet/locked) never reach BridgeDown — the classifier maps them
+ * to Inactive/Locked first — and HalfProvisioned belongs to the convergence trampoline.
  */
 internal object SpaceBridgeAutoRecovery {
-    data class Gate(val lastAttemptMs: Long, val consecutiveAttempts: Int)
+    enum class Action { Trigger, AlreadyAttempted, NotInFront, Irrecoverable, NotBridgeDown }
 
-    enum class Action { Trigger, Throttled, Exhausted, Irrecoverable, NotBridgeDown }
-
-    private val gates = ConcurrentHashMap<Int, Gate>()
+    /** Profiles whose current BridgeDown interval already had its one attempt. */
+    private val attempted = ConcurrentHashMap.newKeySet<Int>()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun isRecoverableCause(cause: SpaceBridgeCause): Boolean =
         cause == SpaceBridgeCause.ProviderUnavailable || cause == SpaceBridgeCause.PermissionDenied
 
-    /** Pure decision, unit-tested. [gate] is the persisted throttle state for the profile. */
-    fun decide(state: SpaceState, gate: Gate?, nowMs: Long): Action {
-        if (state !is SpaceState.BridgeDown) return Action.NotBridgeDown
-        if (!isRecoverableCause(state.cause)) return Action.Irrecoverable
-        if (gate != null && gate.consecutiveAttempts >= MAX_CONSECUTIVE_ATTEMPTS) return Action.Exhausted
-        if (gate != null && nowMs - gate.lastAttemptMs < MIN_ATTEMPT_INTERVAL_MS) return Action.Throttled
-        return Action.Trigger
+    /** Pure decision, unit-tested. */
+    fun decide(state: SpaceState, attemptedInInterval: Boolean, mainUiResumed: Boolean): Action = when {
+        state !is SpaceState.BridgeDown -> Action.NotBridgeDown
+        !isRecoverableCause(state.cause) -> Action.Irrecoverable
+        attemptedInInterval -> Action.AlreadyAttempted
+        !mainUiResumed -> Action.NotInFront
+        else -> Action.Trigger
     }
 
-    /** Called from the space-state collector after every classification. Never throws. */
-    fun maybeRecover(
-        context: Context,
+    /** Called from the space-state collector after every classification. Never throws, never blocks it. */
+    fun maybeRecover(context: Context, state: SpaceState) = maybeRecover(
+        state,
+        mainUiResumed = MainUiPresence::isResumed,
+        // A state record: written when the verdict for a profile changes, not on every classification.
+        record = { key, line -> DiagnosticLog.onChange(TAG, key, line) },
+        log = { DiagnosticLog.i(TAG, it) },
+        connect = { userId -> connectWithoutPage(context, userId) },
+    )
+
+    /** The attempt runs on its own scope; [connect] is the no-UI connect step for a profile. */
+    internal fun maybeRecover(
         state: SpaceState,
-        nowMs: Long = SystemClock.elapsedRealtime(),
-        scheduleRecheck: (Int) -> Unit = {},
+        mainUiResumed: () -> Boolean,
+        record: (key: String, line: String) -> Unit,
+        log: (String) -> Unit,
+        connect: suspend (Int) -> LadderOutcome<ConnectRoute>?,
     ) {
         if (state !is SpaceState.BridgeDown) {
-            // Recovery evidence: any non-BridgeDown classification resets that profile's fuse.
-            state.userId?.let { gates.remove(it) }
+            // The interval ended: the next BridgeDown gets its own attempt.
+            state.userId?.let { attempted.remove(it) } ?: attempted.clear()
             return
         }
         val userId = state.userId
-        when (val action = decide(state, gates[userId], nowMs)) {
-            Action.Trigger -> {
-                val previous = gates[userId]
-                gates[userId] = Gate(nowMs, (previous?.consecutiveAttempts ?: 0) + 1)
-                DiagnosticLog.i(
-                    TAG,
-                    "bridge auto-recover triggered user=$userId cause=${state.cause} " +
-                        "attempt=${(previous?.consecutiveAttempts ?: 0) + 1}",
-                )
-                val launched = runCatching {
-                    val userManager = context.getSystemService(UserManager::class.java)
-                    val profile = userManager?.userProfiles?.firstOrNull { it.toId() == userId }
-                    profile != null && ProfileEntryLauncher.start(context, profile)
-                }.getOrDefault(false)
-                if (!launched) {
-                    DiagnosticLog.w(TAG, "bridge auto-recover launch failed user=$userId")
-                } else {
-                    scheduleRecheck(userId)
-                }
-            }
-            Action.Throttled -> Unit
-            Action.Exhausted -> {
-                // Log only on the boundary crossing; every later classification re-enters this branch.
-                if (gates[userId]?.consecutiveAttempts == MAX_CONSECUTIVE_ATTEMPTS) {
-                    DiagnosticLog.w(
-                        TAG,
-                        "bridge auto-recover exhausted user=$userId cause=${state.cause}; manual repair required",
-                    )
-                }
-            }
-            else -> DiagnosticLog.v(TAG, "bridge auto-recover skipped user=$userId action=$action")
+        val action = decide(state, userId in attempted, mainUiResumed())
+        record("auto_recover:$userId", "bridge auto-recover user=$userId cause=${state.cause} action=$action")
+        if (action != Action.Trigger || !attempted.add(userId)) return
+        scope.launch {
+            val outcome = runCatching { connect(userId) }.getOrNull()
+            log("bridge auto-recover result user=$userId cause=${state.cause} " +
+                "recovered=${outcome is LadderOutcome.Value}" +
+                ((outcome as? LadderOutcome.Failed)?.let { " reason=${it.failure.reason.code}" } ?: ""))
         }
     }
 
-    /** Test hook. */
-    internal fun reset() = gates.clear()
+    private suspend fun connectWithoutPage(context: Context, userId: Int): LadderOutcome<ConnectRoute>? {
+        val profile = context.getSystemService(UserManager::class.java)?.userProfiles?.firstOrNull { it.toId() == userId }
+            ?: return null
+        return connectSpace(context, profile, allowPage = false)
+    }
 
-    private const val MIN_ATTEMPT_INTERVAL_MS = 20_000L
-    private const val MAX_CONSECUTIVE_ATTEMPTS = 3
+    /** Test hook. */
+    internal fun reset() = attempted.clear()
+
     private const val TAG = "Prism.BridgeRecovery"
 }

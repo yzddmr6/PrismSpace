@@ -58,7 +58,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.yzddmr6.prismspace.mobile.R
-import com.yzddmr6.prismspace.notification.NotificationPermissionPrompt
 import com.yzddmr6.prismspace.prism.compose.component.CrashReportDialog
 import com.yzddmr6.prismspace.prism.compose.component.GroupCard
 import com.yzddmr6.prismspace.prism.compose.component.PrismIcons
@@ -164,12 +163,8 @@ fun HomeScreen(nav: NavHostController) {
                         Button(
                             // The shared primary action, executed here (not a detour via Settings);
                             // while one runs anywhere, the button shows progress and cannot repeat it.
-                            onClick   = {
-                                // Never stacked on a system surface the action opens (setup wizard, unpause
-                                // confirmation, credential prompt): asked only for in-app recovery actions.
-                                if (state.primaryAction !in SYSTEM_SURFACE_ACTIONS) activity?.let(NotificationPermissionPrompt::requestOnce)
-                                vm.runPrimaryAction(activity ?: context)
-                            },
+                            // Only the action: no permission request rides on it (foreground-conduct spec).
+                            onClick   = { vm.runPrimaryAction(activity ?: context) },
                             enabled   = runningAction == null && state.primaryAction != SpaceAction.None,
                             modifier  = Modifier.fillMaxWidth(),
                         ) {
@@ -384,6 +379,3 @@ private fun HomeCloneIcon(pkg: String) {
         )
     }
 }
-
-/** Primary actions that put an Android system surface in front of the app. */
-private val SYSTEM_SURFACE_ACTIONS = setOf(SpaceAction.Create, SpaceAction.Resume, SpaceAction.Unlock)

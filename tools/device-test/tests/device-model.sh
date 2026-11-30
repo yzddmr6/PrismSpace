@@ -5,6 +5,7 @@
 #   owners         user ids whose profile owner is PrismSpace
 #   pkg-prism      PrismSpace install: hash=, cert=, versionCode=, versionName=, installer=
 #   pkg-test       present when the instrumentation package is installed
+#   pkg-probe      present when the PrismProbe fixture is installed in user 0
 #   profile-stale  optional: a hash the dual space reports instead (simulates a stale copy)
 #   next-user      next Android user id handed out by profile creation (default 11)
 #   files/         files pushed to the device
@@ -13,6 +14,7 @@
 
 readonly MODEL_PRISM="com.yzddmr6.prismspace"
 readonly MODEL_TEST="com.yzddmr6.prismspace.test"
+readonly MODEL_PROBE="com.yzddmr6.prismprobe"
 
 model_file() { printf '%s/files/%s' "$FAKE_ADB_DEVICE_DIR" "${1//\//_}"; }
 model_prop() { sed -n "s/^$2=//p" "$1" 2>/dev/null | sed -n '1p'; }
@@ -36,6 +38,11 @@ model_install() {
   [[ -f "$source" ]] || { echo "Failure [INSTALL_FAILED_INVALID_URI]"; return 0; }
   if [[ "$(model_prop "$source" package)" == "$MODEL_TEST" ]]; then
     : > "$d/pkg-test"
+    echo "Success"
+    return 0
+  fi
+  if [[ "$(model_prop "$source" package)" == "$MODEL_PROBE" ]]; then
+    : > "$d/pkg-probe"
     echo "Success"
     return 0
   fi
@@ -114,6 +121,8 @@ device_model() {
         fi
       elif [[ "$package" == "$MODEL_TEST" && -f "$d/pkg-test" ]]; then
         echo "package:/data/app/~~fixture/$MODEL_TEST/base.apk"
+      elif [[ "$package" == "$MODEL_PROBE" && "$user" == "0" && -f "$d/pkg-probe" ]]; then
+        echo "package:/data/app/~~fixture/$MODEL_PROBE/base.apk"
       fi
       ;;
     "sha256sum "*)

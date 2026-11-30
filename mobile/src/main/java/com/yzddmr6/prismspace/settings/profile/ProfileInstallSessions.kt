@@ -24,6 +24,8 @@ internal class InstallSessions {
         @Volatile var pendingAt: Long? = null
         /** "<package>/<versionName>" of the confirmation activity, for diagnostics and the dialog. */
         @Volatile var installerLabel: String? = null
+        /** The screen whose tap started the install: the confirmation waits for it to be in front. */
+        @Volatile var host: java.lang.ref.WeakReference<android.app.Activity>? = null
     }
 
     private val sessions = ConcurrentHashMap<String, Session>()

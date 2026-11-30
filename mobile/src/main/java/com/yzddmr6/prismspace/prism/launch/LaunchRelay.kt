@@ -8,6 +8,7 @@ import android.os.SystemClock
 import com.yzddmr6.prismspace.analytics.DiagnosticLog
 import com.yzddmr6.prismspace.engine.CrossProfile
 import com.yzddmr6.prismspace.failure.failureDetail
+import com.yzddmr6.prismspace.shuttle.ShuttleProvider
 
 /** The relay's status codes, as they cross the bridge in [com.yzddmr6.prismspace.bridge.AwaitLaunchRelay]. */
 internal object RelayStatus {
@@ -29,6 +30,23 @@ internal sealed interface RelayClaim {
     data class Accept(val request: RelayRequest) : RelayClaim
     /** [reason]: `missing`, `unknown`, `expired` or `used`. Logged only; the page does nothing else. */
     data class Ignore(val reason: String) : RelayClaim
+}
+
+/** What one forwarded request to the relay page asks for. */
+internal sealed interface RelayRequestKind {
+    /** "Open this clone": a nonce registered over the bridge beforehand, claimed once. */
+    data class Launch(val nonce: String) : RelayRequestKind
+    /** "Connect": run the Shuttle grant handshake from the foreground; no parameters, idempotent. */
+    data object Connect : RelayRequestKind
+    /** Neither: nothing happens (logged only). */
+    data object Nothing : RelayRequestKind
+}
+
+/** A nonce makes it a launch request (the connect flag is then irrelevant); otherwise only the explicit flag connects. */
+internal fun relayRequestKind(nonce: String?, connect: Boolean): RelayRequestKind = when {
+    !nonce.isNullOrEmpty() -> RelayRequestKind.Launch(nonce)
+    connect -> RelayRequestKind.Connect
+    else -> RelayRequestKind.Nothing
 }
 
 private val NONCE = Regex("[0-9a-f]{32}")
@@ -138,22 +156,32 @@ internal object LaunchRelay {
 /**
  * No-UI page in the dual space, reached from the main space only through the system cross-profile
  * intent forwarder ([CrossProfile.ACTION_LAUNCH_RELAY]). Exported because the forwarder has to resolve
- * it; it starts the target only for a nonce the main space registered over the bridge, once, within
- * its lifetime. Otherwise it does nothing (no toast, no start) and finishes.
+ * it. A launch request starts the target only for a nonce the main space registered over the bridge,
+ * once, within its lifetime. A connect request ([CrossProfile.EXTRA_LAUNCH_RELAY_CONNECT]) runs the
+ * Shuttle grant handshake from this foreground activity — the one thing the handshake needs — and
+ * finishes: the user stays where they were. Anything else does nothing (no toast, no start) and finishes.
  */
 class LaunchRelayActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // A hostile Bundle that fails to unparcel reads as a missing nonce.
+        // A hostile Bundle that fails to unparcel reads as a request with neither field.
         val nonce = runCatching { intent?.getStringExtra(CrossProfile.EXTRA_LAUNCH_RELAY_NONCE) }.getOrNull()
-        when (val claim = LaunchRelay.registry.claim(nonce)) {
-            is RelayClaim.Ignore -> DiagnosticLog.w(LaunchRelay.TAG, "relay.ignored reason=${claim.reason}")
-            is RelayClaim.Accept -> {
-                val failure = start(claim.request)
-                LaunchRelay.registry.complete(nonce!!, started = failure == null, detail = failure)
-                DiagnosticLog.i(LaunchRelay.TAG, "relay.start pkg=${claim.request.packageName} result=${failure ?: "started"}")
+        val connect = runCatching { intent?.getBooleanExtra(CrossProfile.EXTRA_LAUNCH_RELAY_CONNECT, false) }.getOrNull() == true
+        when (val kind = relayRequestKind(nonce, connect)) {
+            is RelayRequestKind.Launch -> when (val claim = LaunchRelay.registry.claim(kind.nonce)) {
+                is RelayClaim.Ignore -> DiagnosticLog.w(LaunchRelay.TAG, "relay.ignored reason=${claim.reason}")
+                is RelayClaim.Accept -> {
+                    val failure = start(claim.request)
+                    LaunchRelay.registry.complete(kind.nonce, started = failure == null, detail = failure)
+                    DiagnosticLog.i(LaunchRelay.TAG, "relay.start pkg=${claim.request.packageName} result=${failure ?: "started"}")
+                }
             }
+            RelayRequestKind.Connect -> {
+                val result = runCatching { ShuttleProvider.initializeFromProfileForeground(this) }
+                DiagnosticLog.i(LaunchRelay.TAG, "relay.connect handshake=${result.exceptionOrNull()?.failureDetail(1)?.take(160) ?: "requested"}")
+            }
+            RelayRequestKind.Nothing -> DiagnosticLog.w(LaunchRelay.TAG, "relay.ignored reason=missing")
         }
         finish()
     }

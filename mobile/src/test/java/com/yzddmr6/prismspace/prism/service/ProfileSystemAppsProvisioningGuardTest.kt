@@ -25,7 +25,7 @@ class ProfileSystemAppsProvisioningGuardTest {
         val incremental = source.substringAfter("void performIncrementalProfileOwnerProvisioningIfNeeded")
             .substringBefore("static boolean shouldRunOneTimePostProvisionMigration")
         val fresh = source.substringAfter("void proceedProfileProvisioning")
-            .substringBefore("private static void finishByLaunchingOwnerUser")
+            .substringBefore("static boolean mayRecordCompletion")
         val repair = source.substringAfter("void reprovisionManagedProfile")
             .substringBefore("private static void retireConvergeTrampoline")
 
@@ -38,7 +38,7 @@ class ProfileSystemAppsProvisioningGuardTest {
     fun freshProvisioningConvergesBeforeTheProfileIsEnabled() {
         val source = String(Files.readAllBytes(prismProvisioningSource()), StandardCharsets.UTF_8)
         val fresh = source.substringAfter("void proceedProfileProvisioning")
-            .substringBefore("private static void finishByLaunchingOwnerUser")
+            .substringBefore("static boolean mayRecordCompletion")
 
         val converge = fresh.indexOf("SystemAppPolicyRuntime.converge")
         val enable = fresh.indexOf("DevicePolicyManager::setProfileEnabled")

@@ -236,15 +236,8 @@ private object SpaceStateStores {
                         store.lastFacts = facts
                         // A state snapshot: written only when the facts or the verdict changed.
                         DiagnosticLog.onChange(SpaceStateRepository.TAG, "space_facts", "${facts.diagnosticLine()} -> $state")
-                        SpaceBridgeAutoRecovery.maybeRecover(context, state) { userId ->
-                            // The carrier exchange completes in ~1s; nudge a re-verification so the
-                            // UI flips back to Healthy promptly instead of waiting out the health TTL.
-                            scope.launch {
-                                delay(2_500L)
-                                SpaceBridgeHealthStores.app.invalidate(userId)
-                                store.invalidate("${SpaceInvalidationEvents.InternalEvent.AutoRecoverRecheck}:user=$userId")
-                            }
-                        }
+                        // A recovered connection re-classifies through the health store's availability listener.
+                        SpaceBridgeAutoRecovery.maybeRecover(context, state)
                     }
                 }
             },

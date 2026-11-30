@@ -47,6 +47,7 @@ import com.yzddmr6.prismspace.prism.compose.component.ActionRow
 import com.yzddmr6.prismspace.prism.compose.component.DeleteFinalSheet
 import com.yzddmr6.prismspace.prism.compose.component.DeleteWarningSheet
 import com.yzddmr6.prismspace.prism.compose.component.GroupCard
+import com.yzddmr6.prismspace.prism.compose.component.NotificationStatusRow
 import com.yzddmr6.prismspace.prism.compose.component.ModeGuideSheet
 import com.yzddmr6.prismspace.prism.compose.component.NavRow
 import com.yzddmr6.prismspace.prism.compose.component.PrismIcons
@@ -251,6 +252,8 @@ fun SettingsScreen() {
 
             // ── 通用 ────────────────────────────────────────────────────
             GroupCard(title = stringResource(R.string.lz_set_group_general)) {
+                // Shown only while notifications are off; asks only when tapped.
+                NotificationStatusRow()
                 val curLang = PrismLocale.getStored(context)
                 val langLabel = when (curLang) {
                     PrismLocale.ZH -> stringResource(R.string.prism_language_zh)

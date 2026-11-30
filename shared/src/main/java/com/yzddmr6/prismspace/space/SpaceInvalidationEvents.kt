@@ -67,8 +67,6 @@ object SpaceInvalidationEvents {
         ProvisioningTimedOut,
         /** A user-triggered inventory published new owner facts. */
         InventoryPublished,
-        /** The bridge auto-recovery asks for a re-verification after its exchange. */
-        AutoRecoverRecheck,
         /** A screen came to the front or the user asked for a refresh: one invalidation request, never a direct read. */
         ScreenRequest,
     }

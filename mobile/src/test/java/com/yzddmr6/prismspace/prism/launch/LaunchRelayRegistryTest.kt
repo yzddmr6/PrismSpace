@@ -87,6 +87,21 @@ class LaunchRelayRegistryTest {
         assertTrue(waited in 1_500L..1_600L)
     }
 
+    @Test fun aRequestWithNeitherNonceNorConnectDoesNothing() {
+        assertEquals(RelayRequestKind.Nothing, relayRequestKind(null, connect = false))
+        assertEquals(RelayRequestKind.Nothing, relayRequestKind("", connect = false))
+    }
+
+    @Test fun theConnectFlagAloneConnects() {
+        assertEquals(RelayRequestKind.Connect, relayRequestKind(null, connect = true))
+        assertEquals(RelayRequestKind.Connect, relayRequestKind("", connect = true))
+    }
+
+    @Test fun aNonceIsALaunchRequestWhateverTheFlag() {
+        assertEquals(RelayRequestKind.Launch(NONCE), relayRequestKind(NONCE, connect = false))
+        assertEquals(RelayRequestKind.Launch(NONCE), relayRequestKind(NONCE, connect = true))
+    }
+
     private companion object {
         const val NONCE = "0123456789abcdef0123456789abcdef"
         const val PKG = "com.example.app"

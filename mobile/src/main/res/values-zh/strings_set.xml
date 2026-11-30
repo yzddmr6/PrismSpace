@@ -122,4 +122,7 @@
     <string name="lz_set_slot_held_summary_unknown">这个空间不归 PrismSpace 管理，占用了双开空间的名额，需在管理它的应用或系统设置中移除。</string>
     <string name="lz_set_suspend_disabled_paused">恢复双开空间后可管理</string>
     <string name="lz_set_disabled_unknown">确认双开空间的状态后可管理</string>
+    <string name="lz_notif_off_title">通知未开启</string>
+    <string name="lz_notif_off_summary">PrismSpace 需要你完成某一步时，会用通知告诉你。</string>
+    <string name="lz_notif_off_enable">开启</string>
 </resources>

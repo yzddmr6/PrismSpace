@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.yzddmr6.prismspace.mobile.R
 import com.yzddmr6.prismspace.prism.compose.component.ActionRow
 import com.yzddmr6.prismspace.prism.compose.component.GroupCard
+import com.yzddmr6.prismspace.prism.compose.component.NotificationStatusRow
 import com.yzddmr6.prismspace.prism.compose.component.PrismIcons
 import com.yzddmr6.prismspace.prism.compose.component.PrismLevel
 import com.yzddmr6.prismspace.prism.compose.component.PrismTextButton
@@ -192,6 +193,8 @@ fun PrismProfileEntryScreen() {
                     }
 
                     GroupCard {
+                        // Shown only while notifications are off; asks only when tapped.
+                        NotificationStatusRow()
                         ActionRow(
                             title = stringResource(R.string.lz_xfer_send_to_main),
                             summary = stringResource(R.string.lz_shell_profile_pick_files),

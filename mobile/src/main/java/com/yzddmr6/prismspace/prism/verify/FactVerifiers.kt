@@ -156,7 +156,6 @@ object SuccessClaims {
      */
     val unverified: Map<String, String> = mapOf(
         "notification_app_watcher_title" to "watcher: posted on PrismSpace's own ACTION_PACKAGE_UNFROZEN, sent when DPM.setApplicationHidden(false) returned true",
-        "toast_setup_complete" to "engine PrismProvisioning: shown after post-provisioning returned (provisioning-complete fact: tri-state-facts)",
         "toast_reprovision_done" to "engine PrismProvisioning: shown when reprovisioning threw nothing (provisioning-complete fact: tri-state-facts)",
     )
 }

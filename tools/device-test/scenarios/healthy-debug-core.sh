@@ -120,9 +120,14 @@ precondition() {
   device_adb shell "dumpsys device_policy | sed -n '1,/^  Admin Services:/p'" \
     | trim_cr > "$owners_file"
   require_nonempty_file "$owners_file" "current device-policy owners"
+  # The device-policy dump can still list the owner of a user removed moments ago (seen on HyperOS
+  # right after the lifecycle stage); only users that exist count, as in prism_owned_profile_ids.
+  local live_users
+  live_users=" $(device_adb shell pm list users | trim_cr | sed -n 's/.*UserInfo{\([0-9][0-9]*\):.*/\1/p' | tr '\n' ' ') "
+  printf '%s\n' "$live_users" > "$PRISM_DEVICE_SCENARIO_DIR/live-users.txt"
   local -a profile_ids=()
   while IFS= read -r profile_id; do
-    profile_ids+=("$profile_id")
+    [[ "$live_users" == *" $profile_id "* ]] && profile_ids+=("$profile_id")
   done < <(sed -n 's/^  Profile Owner (User \([0-9][0-9]*\)):.*/\1/p' "$owners_file")
   if ((${#profile_ids[@]} != 1)); then
     echo "Expected exactly one managed profile owner, found ${#profile_ids[@]}" >&2

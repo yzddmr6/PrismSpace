@@ -115,24 +115,8 @@ internal class AndroidAppOpenPorts(
     override fun installRelayForwarding(): ShuttleOutcome<Boolean> =
         runProfileBridgeOperation(context, target = target, command = InstallCrossProfileForwarding(CrossProfileForwardingKind.AppLaunch))
 
-    override fun sendRelay(nonce: String): RelaySend {
-        val intent = Intent(CrossProfile.ACTION_LAUNCH_RELAY)
-            .addCategory(CrossProfile.CATEGORY_MANAGED_PROFILE)
-            .putExtra(CrossProfile.EXTRA_LAUNCH_RELAY_NONCE, nonce)
-        // Explicitly the system forwarder: never PrismSpace's own relay of this (main) user.
-        val forwarder = runCatching {
-            context.packageManager.queryIntentActivities(intent, MATCH_DISABLED_COMPONENTS or MATCH_DEFAULT_ONLY)
-                .firstOrNull { it.activityInfo.packageName == FORWARDER_PACKAGE }
-                ?.activityInfo?.run { ComponentName(packageName, name) }
-        }.getOrNull() ?: return RelaySend.NoForwarder
-        return try {
-            context.startActivity(intent.setComponent(forwarder)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
-            RelaySend.Sent
-        } catch (e: RuntimeException) {
-            RelaySend.Failed(e.failureDetail(1).take(160))
-        }
-    }
+    override fun sendRelay(nonce: String): RelaySend =
+        sendLaunchRelay(context) { putExtra(CrossProfile.EXTRA_LAUNCH_RELAY_NONCE, nonce) }
 
     override fun awaitRelay(nonce: String): ShuttleOutcome<String> =
         runProfileBridgeOperation(context, target = target, timeoutMs = DEFAULT_SYNC_TIMEOUT_MS, command = AwaitLaunchRelay(nonce))
@@ -142,8 +126,32 @@ internal class AndroidAppOpenPorts(
     }.getOrNull()
 
     private companion object {
-        const val FORWARDER_PACKAGE = "android"
         const val STATE_COLLECTION_TIMEOUT_MS = 4_000L
         val random = SecureRandom()
     }
 }
+
+/**
+ * Sends one [CrossProfile.ACTION_LAUNCH_RELAY] request to the dual space's relay page through the system
+ * cross-profile forwarder, explicitly (never PrismSpace's own relay of this main user). [extras] says what
+ * the request is: a launch nonce or the connect flag. [RelaySend.Sent] only means the forwarder was started.
+ */
+internal fun sendLaunchRelay(context: Context, extras: Intent.() -> Unit): RelaySend {
+    val intent = Intent(CrossProfile.ACTION_LAUNCH_RELAY)
+        .addCategory(CrossProfile.CATEGORY_MANAGED_PROFILE)
+        .apply(extras)
+    val forwarder = runCatching {
+        context.packageManager.queryIntentActivities(intent, MATCH_DISABLED_COMPONENTS or MATCH_DEFAULT_ONLY)
+            .firstOrNull { it.activityInfo.packageName == FORWARDER_PACKAGE }
+            ?.activityInfo?.run { ComponentName(packageName, name) }
+    }.getOrNull() ?: return RelaySend.NoForwarder
+    return try {
+        context.startActivity(intent.setComponent(forwarder)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+        RelaySend.Sent
+    } catch (e: RuntimeException) {
+        RelaySend.Failed(e.failureDetail(1).take(160))
+    }
+}
+
+private const val FORWARDER_PACKAGE = "android"
