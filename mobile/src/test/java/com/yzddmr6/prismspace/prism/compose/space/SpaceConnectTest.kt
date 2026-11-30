@@ -63,6 +63,19 @@ class SpaceConnectTest {
         assertTrue(line, line.contains("no_ui:skip(no_forwarder)"))
     }
 
+    @Test fun `the no-UI route gives up after its own short cap, not the action cap`() {
+        val ports = FakePorts(connectedAfterSend = false)
+        val clock = ManualClock()
+        var pageOpenedAt = -1L
+        val pagePorts = object : ConnectPorts by ports {
+            override fun openEntryPage(): Boolean { pageOpenedAt = clock.now; return true }
+        }
+        val outcome = runBlocking { connectSpace(pagePorts, allowPage = true, userId = 11, log = {}, clock = clock) }
+        assertEquals(ConnectRoute.EntryPage, (outcome as LadderOutcome.Value).value)
+        assertEquals(NO_UI_CONNECT_CAP_MS, pageOpenedAt)
+        assertEquals(8_000L, NO_UI_CONNECT_CAP_MS)
+    }
+
     @Test fun `an unreadable connection is not yet, never connected`() {
         val ports = FakePorts(connectedAfterSend = null)
         val (outcome, _) = connect(ports, allowPage = false)

@@ -3,13 +3,24 @@ set -euo pipefail
 
 source "${PRISM_DEVICE_TEST_COMMON:?}"
 source "$(dirname "$PRISM_DEVICE_TEST_COMMON")/prism-device.sh"
+source "$(dirname "$PRISM_DEVICE_TEST_COMMON")/ui.sh"
 require_device_test_environment
+
+# Opening PrismSpace in the main space and its entry page in the dual space puts nothing else in front
+# (foreground-conduct spec). The verdict rests on two facts only: the focused app (dumpsys window) and
+# the absence of a permission request launched by PrismSpace (dumpsys activity). Screenshots and
+# hierarchies are evidence; a hierarchy the tool cannot capture is reported, never a failure.
 
 readonly PRISM_PACKAGE="com.yzddmr6.prismspace"
 readonly MAIN_COMPONENT="$PRISM_PACKAGE/.MainActivity"
 readonly PROFILE_COMPONENT="$PRISM_PACKAGE/.settings.PrismSettingsActivity"
 readonly PROFILE_ID_FILE="$PRISM_DEVICE_SCENARIO_DIR/profile-id.txt"
-readonly REMOTE_HIERARCHY="/data/local/tmp/prismspace-release-gate-window.xml"
+# Long enough to cover one automatic connect after the main-space launch (about 1-2 s on the device).
+readonly OBSERVATION_SECONDS="${PRISM_UI_ENTRY_OBSERVATION_SECONDS:-6}"
+# PrismSpace's own no-UI steps: they show nothing and finish at once, so they may hold the focus for a
+# moment while the page underneath stays visible. Anything else in front is a failure.
+readonly NO_UI_STEPS='android/com\.android\.internal\.app\.(IntentForwarderActivity|ForwardIntentToManagedProfile)|com\.yzddmr6\.prismspace/(\.prism\.launch\.LaunchRelayActivity|\.shuttle\.ShuttleCarrierActivity)'
+UI_EVIDENCE_DIR="$PRISM_DEVICE_SCENARIO_DIR"
 
 focused_application() {
   device_adb shell dumpsys window \
@@ -22,67 +33,43 @@ wake_display() {
   prism_root_shell "wm dismiss-keyguard" >/dev/null
 }
 
-capture_observation() {
-  local name="$1"
-  local hierarchy_output="$PRISM_DEVICE_SCENARIO_DIR/$name-window.xml"
-  local screenshot_output="$PRISM_DEVICE_SCENARIO_DIR/$name-screen.png"
-
-  device_adb shell "uiautomator dump $REMOTE_HIERARCHY" >/dev/null
-  device_adb pull "$REMOTE_HIERARCHY" "$hierarchy_output" >/dev/null
-  prism_root_shell "rm -f $REMOTE_HIERARCHY" >/dev/null
-  require_nonempty_file "$hierarchy_output" "$name UI hierarchy"
-  grep -F '<hierarchy' "$hierarchy_output" >/dev/null || {
-    echo "$name UI hierarchy is malformed" >&2
+# Fails when a permission request launched by PrismSpace is alive in the activity stack.
+require_no_permission_request() {
+  local name="$1" activities="$PRISM_DEVICE_SCENARIO_DIR/$1-activities.txt"
+  device_adb shell dumpsys activity activities | prism_trim_cr > "$activities"
+  require_nonempty_file "$activities" "$name activity stack"
+  if awk -v pkg="$PRISM_PACKAGE" '
+      /^ *\* Hist/ { request = 0 }
+      /act=android\.content\.pm\.action\.REQUEST_PERMISSIONS|GrantPermissionsActivity/ { request = 1 }
+      request && index($0, "launchedFromPackage=" pkg) { found = 1 }
+      END { exit found ? 0 : 1 }' "$activities"; then
+    echo "$name: a permission request launched by PrismSpace is on the activity stack" >&2
     return 1
-  }
-
-  device_adb exec-out screencap -p > "$screenshot_output"
-  require_nonempty_file "$screenshot_output" "$name screenshot"
+  fi
 }
 
-capture_surface() {
-  local name="$1"
-  local expected_user="$2"
-  local activity_output="$PRISM_DEVICE_SCENARIO_DIR/$name-focused-app.txt"
-  focused_application > "$activity_output"
-  require_nonempty_file "$activity_output" "$name focused application"
-  grep -F "$PRISM_PACKAGE" "$activity_output" >/dev/null || {
-    echo "$name focused application is not PrismSpace: $(<"$activity_output")" >&2
+# Polls the focus for [seconds]: every sample is the expected PrismSpace page of [user] or one of
+# PrismSpace's no-UI steps; the last sample must be the expected page itself.
+require_focus_held() {
+  local name="$1" user="$2" component="$3" seconds="$4"
+  local samples="$PRISM_DEVICE_SCENARIO_DIR/$name-focus-samples.txt" sample deadline=$((SECONDS + seconds))
+  : > "$samples"
+  while :; do
+    sample="$(focused_application)"
+    printf '%s\t%s\n' "$SECONDS" "$sample" >> "$samples"
+    if [[ "$sample" == *" u$user $component "* ]]; then :
+    elif printf '%s' "$sample" | grep -E "$NO_UI_STEPS" >/dev/null; then :
+    else
+      echo "$name: focus left the PrismSpace page of user $user: $sample" >&2
+      return 1
+    fi
+    ((SECONDS < deadline)) || break
+    sleep 1
+  done
+  [[ "$sample" == *" u$user $component "* ]] || {
+    echo "$name: after ${seconds}s the focus is not the PrismSpace page of user $user: $sample" >&2
     return 1
   }
-  grep -E " u${expected_user} " "$activity_output" >/dev/null || {
-    echo "$name focused application is not user $expected_user: $(<"$activity_output")" >&2
-    return 1
-  }
-
-  capture_observation "$name"
-}
-
-dismiss_verified_permission_prompt_without_answering() {
-  local profile_id="$1"
-  local focused_output="$PRISM_DEVICE_SCENARIO_DIR/profile-permission-focused-app.txt"
-  local activities_output="$PRISM_DEVICE_SCENARIO_DIR/profile-permission-activities.txt"
-  local permission_package
-
-  focused_application > "$focused_output"
-  grep -E " u${profile_id} " "$focused_output" >/dev/null || {
-    echo "Profile first-launch surface belongs to another user: $(<"$focused_output")" >&2
-    return 1
-  }
-  device_adb shell dumpsys activity activities | prism_trim_cr > "$activities_output"
-  grep -F 'act=android.content.pm.action.REQUEST_PERMISSIONS' "$activities_output" >/dev/null || return 1
-  grep -F "launchedFromPackage=$PRISM_PACKAGE" "$activities_output" >/dev/null || return 1
-  grep -F "u${profile_id} $PROFILE_COMPONENT" "$activities_output" >/dev/null || return 1
-  permission_package="$(sed -n 's/.* u[0-9][0-9]* \([^/ ]*\)\/.*/\1/p' "$focused_output" | sed -n '1p')"
-  [[ "$permission_package" =~ ^[A-Za-z0-9._]+$ && "$permission_package" != "$PRISM_PACKAGE" ]] || {
-    echo "Cannot identify the verified permission-controller package" >&2
-    return 1
-  }
-
-  capture_observation profile-permission
-  printf '%s\n' "$permission_package" > "$PRISM_DEVICE_SCENARIO_DIR/permission-controller-package.txt"
-  prism_root_shell "am force-stop --user $profile_id $permission_package" >/dev/null
-  device_adb shell "am force-stop --user $profile_id $PRISM_PACKAGE" >/dev/null
 }
 
 precondition() {
@@ -104,20 +91,16 @@ execute() {
   device_adb shell "am force-stop --user 0 $PRISM_PACKAGE" >/dev/null
   device_adb shell "am start --user 0 -W -n $MAIN_COMPONENT" \
     | prism_trim_cr > "$PRISM_DEVICE_SCENARIO_DIR/parent-launch.txt"
-  sleep 1
-  capture_surface parent 0
+  require_focus_held parent 0 "$MAIN_COMPONENT" "$OBSERVATION_SECONDS"
+  require_no_permission_request parent
+  ui_capture_evidence parent
 
   device_adb shell "am force-stop --user $profile_id $PRISM_PACKAGE" >/dev/null
   device_adb shell "am start --user $profile_id -W -n $PROFILE_COMPONENT" \
     | prism_trim_cr > "$PRISM_DEVICE_SCENARIO_DIR/profile-launch.txt"
-  sleep 1
-  if ! focused_application | grep -F "$PRISM_PACKAGE" >/dev/null; then
-    dismiss_verified_permission_prompt_without_answering "$profile_id"
-    device_adb shell "am start --user $profile_id -W -n $PROFILE_COMPONENT" \
-      | prism_trim_cr > "$PRISM_DEVICE_SCENARIO_DIR/profile-relaunch.txt"
-    sleep 1
-  fi
-  capture_surface profile "$profile_id"
+  require_focus_held profile "$profile_id" "$PROFILE_COMPONENT" 3
+  require_no_permission_request profile
+  ui_capture_evidence profile
 }
 
 cleanup() {
@@ -127,17 +110,8 @@ cleanup() {
   device_adb shell "am force-stop --user 0 $PRISM_PACKAGE" >/dev/null || failed=1
   if [[ "$profile_id" =~ ^[0-9]+$ ]]; then
     device_adb shell "am force-stop --user $profile_id $PRISM_PACKAGE" >/dev/null || failed=1
-    if [[ -s "$PRISM_DEVICE_SCENARIO_DIR/permission-controller-package.txt" ]]; then
-      local permission_package
-      permission_package="$(<"$PRISM_DEVICE_SCENARIO_DIR/permission-controller-package.txt")"
-      if [[ "$permission_package" =~ ^[A-Za-z0-9._]+$ && "$permission_package" != "$PRISM_PACKAGE" ]]; then
-        prism_root_shell "am force-stop --user $profile_id $permission_package" >/dev/null || failed=1
-      else
-        failed=1
-      fi
-    fi
   fi
-  prism_root_shell "rm -f $REMOTE_HIERARCHY" >/dev/null || failed=1
+  prism_root_shell "rm -f $UI_REMOTE_XML" >/dev/null || failed=1
   return "$failed"
 }
 

@@ -8,6 +8,7 @@ import com.yzddmr6.prismspace.failure.Failure
 import com.yzddmr6.prismspace.failure.FailureAction
 import com.yzddmr6.prismspace.failure.FailureReason
 import com.yzddmr6.prismspace.mobile.R
+import com.yzddmr6.prismspace.prism.compose.nav.whenResumed
 import com.yzddmr6.prismspace.prism.compose.space.CreateSpaceResult
 import com.yzddmr6.prismspace.prism.compose.space.KnownSpace
 import com.yzddmr6.prismspace.prism.compose.space.OwnerFact
@@ -75,15 +76,21 @@ object ProvisioningFeedbackBridge {
     /** The privileged creation converged: say so, then hand over to the app shell. */
     @JvmStatic fun showCreateSuccess(activity: Activity) {
         AppFeedbackBus.emit(ActionFeedback(PrismLocale.wrap(activity).getString(R.string.lz_space_created), isError = false))
-        activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-        activity.finish()
+        // After the creation's wait: only while the setup screen is in front, else when the user is back (design D7).
+        whenResumed(activity, "create_success") {
+            activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            activity.finish()
+        }
     }
 
     /** The space was created and is still converging: said as progress; the app shell then shows its live state. */
     @JvmStatic fun showCreatePending(activity: Activity) {
         AppFeedbackBus.emit(ActionFeedback(PrismLocale.wrap(activity).getString(R.string.lz_space_action_pending), isError = false))
-        activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-        activity.finish()
+        // After the creation's wait: only while the setup screen is in front, else when the user is back (design D7).
+        whenResumed(activity, "create_pending") {
+            activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            activity.finish()
+        }
     }
 
     /** The tapped button's channel could not be obtained: say which; never fall back to the other. */

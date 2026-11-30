@@ -44,7 +44,8 @@ shift 2
 if [[ -n "${FAKE_ADB_UI_XML:-}" ]]; then
   # A screen frozen on one captured hierarchy, for the UI library's bounded-wait tests.
   case "$*" in
-    "shell uiautomator dump "*) cat "$FAKE_ADB_UI_XML"; exit 0 ;;
+    # FAKE_ADB_UI_ERROR: the tool fails the way HyperOS's uiautomator does ("null root node").
+    "shell uiautomator dump "*) if [[ -n "${FAKE_ADB_UI_ERROR:-}" ]]; then printf '%s\n' "$FAKE_ADB_UI_ERROR"; else cat "$FAKE_ADB_UI_XML"; fi; exit 0 ;;
     "exec-out screencap -p") printf 'PNG-FIXTURE'; exit 0 ;;
     "shell dumpsys activity activities") printf '  topResumedActivity=ActivityRecord{1 u0 fixture.app/.Main t1}\n'; exit 0 ;;
     "shell input tap "*|"shell input keyevent "*) exit 0 ;;

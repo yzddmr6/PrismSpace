@@ -1,5 +1,6 @@
 package com.yzddmr6.prismspace.settings.profile
 
+import com.yzddmr6.prismspace.prism.compose.nav.whenResumed
 import com.yzddmr6.prismspace.failure.Failure
 import com.yzddmr6.prismspace.failure.FailureReason
 import com.yzddmr6.prismspace.failure.failureDetail
@@ -92,6 +93,7 @@ object ProfileApkInstaller {
             DiagnosticLog.i(TAG, "profile apk install already running pkg=$pkg; tap ignored")
             return
         }
+        pending.host = com.yzddmr6.prismspace.util.Activities.findActivityFrom(context)?.let { java.lang.ref.WeakReference(it) }
         registerResultReceiver(appCtx)
         Thread {
             val safeBase = safeBases(label, pkg).first()
@@ -272,7 +274,11 @@ object ProfileApkInstaller {
         else @Suppress("UnspecifiedRegisterReceiverFlag") appCtx.registerReceiver(receiver, filter)
     }
 
-    /** Foreground confirm — the user just tapped 安装, so the app is foreground and BAL allows it. */
+    /**
+     * The system confirmation, ready after the session was written (an asynchronous wait): shown while the
+     * entry whose 安装 was tapped is in front, otherwise when the user is back on it (design D7). Without a
+     * known entry (it was never captured) it is shown at once, as before (logged by [whenResumed]).
+     */
     private fun confirm(c: Context, intent: Intent) {
         DiagnosticLog.i(TAG, "profile apk install pending user confirm")
         val packageName = intent.getStringExtra(EXTRA_PACKAGE)
@@ -280,23 +286,25 @@ object ProfileApkInstaller {
         val sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, pending?.sessionId ?: -1)
         @Suppress("DEPRECATION") val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
         confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { c.startActivity(confirm) }
-            .onSuccess {
-                // Marks the session as confirming (a dropped one is released on resume); the
-                // installer's identity is diagnostics only.
-                val installer = confirmInstallerLabel(c, confirm)
-                pending?.installerLabel = installer
-                pending?.pendingAt = SystemClock.elapsedRealtime()
-                DiagnosticLog.i(TAG, "profile apk install confirm launched installer=$installer sessionId=$sessionId")
-            }
-            .onFailure {
-                // issue #29: the confirmation page did not open; the user must see it, and the
-                // session is given up so the entry is not left busy.
-                runCatching { c.packageManager.packageInstaller.abandonSession(sessionId) }
-                packageName?.let { sessions.finish(it) }
-                FailureCenter.report(c, Failure(FailureReason.InstallerConfirmUnavailable, INSTALL_OPERATION, "pkg=$packageName " + it.failureDetail()),
-                    subject = pending?.label)
-            }
+        whenResumed(pending?.host?.get(), "install_confirm") {
+            runCatching { c.startActivity(confirm) }
+                .onSuccess {
+                    // Marks the session as confirming (a dropped one is released on resume); the
+                    // installer's identity is diagnostics only.
+                    val installer = confirmInstallerLabel(c, confirm)
+                    pending?.installerLabel = installer
+                    pending?.pendingAt = SystemClock.elapsedRealtime()
+                    DiagnosticLog.i(TAG, "profile apk install confirm launched installer=$installer sessionId=$sessionId")
+                }
+                .onFailure {
+                    // issue #29: the confirmation page did not open; the user must see it, and the
+                    // session is given up so the entry is not left busy.
+                    runCatching { c.packageManager.packageInstaller.abandonSession(sessionId) }
+                    packageName?.let { sessions.finish(it) }
+                    FailureCenter.report(c, Failure(FailureReason.InstallerConfirmUnavailable, INSTALL_OPERATION, "pkg=$packageName " + it.failureDetail()),
+                        subject = pending?.label)
+                }
+        }
     }
 
     private fun settle(c: Context, intent: Intent, status: Int) {

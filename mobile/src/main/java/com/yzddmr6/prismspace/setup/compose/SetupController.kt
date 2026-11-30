@@ -13,6 +13,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.annotation.StringRes
 import androidx.lifecycle.lifecycleScope
 import com.yzddmr6.prismspace.prism.compose.nav.SystemAppPickerPrompt
+import com.yzddmr6.prismspace.prism.compose.nav.whenResumed
 import com.yzddmr6.prismspace.MainActivity
 import com.yzddmr6.prismspace.analytics.DiagnosticLog
 import com.yzddmr6.prismspace.help.PrismHelp
@@ -256,10 +257,13 @@ class SetupController(
             // Ask which system apps to bring in before Home; the profile-side status decides if it is still due.
             SystemAppPickerPrompt.markExpected(activity, userId = null)
             DiagnosticLog.i(TAG, "Managed provisioning healthy reason=$reason; opening main activity")
-            activity.startActivity(Intent(activity, MainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            })
-            activity.finish()
+            // After the provisioning wait: only while the setup screen is in front, else when the user is back (design D7).
+            whenResumed(activity, "setup_finished") {
+                activity.startActivity(Intent(activity, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                })
+                activity.finish()
+            }
             return true
         }
 

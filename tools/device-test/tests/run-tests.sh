@@ -788,6 +788,28 @@ test_ui_hierarchy_selectors() {
   [[ "$texts" == *"危险区 | 删除双开空间 | 永久删除双开空间及其中所有分身的数据"* ]] || fail "visible texts: $texts"
 }
 
+test_ui_capture_evidence_without_hierarchy() {
+  local spaces="$UI_FIXTURES/spaces-dual-segment.xml"
+  local evidence="$TEMP_ROOT/ui-capture" output code
+  # Captured: screenshot and hierarchy, nothing reported.
+  output="$(with_ui_lib "$spaces" "$evidence/ok" ui_capture_evidence parent)"
+  code=$?
+  assert_eq "0" "$code" "capture exit" || return
+  assert_eq "" "$output" "nothing reported when captured" || return
+  [[ -s "$evidence/ok/parent-screen.png" ]] || { fail "screenshot missing"; return; }
+  assert_contains "$evidence/ok/parent-window.xml" "<hierarchy" || return
+  # Not captured: the tool's own error is kept, the screenshot too, and the caller does not fail.
+  output="$(FAKE_ADB_UI_ERROR='ERROR: null root node returned by UiTestAutomationBridge.' \
+    with_ui_lib "$spaces" "$evidence/missing" ui_capture_evidence profile)"
+  code=$?
+  assert_eq "0" "$code" "not-captured exit" || return
+  [[ "$output" == "hierarchy not captured: profile: ERROR: null root node returned by UiTestAutomationBridge."* ]] \
+    || { fail "not-captured report: $output"; return; }
+  assert_contains "$evidence/missing/profile-hierarchy-error.txt" "null root node" || return
+  [[ ! -e "$evidence/missing/profile-window.xml" ]] || { fail "an empty hierarchy file was left as evidence"; return; }
+  [[ -s "$evidence/missing/profile-screen.png" ]] || fail "screenshot not kept"
+}
+
 test_ui_bounded_wait_leaves_evidence() {
   local spaces="$UI_FIXTURES/spaces-dual-segment.xml"
   local evidence="$TEMP_ROOT/ui-wait" started code
@@ -916,6 +938,7 @@ run_test "published prepare" test_published_prepare_installs_previous_release
 run_test "published hash in both users" test_published_artifact_requires_hash_in_both_users
 run_test "published certificate pin" test_gate_rejects_unpinned_certificate_before_device
 run_test "UI hierarchy selectors" test_ui_hierarchy_selectors
+run_test "UI evidence without hierarchy" test_ui_capture_evidence_without_hierarchy
 run_test "UI bounded wait evidence" test_ui_bounded_wait_leaves_evidence
 run_test "UI label table" test_ui_label_table
 run_test "help and shell syntax" test_help_and_shell_syntax

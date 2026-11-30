@@ -258,11 +258,37 @@ ui_next_evidence() {
 
 # Dumps the current window hierarchy of the default display (all users' windows on it)
 # into the given host path.
+# On failure UI_DUMP_ERROR holds what the tool printed (for example "null root node returned by
+# UiTestAutomationBridge").
+UI_DUMP_ERROR=""
 ui_dump_to() {
-  local output="$1"
-  device_adb shell "uiautomator dump --windows $UI_REMOTE_XML >/dev/null 2>&1; cat $UI_REMOTE_XML; rm -f $UI_REMOTE_XML" \
-    | tr -d '\r' > "$output" 2>/dev/null || return 1
+  local output="$1" raw marker="<!--prism-ui-dump-->"
+  UI_DUMP_ERROR=""
+  raw="$(device_adb shell "uiautomator dump --windows $UI_REMOTE_XML 2>&1; echo '$marker'; cat $UI_REMOTE_XML 2>/dev/null; rm -f $UI_REMOTE_XML" \
+    | tr -d '\r')" || { UI_DUMP_ERROR="adb shell failed"; return 1; }
+  if [[ "$raw" == *"$marker"* ]]; then
+    printf '%s\n' "${raw#*"$marker"}" > "$output"
+    UI_DUMP_ERROR="${raw%%"$marker"*}"
+  else
+    printf '%s\n' "$raw" > "$output"
+    UI_DUMP_ERROR="$raw"
+  fi
   grep -F '<hierarchy' "$output" >/dev/null 2>&1
+}
+
+# Evidence of the current screen, never a verdict: "<name>-screen.png" and "<name>-window.xml" in
+# UI_EVIDENCE_DIR. A hierarchy the tool cannot capture is recorded as "<name>-hierarchy-error.txt"
+# (the tool's own output) and reported on stdout as "hierarchy not captured"; that alone does not
+# fail the caller. Fails only when not even the screenshot could be taken.
+ui_capture_evidence() {
+  local name="$1" dir="${UI_EVIDENCE_DIR:?UI_EVIDENCE_DIR is required}"
+  device_adb exec-out screencap -p > "$dir/$name-screen.png" 2>/dev/null
+  if ! ui_dump_to "$dir/$name-window.xml"; then
+    printf '%s\n' "${UI_DUMP_ERROR:-<no output>}" > "$dir/$name-hierarchy-error.txt"
+    rm -f "$dir/$name-window.xml"
+    echo "hierarchy not captured: $name: $(tr '\n' ' ' < "$dir/$name-hierarchy-error.txt" | cut -c1-200)"
+  fi
+  [[ -s "$dir/$name-screen.png" ]] || { echo "screenshot not captured: $name" >&2; return 1; }
 }
 
 ui_dump() {

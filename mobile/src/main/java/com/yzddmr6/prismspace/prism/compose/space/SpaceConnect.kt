@@ -38,12 +38,20 @@ interface ConnectPorts {
 const val CONNECT_OPERATION = "space.connect"
 
 /**
+ * How long the no-UI route waits for the connection to be read back before the next route (one
+ * handshake took about 1.1 s on the device). Reaching it means "not seen yet, try the next route",
+ * never "failed"; a handshake that completes after it is harmless — the connection fact still takes
+ * effect through the health listener, at worst the entry page was opened once more than needed.
+ */
+const val NO_UI_CONNECT_CAP_MS = 8_000L
+
+/**
  * The one way the Shuttle grant handshake is asked for from the main space (design D1). The handshake
  * needs a foreground activity in the dual space and nothing the user has to see, so the ladder is:
  *
  * 1. `no_ui`: the relay page, reached through the system cross-profile forwarder, runs the handshake and
- *    finishes. It holds only once the connection fact is read back ([awaitFact], capped by the existing
- *    action cap [SPACE_CONVERGENCE_CAP_MS]); not seen within the cap is "not yet", the next route's cue.
+ *    finishes. It holds only once the connection fact is read back ([awaitFact], capped by
+ *    [NO_UI_CONNECT_CAP_MS]); not seen within the cap is "not yet", the next route's cue.
  * 2. `entry_page`: the dual-space entry page, only when [allowPage] (the user tapped reconnect). Its
  *    effect is judged by the caller's own wait, never by the launch having returned.
  *
@@ -54,7 +62,7 @@ suspend fun connectSpace(
     allowPage: Boolean,
     userId: Int?,
     log: (String) -> Unit,
-    capMs: Long = SPACE_CONVERGENCE_CAP_MS,
+    capMs: Long = NO_UI_CONNECT_CAP_MS,
     pollMs: Long = SPACE_ACTION_POLL_MS,
     clock: WaitClock = WaitClock.System,
 ): LadderOutcome<ConnectRoute> {
