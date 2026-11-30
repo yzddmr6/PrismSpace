@@ -58,21 +58,14 @@ execute() {
     >> "$RESULT_FILE"
   prism_root_shell "pm uninstall $PRISM_TEST_PACKAGE" >/dev/null 2>&1 || true
   if prism_package_present 0 "$PRISM_PACKAGE"; then
-    local uninstall_output
-    uninstall_output="$(prism_root_shell "pm uninstall $PRISM_PACKAGE")"
-    printf '%s\n' "$uninstall_output" > "$PRISM_DEVICE_SCENARIO_DIR/uninstall.txt"
-    [[ "$uninstall_output" == *"Success"* ]] || {
-      echo "Uninstalling the debug lineage failed: $uninstall_output" >&2
-      return 1
-    }
+    prism_uninstall_after_profile_removal "$PRISM_PACKAGE" "$PRISM_DEVICE_SCENARIO_DIR"
     printf 'uninstalled=true\n' >> "$RESULT_FILE"
   fi
 
-  prism_root_shell "rm -f $REMOTE_PREVIOUS_APK" >/dev/null
+  prism_root_shell "rm -f $REMOTE_PREVIOUS_APK"
   device_adb push "$PRISM_RELEASE_PREVIOUS_APK" "$REMOTE_PREVIOUS_APK"
   local install_output
-  install_output="$(prism_root_shell "pm install $REMOTE_PREVIOUS_APK")"
-  printf '%s\n' "$install_output" > "$PRISM_DEVICE_SCENARIO_DIR/install-previous.txt"
+  install_output="$(prism_root_shell_recorded "$PRISM_DEVICE_SCENARIO_DIR/install-previous.txt" "pm install $REMOTE_PREVIOUS_APK")" || true
   [[ "$install_output" == *"Success"* ]] || {
     echo "Installing the previous published APK failed: $install_output" >&2
     return 1
@@ -92,7 +85,7 @@ execute() {
     return 1
   }
 
-  device_adb shell "rm -f $PRISM_RELEASE_PUBLISHED_DEVICE_PATH" >/dev/null
+  device_adb shell "rm -f $PRISM_RELEASE_PUBLISHED_DEVICE_PATH"
   device_adb push "$PRISM_RELEASE_PUBLISHED_APK" "$PRISM_RELEASE_PUBLISHED_DEVICE_PATH"
   local copied_hash
   copied_hash="$(device_adb shell "sha256sum $PRISM_RELEASE_PUBLISHED_DEVICE_PATH" | prism_trim_cr | awk '{print $1}')"
