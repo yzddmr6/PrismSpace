@@ -67,13 +67,7 @@ switch_lineage() {
 
   prism_remove_owned_profiles "$PRISM_PACKAGE" "$PRISM_DEVICE_SCENARIO_DIR"
   prism_root_shell "pm uninstall $PRISM_TEST_PACKAGE" >/dev/null 2>&1 || true
-  local uninstall_output
-  uninstall_output="$(prism_root_shell "pm uninstall $PRISM_PACKAGE")"
-  printf '%s\n' "$uninstall_output" > "$PRISM_DEVICE_SCENARIO_DIR/uninstall.txt"
-  [[ "$uninstall_output" == *"Success"* ]] || {
-    echo "Uninstalling the differently signed PrismSpace failed: $uninstall_output" >&2
-    return 1
-  }
+  prism_uninstall_after_profile_removal "$PRISM_PACKAGE" "$PRISM_DEVICE_SCENARIO_DIR"
   printf 'removed_profile_ids=%s\n' "$(tr '\n' ' ' < "$PRISM_DEVICE_SCENARIO_DIR/removed-profile-ids.txt" | sed 's/ $//')" \
     >> "$SWITCH_FILE"
   printf 'uninstalled=true\n' >> "$SWITCH_FILE"
@@ -84,8 +78,7 @@ switch_lineage() {
   printf 'verifier=%s\nfw_max_users=%s\n' "$verifier" "$max_users" >> "$SWITCH_FILE"
 
   local fresh_output
-  fresh_output="$(prism_root_shell "pm install -t $REMOTE_APK")"
-  printf '%s\n' "$fresh_output" > "$PRISM_DEVICE_SCENARIO_DIR/install-fresh.txt"
+  fresh_output="$(prism_root_shell_recorded "$PRISM_DEVICE_SCENARIO_DIR/install-fresh.txt" "pm install -t $REMOTE_APK")" || true
   [[ "$fresh_output" == *"Success"* ]] || {
     echo "Fresh candidate install failed: $fresh_output" >&2
     return 1
@@ -94,6 +87,7 @@ switch_lineage() {
   prism_install_test_driver 0 "$REMOTE_TEST_APK"
   local create_output="$PRISM_DEVICE_SCENARIO_DIR/create-driver.txt"
   prism_run_driver 0 "$CREATE_METHOD" "$create_output"
+  prism_fail_on_driver_failure "$create_output"
   local new_profile_id
   new_profile_id="$(prism_wait_for_healthy_owner \
     "$PRISM_PACKAGE" "$PRISM_DEVICE_SCENARIO_DIR/owners-after-create.txt" 300)"
@@ -128,8 +122,8 @@ execute() {
   prism_root_shell "rm -f $REMOTE_APK" >/dev/null
   device_adb push "$candidate" "$REMOTE_APK"
   local install_output
-  install_output="$(prism_root_shell "pm install -r -t $REMOTE_APK")"
-  printf '%s\n' "$install_output" > "$PRISM_DEVICE_SCENARIO_DIR/install.txt"
+  # pm exits non-zero on INSTALL_FAILED_UPDATE_INCOMPATIBLE; the output decides below.
+  install_output="$(prism_root_shell_recorded "$PRISM_DEVICE_SCENARIO_DIR/install.txt" "pm install -r -t $REMOTE_APK")" || true
 
   local profile_id lineage_switched
   profile_id="$(read_property "$BASELINE_FILE" profile_id)"

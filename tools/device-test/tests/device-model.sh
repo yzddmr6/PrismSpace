@@ -11,6 +11,13 @@
 #   pkg-probe      present when the PrismProbe fixture is installed in user 0
 #   profile-stale  optional: a hash the dual space reports instead (simulates a stale copy)
 #   next-user      next Android user id handed out by profile creation (default 11)
+#   owner-lag      optional: N. A removed user's PrismSpace profile-owner record outlives the
+#                  user for N device-policy reads (seen on HyperOS OS3.0.307); while any such
+#                  record is listed, uninstalling PrismSpace fails with
+#                  DELETE_FAILED_INTERNAL_ERROR
+#   stale-owners   "<user id> <reads left>" records kept by owner-lag
+#   uninstall-fails optional: uninstalling PrismSpace fails even with no owner record
+#   root-denied    optional: the profile-creation driver fails with RootDenied
 #   files/         files pushed to the device
 # Fixture "APKs" are text files with package=, cert=, versionCode=, versionName= lines.
 # Returns 99 for commands the model does not own.
@@ -27,6 +34,9 @@ readonly MODEL_STALE_PATH="/data/app/~~stale/com.yzddmr6.prismspace/base.apk"
 
 model_remove_user() {
   local d="$FAKE_ADB_DEVICE_DIR"
+  if [[ -f "$d/owner-lag" ]] && grep -Fx "$1" "$d/owners" >/dev/null 2>&1; then
+    printf '%s %s\n' "$1" "$(<"$d/owner-lag")" >> "$d/stale-owners"
+  fi
   grep -Fxv "$1" "$d/users" > "$d/users.tmp" || true
   mv "$d/users.tmp" "$d/users"
   grep -Fxv "$1" "$d/owners" > "$d/owners.tmp" || true
@@ -38,7 +48,7 @@ model_install() {
   local remote="${command##* }"
   local source
   source="$(model_file "$remote")"
-  [[ -f "$source" ]] || { echo "Failure [INSTALL_FAILED_INVALID_URI]"; return 0; }
+  [[ -f "$source" ]] || { echo "Failure [INSTALL_FAILED_INVALID_URI]"; return 1; }
   if [[ "$(model_prop "$source" package)" == "$MODEL_TEST" ]]; then
     : > "$d/pkg-test"
     echo "Success"
@@ -52,10 +62,10 @@ model_install() {
   local cert
   cert="$(model_prop "$source" cert)"
   if [[ -f "$d/pkg-prism" ]]; then
-    [[ " $command " == *" -r "* ]] || { echo "Failure [INSTALL_FAILED_ALREADY_EXISTS]"; return 0; }
+    [[ " $command " == *" -r "* ]] || { echo "Failure [INSTALL_FAILED_ALREADY_EXISTS]"; return 1; }
     if [[ "$(model_prop "$d/pkg-prism" cert)" != "$cert" ]]; then
       echo "Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package $MODEL_PRISM signatures do not match newer version; ignoring!]"
-      return 0
+      return 1
     fi
   fi
   {
@@ -117,14 +127,24 @@ device_model() {
         [[ -n "$user" ]] || continue
         printf '  Profile Owner (User %s): \n    admin=ComponentInfo{%s/.Admin}\n    package=%s\n' "$user" "$owner" "$owner"
       done < <(cat "$d/foreign-owners" 2>/dev/null)
+      local left
+      : > "$d/stale-owners.tmp"
+      while read -r user left; do
+        [[ -n "$user" ]] || continue
+        ((left > 0)) || continue
+        printf '  Profile Owner (User %s): \n    admin=ComponentInfo{%s/.Admin}\n    package=%s\n' "$user" "$MODEL_PRISM" "$MODEL_PRISM"
+        printf '%s %s\n' "$user" "$((left - 1))" >> "$d/stale-owners.tmp"
+      done < <(cat "$d/stale-owners" 2>/dev/null)
+      mv "$d/stale-owners.tmp" "$d/stale-owners"
       echo "  Admin Services:"
       ;;
     "am get-started-user-state "*)
       model_has_user "${cmd##* }" && echo "RUNNING_UNLOCKED" || echo "User is not started"
       ;;
     "pm path --user "*)
+      # Like the real pm: nothing printed and exit 1 when the package is absent.
       read -r _ _ _ user package <<<"$cmd"
-      model_has_user "$user" || return 0
+      model_has_user "$user" || return 1
       if [[ "$package" == "$MODEL_PRISM" && -f "$d/pkg-prism" ]]; then
         if [[ "$user" != "0" && -f "$d/profile-stale" ]]; then
           echo "package:$MODEL_STALE_PATH"
@@ -135,6 +155,8 @@ device_model() {
         echo "package:/data/app/~~fixture/$MODEL_TEST/base.apk"
       elif [[ "$package" == "$MODEL_PROBE" && "$user" == "0" && -f "$d/pkg-probe" ]]; then
         echo "package:/data/app/~~fixture/$MODEL_PROBE/base.apk"
+      else
+        return 1
       fi
       ;;
     "sha256sum "*)
@@ -161,8 +183,14 @@ device_model() {
         echo "Success"
       elif [[ ! -f "$d/pkg-prism" ]]; then
         echo "Failure [DELETE_FAILED_INTERNAL_ERROR]"
+        return 1
       elif [[ -s "$d/owners" ]]; then
         echo "Failure [DELETE_FAILED_DEVICE_POLICY_MANAGER]"
+        return 1
+      elif awk '$2 > 0 { found = 1 } END { exit !found }' "$d/stale-owners" 2>/dev/null ||
+           [[ -f "$d/uninstall-fails" ]]; then
+        echo "Failure [DELETE_FAILED_INTERNAL_ERROR]"
+        return 1
       else
         rm -f "$d/pkg-prism"
         echo "Success"
@@ -178,6 +206,12 @@ device_model() {
     "getprop fw.max_users") cat "$d/max-users" 2>/dev/null || echo "" ;;
     "setprop fw.max_users "*) printf '%s\n' "${cmd#setprop fw.max_users }" | tr -d '"' > "$d/max-users" ;;
     "am instrument "*"createProfileThroughProductionPath"*)
+      if [[ -f "$d/root-denied" ]]; then
+        # A fresh install has a new uid that the root manager has not granted (KernelSU).
+        printf '1) createProfileThroughProductionPath(com.yzddmr6.prismspace.device.ProfileLifecycleDriverTest)\n'
+        printf 'java.lang.AssertionError: Root channel resolution returned Unavailable(reason=RootDenied)\n\nFAILURES!!!\nTests run: 1,  Failures: 1\n'
+        return 0
+      fi
       local next
       next="$(cat "$d/next-user" 2>/dev/null || echo 11)"
       echo "$next" >> "$d/users"

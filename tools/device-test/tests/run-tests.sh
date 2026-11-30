@@ -678,6 +678,115 @@ test_owned_profile_removal_skips_foreign_users() {
   )
 }
 
+# Device policy keeps PrismSpace's profile-owner record of a removed user for a while (and
+# lists an older one, user 9, that was never cleaned up); uninstalling while any record is
+# listed fails. The prepare stage waits for both facts, then uninstalls exactly once, after
+# the last device-policy read.
+test_uninstall_waits_for_owner_records_to_clear() {
+  local case_root
+  case_root="$(new_device_case owner-lag debug)"
+  write_suite "$case_root" fixture-prepare published-previous-install
+  printf '3\n' > "$case_root/device/owner-lag"
+  printf '9 2\n' > "$case_root/device/stale-owners"
+  (
+    export_published_inputs "$case_root"
+    evidence="$case_root/evidence"
+    run_device_case "$case_root" fixture-prepare "$evidence" \
+      --allow-destructive --expected-fingerprint "$FIXTURE_FINGERPRINT" || { fail "prepare with lagging owner records failed"; exit 1; }
+    scenario="$evidence/scenarios/published-previous-install"
+    assert_eq "true" "$(property_of "$scenario/owner-release.txt" users_gone)" "users_gone" || exit 1
+    assert_eq "true" "$(property_of "$scenario/owner-release.txt" owner_records_gone)" "owner_records_gone" || exit 1
+    assert_contains "$scenario/uninstall.txt" "Success" || exit 1
+    assert_eq "0" "$(<"$scenario/uninstall.txt.exit-code")" "uninstall exit code" || exit 1
+    assert_contains "$scenario/previous-install.properties" "uninstalled=true" || exit 1
+    log="$case_root/fake-adb.log"
+    uninstall_line="$(grep -nF "pm\\ uninstall\\ com.yzddmr6.prismspace\\'" "$log" | cut -d: -f1)"
+    assert_eq "1" "$(printf '%s\n' "$uninstall_line" | grep -c .)" "PrismSpace uninstall attempts" || exit 1
+    # Removal reads device policy once; the lagging record of user 10 is listed for 3 more.
+    policy_reads_before="$(head -n "$uninstall_line" "$log" | grep -cF "dumpsys\\ device_policy")"
+    ((policy_reads_before >= 4)) || { fail "uninstall after only $policy_reads_before device-policy reads"; exit 1; }
+  )
+}
+
+# A driver that reports an explicit failure (here RootDenied after the lineage switch gave
+# PrismSpace a new uid) fails the stage at once with the driver's own line, not after the
+# bounded wait for a profile that cannot appear.
+test_driver_failure_is_reported_at_once() {
+  local case_root
+  case_root="$(new_device_case root-denied previous)"
+  write_suite "$case_root" fixture-deploy deploy-debug-candidate
+  : > "$case_root/device/root-denied"
+  local evidence="$case_root/evidence" started=$SECONDS
+  run_device_case "$case_root" fixture-deploy "$evidence" \
+    --allow-destructive --expected-fingerprint "$FIXTURE_FINGERPRINT"
+  assert_eq "1" "$?" "root-denied deploy exit" || return
+  ((SECONDS - started < 60)) || { fail "driver failure waited $((SECONDS - started))s"; return 1; }
+  assert_contains "$evidence/scenarios/deploy-debug-candidate/execute.stderr" \
+    "Root channel resolution returned Unavailable(reason=RootDenied)" || return
+  assert_not_contains "$evidence/scenarios/deploy-debug-candidate/execute.stderr" "No structurally healthy" || return
+}
+
+# `pm path` exits 1 for an absent package: on a device without PrismSpace the prepare stage
+# records the absence and installs the previous release instead of ending silently.
+test_published_prepare_without_prismspace() {
+  local case_root
+  case_root="$(new_device_case no-prism debug)"
+  write_suite "$case_root" fixture-prepare published-previous-install
+  rm -f "$case_root/device/pkg-prism"
+  printf '0\n' > "$case_root/device/users"
+  : > "$case_root/device/owners"
+  (
+    export_published_inputs "$case_root"
+    evidence="$case_root/evidence"
+    run_device_case "$case_root" fixture-prepare "$evidence" \
+      --allow-destructive --expected-fingerprint "$FIXTURE_FINGERPRINT" || { fail "prepare without PrismSpace failed"; exit 1; }
+    result="$evidence/scenarios/published-previous-install/previous-install.properties"
+    assert_contains "$result" "installed_path_before=" || exit 1
+    assert_eq "" "$(property_of "$result" installed_path_before)" "installed path before" || exit 1
+    assert_eq "$PRISM_RELEASE_PREVIOUS_SHA256" "$(property_of "$result" previous_installed_sha256)" "previous hash" || exit 1
+    assert_not_contains "$result" "uninstalled=true" || exit 1
+  )
+}
+
+# The wait is bounded and its failure names the fact that stayed false; nothing is uninstalled.
+# With both facts true, a failing uninstall leaves pm's output and fails once (no retry).
+test_uninstall_wait_and_failure_are_never_silent() {
+  local case_root
+  case_root="$(new_device_case owner-stuck debug)"
+  write_suite "$case_root" fixture-prepare published-previous-install
+  printf '1000000\n' > "$case_root/device/owner-lag"
+  (
+    export_published_inputs "$case_root"
+    evidence="$case_root/evidence"
+    PRISM_DEVICE_OWNER_RELEASE_TIMEOUT_SECONDS=2 run_device_case "$case_root" fixture-prepare "$evidence" \
+      --allow-destructive --expected-fingerprint "$FIXTURE_FINGERPRINT"
+    assert_eq "1" "$?" "stuck owner record exit" || exit 1
+    scenario="$evidence/scenarios/published-previous-install"
+    assert_contains "$scenario/execute.stderr" \
+      "Device policy still lists com.yzddmr6.prismspace as profile owner after 2s: users 10" || exit 1
+    assert_eq "true" "$(property_of "$scenario/owner-release.txt" users_gone)" "users_gone" || exit 1
+    assert_contains "$scenario/owner-release.txt" "owner_records_gone=false (profile owner of users: 10)" || exit 1
+    assert_not_contains "$case_root/fake-adb.log" "pm\\ uninstall\\ com.yzddmr6.prismspace\\'" || exit 1
+    assert_file_absent "$scenario/uninstall.txt" || exit 1
+  ) || return
+
+  case_root="$(new_device_case uninstall-fails debug)"
+  write_suite "$case_root" fixture-prepare published-previous-install
+  : > "$case_root/device/uninstall-fails"
+  (
+    export_published_inputs "$case_root"
+    evidence="$case_root/evidence"
+    run_device_case "$case_root" fixture-prepare "$evidence" \
+      --allow-destructive --expected-fingerprint "$FIXTURE_FINGERPRINT"
+    assert_eq "1" "$?" "failing uninstall exit" || exit 1
+    scenario="$evidence/scenarios/published-previous-install"
+    assert_contains "$scenario/uninstall.txt" "Failure [DELETE_FAILED_INTERNAL_ERROR]" || exit 1
+    assert_eq "1" "$(<"$scenario/uninstall.txt.exit-code")" "uninstall exit code" || exit 1
+    assert_contains "$scenario/execute.stderr" "failed with no profile-owner record left" || exit 1
+    assert_eq "1" "$(grep -cF "pm\\ uninstall\\ com.yzddmr6.prismspace\\'" "$case_root/fake-adb.log")" "uninstall attempts" || exit 1
+  )
+}
+
 # A stage that creates a dual space says so: a managed profile of user 0 owned by another
 # app fails its precondition before anything is changed; a vendor clone profile does not.
 test_foreign_managed_profile_fails_slot_precondition() {
@@ -993,6 +1102,10 @@ run_test "lineage switch authorization" test_deploy_switches_lineage_only_with_a
 run_test "in-place candidate update" test_deploy_updates_compatible_lineage_in_place
 run_test "published prepare" test_published_prepare_installs_previous_release
 run_test "owned removal skips foreign users" test_owned_profile_removal_skips_foreign_users
+run_test "uninstall waits for owner records" test_uninstall_waits_for_owner_records_to_clear
+run_test "uninstall wait and failure evidence" test_uninstall_wait_and_failure_are_never_silent
+run_test "published prepare without PrismSpace" test_published_prepare_without_prismspace
+run_test "driver failure reported at once" test_driver_failure_is_reported_at_once
 run_test "foreign managed profile slot" test_foreign_managed_profile_fails_slot_precondition
 run_test "published hash in both users" test_published_artifact_requires_hash_in_both_users
 run_test "published certificate pin" test_gate_rejects_unpinned_certificate_before_device

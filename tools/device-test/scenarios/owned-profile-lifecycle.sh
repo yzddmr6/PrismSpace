@@ -82,6 +82,7 @@ execute() {
     printf 'production_create_started=true\n' > "$PRISM_DEVICE_SCENARIO_DIR/creation-attempted.properties"
     prism_install_test_driver 0 "$REMOTE_TEST_APK"
     prism_run_driver 0 "$CREATE_METHOD" "$PRISM_DEVICE_SCENARIO_DIR/create-initial-driver.txt"
+    prism_fail_on_driver_failure "$PRISM_DEVICE_SCENARIO_DIR/create-initial-driver.txt"
     old_profile_id="$(prism_wait_for_healthy_owner \
       "$PRISM_PACKAGE" "$PRISM_DEVICE_SCENARIO_DIR/owners-after-initial-create.txt" 300)"
     if prism_driver_has_explicit_failure "$PRISM_DEVICE_SCENARIO_DIR/create-initial-driver.txt"; then
@@ -113,6 +114,7 @@ execute() {
   local create_output="$PRISM_DEVICE_SCENARIO_DIR/create-driver.txt"
   printf 'production_create_started=true\n' > "$PRISM_DEVICE_SCENARIO_DIR/creation-attempted.properties"
   prism_run_driver 0 "$CREATE_METHOD" "$create_output"
+  prism_fail_on_driver_failure "$create_output"
   local new_profile_id
   new_profile_id="$(prism_wait_for_healthy_owner \
     "$PRISM_PACKAGE" "$PRISM_DEVICE_SCENARIO_DIR/owners-after-create.txt" 300)"
@@ -191,6 +193,7 @@ recover_profile_if_needed() {
 
   prism_install_test_driver 0 "$REMOTE_TEST_APK" || return 1
   prism_run_driver 0 "$CREATE_METHOD" "$PRISM_DEVICE_SCENARIO_DIR/create-recovery-driver.txt"
+  prism_fail_on_driver_failure "$PRISM_DEVICE_SCENARIO_DIR/create-recovery-driver.txt" || return 1
   current_profile="$(prism_wait_for_healthy_owner \
     "$PRISM_PACKAGE" "$PRISM_DEVICE_SCENARIO_DIR/owners-cleanup-recreated.txt" 300)" || return 1
   printf '%s\n' "$current_profile" > "$PRISM_DEVICE_SCENARIO_DIR/recovery-profile-id.txt"
