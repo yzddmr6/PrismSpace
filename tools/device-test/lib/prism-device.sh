@@ -290,3 +290,34 @@ prism_package_facts() {
     }
   ' "$output_path"
 }
+
+# The PrismProbe test app in the main space is a gate fixture: deploy-debug-candidate puts it
+# there and leaves it; the user-layer smoke reuses it. Idempotent. Prints "present" when it was
+# already installed in user 0 and "installed" when this call built and installed it. Gradle
+# output goes to evidence_dir/gradle-probe.txt.
+readonly PRISM_PROBE_PACKAGE="com.yzddmr6.prismprobe"
+
+prism_ensure_probe_in_parent() {
+  local evidence_dir="$1"
+  if prism_package_present 0 "$PRISM_PROBE_PACKAGE"; then
+    echo present
+    return 0
+  fi
+  "$PRISM_DEVICE_REPOSITORY_ROOT/gradlew" -p "$PRISM_DEVICE_REPOSITORY_ROOT" --console=plain -q \
+    :probe:assembleDebug > "$evidence_dir/gradle-probe.txt" 2>&1 || {
+    echo "Building Probe debug failed; see $evidence_dir/gradle-probe.txt" >&2
+    return 1
+  }
+  local probe remote_apk="/data/local/tmp/prismspace-probe-fixture.apk"
+  probe="$(prism_find_single_apk "$PRISM_DEVICE_REPOSITORY_ROOT/probe/build/outputs/apk/debug" "Probe debug")" || return
+  prism_root_shell "rm -f $remote_apk" >/dev/null
+  device_adb push "$probe" "$remote_apk" >/dev/null || return
+  local output
+  output="$(prism_root_shell "pm install -r -t --user 0 $remote_apk")"
+  prism_root_shell "rm -f $remote_apk" >/dev/null
+  if [[ "$output" != *Success* ]] || ! prism_package_present 0 "$PRISM_PROBE_PACKAGE"; then
+    echo "Installing Probe in the main space failed: $output" >&2
+    return 1
+  fi
+  echo installed
+}

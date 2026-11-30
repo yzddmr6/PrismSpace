@@ -526,6 +526,8 @@ new_device_case() {
   write_fixture_apk "$outputs/debug/assembly-debug.apk" com.yzddmr6.prismspace debug 30 0.3.0-debug "$OTHER_CERT"
   write_fixture_apk "$outputs/androidTest/debug/assembly-debug-androidTest.apk" \
     com.yzddmr6.prismspace.test debug 1 1 "$OTHER_CERT"
+  write_fixture_apk "$case_root/probe/build/outputs/apk/debug/probe-debug.apk" \
+    com.yzddmr6.prismprobe debug 1 1 "$OTHER_CERT"
   write_fixture_apk "$case_root/release/PrismSpace-v0.2.1.apk" com.yzddmr6.prismspace release 21 0.2.1 "$PINNED_RELEASE_CERT"
   write_fixture_apk "$case_root/release/PrismSpace-v0.3.0.apk" com.yzddmr6.prismspace release 30 0.3.0 "$PINNED_RELEASE_CERT"
   write_fixture_apk "$case_root/release/Unpinned-v0.3.0.apk" com.yzddmr6.prismspace other 30 0.3.0 "$OTHER_CERT"
@@ -604,6 +606,15 @@ test_deploy_updates_compatible_lineage_in_place() {
   assert_file_absent "$scenario/lineage-switch.properties" || return
   assert_not_contains "$case_root/fake-adb.log" "pm uninstall com.yzddmr6.prismspace" || return
   assert_not_contains "$case_root/fake-adb.log" "pm remove-user" || return
+  assert_eq "installed" "$(property_of "$scenario/candidate.properties" probe_fixture)" "probe fixture" || return
+  assert_file_exists "$case_root/device/pkg-probe" || return
+
+  local again="$case_root/evidence-again"
+  run_device_case "$case_root" fixture-deploy "$again" \
+    --allow-destructive --expected-fingerprint "$FIXTURE_FINGERPRINT" || return
+  assert_eq "present" \
+    "$(property_of "$again/scenarios/deploy-debug-candidate/candidate.properties" probe_fixture)" "probe fixture kept" || return
+  assert_file_exists "$case_root/device/pkg-probe" || return
 }
 
 export_published_inputs() {

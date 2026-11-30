@@ -43,11 +43,12 @@ readonly MAIN_COMPONENT="$PRISM_PACKAGE/.MainActivity"
 readonly STEPS_FILE="$PRISM_DEVICE_SCENARIO_DIR/steps.tsv"
 readonly STATE_FILE="$PRISM_DEVICE_SCENARIO_DIR/state.properties"
 readonly REMOTE_APK="/data/local/tmp/prismspace-user-smoke.apk"
-readonly PROBE_PACKAGE="com.yzddmr6.prismprobe"
+readonly PROBE_PACKAGE="$PRISM_PROBE_PACKAGE"
 readonly PROBE_LABEL="PrismProbe"
 # Apps a clone may be made of, in order of preference: "<package> <launcher label>". The
 # label is typed into the app's search field, so it must be plain ASCII. When none is
-# installed in the main space, the project's Probe app is installed there and used.
+# installed in the main space, the project's Probe app (the shared gate fixture) is used,
+# installed there first when absent.
 readonly -a CLONE_CANDIDATES=("mark.via Via")
 
 # Every label the suite depends on. "app" rows are read from this checkout's values-zh
@@ -489,20 +490,19 @@ choose_clone_app() {
       return 0
     fi
   done
-  "$PRISM_DEVICE_REPOSITORY_ROOT/gradlew" -p "$PRISM_DEVICE_REPOSITORY_ROOT" --console=plain -q \
-    :probe:assembleDebug > "$STEP_DIR/gradle-probe.txt" 2>&1
-  local probe
-  probe="$(prism_find_single_apk "$PRISM_DEVICE_REPOSITORY_ROOT/probe/build/outputs/apk/debug" "Probe debug")"
-  prism_root_shell "rm -f $REMOTE_APK" >/dev/null
-  device_adb push "$probe" "$REMOTE_APK" >/dev/null
-  local output
-  output="$(prism_root_shell "pm install -r -t --user 0 $REMOTE_APK")"
-  prism_root_shell "rm -f $REMOTE_APK" >/dev/null
-  [[ "$output" == *Success* ]] || { step_fail probe_install_failed "installing Probe in the main space: $output"; return 1; }
+  local probe_result
+  probe_result="$(prism_ensure_probe_in_parent "$STEP_DIR" 2> "$STEP_DIR/probe-install.txt")" || {
+    step_fail probe_install_failed "$(tr '\n' ' ' < "$STEP_DIR/probe-install.txt")"
+    return 1
+  }
   CLONE_PACKAGE="$PROBE_PACKAGE"
   CLONE_LABEL="$PROBE_LABEL"
-  fact clone_source "probe installed into main space by the suite"
-  state_set probe_installed_by_suite true
+  if [[ "$probe_result" == "installed" ]]; then
+    fact clone_source "probe installed into main space by the suite"
+    state_set probe_installed_by_suite true
+  else
+    fact clone_source "probe already installed in main space"
+  fi
 }
 
 install_entry_ready() { ui_has "$1" "text=$(L entry_install)"; }

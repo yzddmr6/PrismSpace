@@ -10,7 +10,8 @@ require_device_test_environment
 # published-artifact stage) is replaced: its owned profiles are removed, PrismSpace is
 # uninstalled, the candidate is installed fresh, and one profile is created through the
 # production root path so the destructive lifecycle stage starts from a healthy profile.
-# Both branches require the gate's explicit destructive authorization.
+# Both branches require the gate's explicit destructive authorization. It also puts the
+# PrismProbe fixture in the main space when absent and leaves it there for later stages.
 
 readonly PRISM_PACKAGE="com.yzddmr6.prismspace"
 readonly REMOTE_APK="/data/local/tmp/prismspace-release-gate-candidate.apk"
@@ -175,6 +176,10 @@ execute() {
     echo "Candidate hash mismatch local=$local_hash installed=$installed_hash" >&2
     return 1
   }
+
+  local probe_fixture
+  probe_fixture="$(prism_ensure_probe_in_parent "$PRISM_DEVICE_SCENARIO_DIR")" || return
+  printf 'probe_fixture=%s\n' "$probe_fixture" >> "$PRISM_DEVICE_SCENARIO_DIR/candidate.properties"
 }
 
 cleanup() {
