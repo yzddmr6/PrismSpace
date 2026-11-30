@@ -36,6 +36,8 @@ precondition() {
   local installed_path
   installed_path="$(prism_package_path 0 "$PRISM_PACKAGE")"
   [[ -n "$installed_path" ]] || { echo "PrismSpace is not installed in parent" >&2; return 1; }
+  # A lineage switch creates a dual space, so the managed-profile slot must not be taken.
+  prism_require_no_foreign_managed_profile "$PRISM_PACKAGE" "$PRISM_DEVICE_SCENARIO_DIR"
 
   # A healthy owned profile is required for an in-place update; a lineage switch removes it.
   local owners="$PRISM_DEVICE_SCENARIO_DIR/owners-before.txt"
@@ -133,12 +135,13 @@ execute() {
   profile_id="$(read_property "$BASELINE_FILE" profile_id)"
   if [[ "$install_output" == *"Success"* ]]; then
     lineage_switched=false
-    # In place: either one running, unlocked PrismSpace-owned profile, or no managed
-    # profile at all (the state the user-layer smoke leaves; the lifecycle stage then
-    # creates one). A present but unhealthy profile is refused.
+    # In place: either one running, unlocked PrismSpace-owned profile, or no owned profile
+    # at all (the state the user-layer smoke leaves; the lifecycle stage then creates one).
+    # A present but unhealthy owned profile is refused.
     if [[ ! "$profile_id" =~ ^[0-9]+$ ]]; then
-      prism_capture_verbose_users "$PRISM_DEVICE_SCENARIO_DIR/users-after-install.txt"
-      if grep -E 'type=profile[.]MANAGED.*[(]parentId=0[)]' "$PRISM_DEVICE_SCENARIO_DIR/users-after-install.txt" >/dev/null; then
+      local owners_after="$PRISM_DEVICE_SCENARIO_DIR/owners-after-install.txt"
+      prism_capture_owners "$owners_after"
+      if [[ -n "$(prism_owned_profile_ids "$owners_after" "$PRISM_PACKAGE")" ]]; then
         echo "In-place update requires one running, unlocked PrismSpace-owned profile or none" >&2
         return 1
       fi

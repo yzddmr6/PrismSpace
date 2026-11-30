@@ -20,7 +20,9 @@ require_device_test_environment
 #   b-create     Home -> create -> start -> system wizard to its final page -> system-app
 #                picker (confirm) -> Home healthy; one enabled, running, unlocked managed
 #                profile of user 0 owned by PrismSpace
-#   c-clone      normal-mode clone through the dual-space install entry and the system
+#   b2-mode      Settings -> 权限模式 -> 普通模式 through the UI (the saved mode outlives
+#                earlier sessions); the mode found is recorded as mode_before
+#   c-clone     normal-mode clone through the dual-space install entry and the system
 #                package installer; package installed in the profile; listed in the app
 #   d-open       open from the Spaces tab; clone resumed in the profile; op=app.launch
 #   e-freeze     freeze from the action sheet (hidden/suspended on the host), then open
@@ -78,6 +80,12 @@ entry_install         | app | lz_pf_install
 entry_installed       | app~ | lz_pf_install_done_title
 sheet_open            | app | lz_app_launch
 sheet_freeze          | app | lz_app_freeze
+settings_general      | app | lz_set_group_general
+mode_row_normal       | app | lz_app_method_filesync_summary
+mode_row_enhanced     | app | lz_shell_enhanced_method
+mode_shizuku          | app | lz_mode_shizuku
+mode_root             | app | lz_mode_root
+mode_sheet_normal     | app | lz_set_mode_normal_summary
 settings_delete       | app | lz_set_delete_space_title
 delete_continue       | app | lz_app_continue_delete
 delete_confirm        | app | lz_app_permanently_delete
@@ -196,9 +204,17 @@ users_verbose() {
   device_adb shell cmd user list -v | prism_trim_cr
 }
 
+# Managed profiles of user 0 whoever owns them; diagnostics only.
 managed_profiles_of_parent() {
-  users_verbose | awk '/type=profile[.]MANAGED/ && /[(]parentId=0[)]/ {
-    sub(/^.*: id=/, ""); sub(/,.*$/, ""); print }'
+  prism_managed_profile_ids_of_parent <(users_verbose)
+}
+
+# PrismSpace-owned managed profiles of user 0 (the library's one definition). Other users,
+# such as the vendor clone profile, are never counted or touched.
+owned_profiles() {
+  local owners="$STEP_DIR/owners.txt"
+  prism_capture_owners "$owners" >/dev/null 2>&1 || return 1
+  prism_owned_profile_ids "$owners" "$PRISM_PACKAGE"
 }
 
 user_line() {
@@ -244,14 +260,12 @@ profile_package_installed() {
 # Prints the single PrismSpace-owned, enabled, running, unlocked managed profile of user 0.
 healthy_profile() {
   local -a ids=()
-  local id owners="$STEP_DIR/owners.txt"
-  while IFS= read -r id; do ids+=("$id"); done < <(managed_profiles_of_parent)
+  local id
+  while IFS= read -r id; do ids+=("$id"); done < <(owned_profiles)
   ((${#ids[@]} == 1)) || return 1
   id="${ids[0]}"
   [[ "$(user_line "$id")" != *DISABLED* ]] || return 1
   user_running_unlocked "$id" || return 1
-  prism_capture_owners "$owners" >/dev/null 2>&1 || return 1
-  [[ "$(prism_profile_owner_package "$owners" "$id")" == "$PRISM_PACKAGE" ]] || return 1
   printf '%s\n' "$id"
 }
 
@@ -340,8 +354,8 @@ delete_space_through_app() {
 require_home_not_created() {
   ui_tap 10 "last:text=$(L nav_home)" home
   ui_wait_for 30 "text=$(L home_not_created)" home-not-created
-  [[ -z "$(managed_profiles_of_parent)" ]] || {
-    step_fail profile_still_present "Home says not created but a managed profile of user 0 remains"
+  [[ -z "$(owned_profiles)" ]] || {
+    step_fail profile_still_present "Home says not created but a PrismSpace-owned profile remains"
     return 1
   }
   fact home "$(L home_not_created)"
@@ -411,19 +425,17 @@ step_reset() {
     device_adb shell am force-stop com.android.managedprovisioning >/dev/null
     fact stale_provisioning_wizard "force-stopped com.android.managedprovisioning before the run"
   fi
-  while IFS= read -r id; do ids+=("$id"); done < <(managed_profiles_of_parent)
+  # Only PrismSpace-owned profiles are ours to delete; the precondition already proved no one
+  # else holds the managed-profile slot.
+  while IFS= read -r id; do ids+=("$id"); done < <(owned_profiles)
   record_user_facts
-  fact managed_profiles_before "${ids[*]:-none}"
+  fact owned_profiles_before "${ids[*]:-none}"
   if ((${#ids[@]} > 1)); then
-    step_fail several_managed_profiles "expected at most one managed profile of user 0, found: ${ids[*]}"
+    step_fail several_owned_profiles "expected at most one PrismSpace-owned profile, found: ${ids[*]}"
     return 1
   fi
   if ((${#ids[@]} == 1)); then
     id="${ids[0]}"
-    [[ "$(prism_profile_owner_package "$STEP_DIR/owners.txt" "$id")" == "$PRISM_PACKAGE" ]] || {
-      step_fail foreign_managed_profile "managed profile $id is not owned by PrismSpace; refusing to touch it"
-      return 1
-    }
     if ! (delete_space_through_app "$id"); then
       # The app path failed: remove the space with root so later runs start clean, and
       # record this as a failed check.
@@ -476,6 +488,36 @@ step_create() {
   fact profile_owner "$PRISM_PACKAGE"
   fact home "$(L home_healthy)"
   state_set profile_id "$PROFILE_ID"
+  step_end
+}
+
+# Settings -> 权限模式 -> 普通模式, the way a user switches. The saved mode survives earlier
+# sessions (a Shizuku or Root choice would make step c take the privileged path), so the run
+# establishes it instead of assuming it; the mode found is recorded as mode_before.
+step_normal_mode() {
+  step_begin b2-mode "select 普通模式 under Settings -> 权限模式"
+  open_prism_fresh
+  ui_tap 10 "last:text=$(L nav_settings)" settings
+  # The 通用 group title sits right below the mode row: once it is on screen, so is the row.
+  # Tapping a group title does nothing.
+  ui_scroll_to_and_tap 30 "text=$(L settings_general)" mode-group
+  ui_wait_any 10 mode-row "text=$(L mode_row_normal)" "text=$(L mode_row_enhanced)"
+  local before=normal
+  if ((UI_MATCH_INDEX == 1)); then
+    if ui_has "$UI_LAST_XML" "text=$(L mode_shizuku)"; then before=shizuku
+    elif ui_has "$UI_LAST_XML" "text=$(L mode_root)"; then before=root
+    else before=enhanced-unknown
+    fi
+  fi
+  fact mode_before "$before"
+  state_set mode_before "$before"
+  if [[ "$before" != normal ]]; then
+    ui_tap 10 "text=$(L mode_row_enhanced)" mode-row-open
+    ui_tap 15 "text=$(L mode_sheet_normal)" mode-sheet-normal
+    ui_wait_gone 15 "text=$(L mode_sheet_normal)" mode-sheet-closed
+    ui_wait_for 15 "text=$(L mode_row_normal)" mode-row-normal
+  fi
+  fact mode_after normal
   step_end
 }
 
@@ -659,6 +701,9 @@ precondition() {
   [[ "$current_user" == "0" ]] || { echo "User-layer smoke requires parent user 0" >&2; return 1; }
   [[ "$(prism_root_shell id)" == uid=0* ]] || { echo "User-layer smoke requires root for host facts" >&2; return 1; }
   prism_package_present 0 "$PRISM_PACKAGE" || { echo "PrismSpace is not installed in user 0" >&2; return 1; }
+  # The run creates a dual space through the system wizard: the managed-profile slot of
+  # user 0 must not be held by anyone else (a vendor clone profile does not hold it).
+  prism_require_no_foreign_managed_profile "$PRISM_PACKAGE" "$PRISM_DEVICE_SCENARIO_DIR"
   ui_labels_load "$LABEL_TABLE" "$PRISM_DEVICE_REPOSITORY_ROOT"
   ui_labels_write "$PRISM_DEVICE_SCENARIO_DIR/labels.tsv"
   {
@@ -687,6 +732,7 @@ execute() {
   step_candidate
   step_reset
   step_create
+  step_normal_mode
   step_clone
   step_open
   step_freeze

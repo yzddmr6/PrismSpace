@@ -656,6 +656,52 @@ test_published_prepare_installs_previous_release() {
   )
 }
 
+# A vendor clone profile (999, not managed) and another app's work profile (12, managed but
+# not ours) are skipped by the removal helper: only PrismSpace's profile 10 is removed.
+test_owned_profile_removal_skips_foreign_users() {
+  local case_root
+  case_root="$(new_device_case foreign-users debug)"
+  write_suite "$case_root" fixture-prepare published-previous-install
+  printf '0\n10\n12\n999\n' > "$case_root/device/users"
+  printf '12 com.example.workapp\n' > "$case_root/device/foreign-owners"
+  printf '999 profile.CLONE\n' > "$case_root/device/user-types"
+  (
+    export_published_inputs "$case_root"
+    evidence="$case_root/evidence"
+    run_device_case "$case_root" fixture-prepare "$evidence" \
+      --allow-destructive --expected-fingerprint "$FIXTURE_FINGERPRINT" || { fail "prepare with foreign users failed"; exit 1; }
+    result="$evidence/scenarios/published-previous-install/previous-install.properties"
+    assert_eq "10" "$(property_of "$result" removed_profile_ids)" "removed profile" || exit 1
+    assert_eq "$(printf '0\n12\n999')" "$(<"$case_root/device/users")" "foreign users kept" || exit 1
+    assert_not_contains "$case_root/fake-adb.log" "remove-user 12" || exit 1
+    assert_not_contains "$case_root/fake-adb.log" "remove-user 999" || exit 1
+  )
+}
+
+# A stage that creates a dual space says so: a managed profile of user 0 owned by another
+# app fails its precondition before anything is changed; a vendor clone profile does not.
+test_foreign_managed_profile_fails_slot_precondition() {
+  local case_root
+  case_root="$(new_device_case foreign-slot previous)"
+  write_suite "$case_root" fixture-deploy deploy-debug-candidate
+  printf '0\n12\n999\n' > "$case_root/device/users"
+  : > "$case_root/device/owners"
+  printf '12 com.example.workapp\n' > "$case_root/device/foreign-owners"
+  printf '999 profile.CLONE\n' > "$case_root/device/user-types"
+  run_device_case "$case_root" fixture-deploy "$case_root/evidence" \
+    --allow-destructive --expected-fingerprint "$FIXTURE_FINGERPRINT"
+  assert_eq "1" "$?" "occupied slot exit" || return
+  assert_not_contains "$case_root/fake-adb.log" "pm remove-user" || return
+  assert_not_contains "$case_root/fake-adb.log" "pm uninstall" || return
+
+  rm -f "$case_root/device/foreign-owners"
+  printf '0\n999\n' > "$case_root/device/users"
+  run_device_case "$case_root" fixture-deploy "$case_root/evidence-clone-only" \
+    --allow-destructive --expected-fingerprint "$FIXTURE_FINGERPRINT" || { fail "a clone profile blocked deployment"; return 1; }
+  assert_eq "$(printf '0\n999\n11')" "$(<"$case_root/device/users")" "clone profile kept" || return
+  assert_not_contains "$case_root/fake-adb.log" "remove-user 999" || return
+}
+
 test_published_artifact_requires_hash_in_both_users() {
   local case_root
   case_root="$(new_device_case published-proof published)"
@@ -946,6 +992,8 @@ run_test "interruption cleanup" test_interruption_runs_cleanup
 run_test "lineage switch authorization" test_deploy_switches_lineage_only_with_authorization
 run_test "in-place candidate update" test_deploy_updates_compatible_lineage_in_place
 run_test "published prepare" test_published_prepare_installs_previous_release
+run_test "owned removal skips foreign users" test_owned_profile_removal_skips_foreign_users
+run_test "foreign managed profile slot" test_foreign_managed_profile_fails_slot_precondition
 run_test "published hash in both users" test_published_artifact_requires_hash_in_both_users
 run_test "published certificate pin" test_gate_rejects_unpinned_certificate_before_device
 run_test "UI hierarchy selectors" test_ui_hierarchy_selectors

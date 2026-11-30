@@ -3,6 +3,9 @@
 # fake-adb.sh when FAKE_ADB_DEVICE_DIR is set. State files in that directory:
 #   users          Android user ids, one per line (0 first)
 #   owners         user ids whose profile owner is PrismSpace
+#   foreign-owners optional: "<user id> <package>" profile owners that are not PrismSpace
+#   user-types     optional: "<user id> <type>" (default profile.MANAGED of parent 0), for
+#                  example "999 profile.CLONE" or "12 full.SECONDARY"
 #   pkg-prism      PrismSpace install: hash=, cert=, versionCode=, versionName=, installer=
 #   pkg-test       present when the instrumentation package is installed
 #   pkg-probe      present when the PrismProbe fixture is installed in user 0
@@ -92,10 +95,14 @@ device_model() {
     "cmd user list -v")
       local index=0
       while IFS= read -r user; do
+        local type
+        type="$(awk -v id="$user" '$1 == id { print $2; exit }' "$d/user-types" 2>/dev/null)"
         if [[ "$user" == "0" ]]; then
           printf '%s: id=0, user=Owner, type=full.SYSTEM, flags=ADMIN|FULL|PRIMARY (running)\n' "$index"
+        elif [[ "${type:-profile.MANAGED}" == profile.* ]]; then
+          printf '%s: id=%s, user=Work, type=%s, flags=PROFILE (parentId=0) (running)\n' "$index" "$user" "${type:-profile.MANAGED}"
         else
-          printf '%s: id=%s, user=Work, type=profile.MANAGED, flags=PROFILE (parentId=0) (running)\n' "$index" "$user"
+          printf '%s: id=%s, user=Other, type=%s, flags=FULL (running)\n' "$index" "$user" "$type"
         fi
         index=$((index + 1))
       done < "$d/users"
@@ -105,6 +112,11 @@ device_model() {
       while IFS= read -r user; do
         printf '  Profile Owner (User %s): \n    admin=ComponentInfo{%s/.Admin}\n    package=%s\n' "$user" "$MODEL_PRISM" "$MODEL_PRISM"
       done < "$d/owners"
+      local owner
+      while read -r user owner; do
+        [[ -n "$user" ]] || continue
+        printf '  Profile Owner (User %s): \n    admin=ComponentInfo{%s/.Admin}\n    package=%s\n' "$user" "$owner" "$owner"
+      done < <(cat "$d/foreign-owners" 2>/dev/null)
       echo "  Admin Services:"
       ;;
     "am get-started-user-state "*)

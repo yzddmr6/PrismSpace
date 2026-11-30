@@ -17,13 +17,6 @@ read_baseline() {
   sed -n "s/^$1=//p" "$BASELINE_FILE" | tail -n 1
 }
 
-# Managed profiles whose parent is user 0 (other users, such as a vendor clone profile,
-# are not managed profiles and are left alone).
-managed_profiles_of_parent() {
-  local users_verbose="$1"
-  awk '/type=profile[.]MANAGED/ && /[(]parentId=0[)]/ { sub(/^.*: id=/, ""); sub(/,.*$/, ""); print }' "$users_verbose"
-}
-
 current_structural_profile() {
   local owners_path="$1"
   prism_capture_owners "$owners_path" >/dev/null 2>&1 || return 1
@@ -45,23 +38,20 @@ precondition() {
   # Starts from one healthy PrismSpace-owned dual space, or from none (the user-layer smoke
   # stage before this one ends by deleting the space); in that case execute creates one
   # through the production root path first.
+  # The stage deletes and creates the dual space, so the managed-profile slot of user 0 must
+  # not be held by anyone else; other users (a vendor clone profile) are left alone.
+  prism_require_no_foreign_managed_profile "$PRISM_PACKAGE" "$PRISM_DEVICE_SCENARIO_DIR"
   local owners="$PRISM_DEVICE_SCENARIO_DIR/owners-before.txt"
-  local users_verbose="$PRISM_DEVICE_SCENARIO_DIR/users-before.txt"
   prism_capture_owners "$owners"
-  prism_capture_verbose_users "$users_verbose"
-  local -a managed=()
+  local -a owned=()
   local user_id profile_id=""
-  while IFS= read -r user_id; do managed+=("$user_id"); done < <(managed_profiles_of_parent "$users_verbose")
-  if ((${#managed[@]} == 1)); then
-    profile_id="$(prism_require_single_owned_profile "$owners" "$PRISM_PACKAGE")"
-    [[ "$profile_id" == "${managed[0]}" ]] || {
-      echo "The managed profile ${managed[0]} is not the PrismSpace-owned profile $profile_id" >&2
-      return 1
-    }
+  while IFS= read -r user_id; do owned+=("$user_id"); done < <(prism_owned_profile_ids "$owners" "$PRISM_PACKAGE")
+  if ((${#owned[@]} == 1)); then
+    profile_id="${owned[0]}"
     [[ "$(prism_user_state "$profile_id")" == "RUNNING_UNLOCKED" ]] || return 1
     prism_package_present "$profile_id" "$PRISM_PACKAGE" || return 1
-  elif ((${#managed[@]} != 0)); then
-    echo "Lifecycle authority requires at most one managed profile of user 0; found ${managed[*]}" >&2
+  elif ((${#owned[@]} != 0)); then
+    echo "Lifecycle authority requires at most one PrismSpace-owned profile; found ${owned[*]}" >&2
     return 1
   fi
 
@@ -184,15 +174,20 @@ recover_profile_if_needed() {
     return 1
   }
   local users_verbose="$PRISM_DEVICE_SCENARIO_DIR/users-before-recovery.txt"
+  local owners_recovery="$PRISM_DEVICE_SCENARIO_DIR/owners-before-recovery.txt"
   prism_capture_verbose_users "$users_verbose" || return 1
-  # Only managed profiles of user 0 are candidates; other users (a vendor clone profile)
-  # are never touched.
-  local user_id
+  prism_capture_owners "$owners_recovery" || return 1
+  # Candidates: managed profiles of user 0 owned by PrismSpace, or by nobody yet (this run's
+  # interrupted creation; the precondition proved the slot was not anyone else's). A profile
+  # owned by another package and every other kind of user are never touched.
+  local user_id owner
   while IFS= read -r user_id; do
+    owner="$(prism_profile_owner_package "$owners_recovery" "$user_id")"
+    [[ -z "$owner" || "$owner" == "$PRISM_PACKAGE" ]] || continue
     printf '%s\n' "$user_id" >> "$PRISM_DEVICE_SCENARIO_DIR/recovery-removal-candidates.txt"
     prism_root_shell "pm remove-user $user_id" >/dev/null || return 1
     prism_wait_for_user_absent "$user_id" 120 || return 1
-  done < <(managed_profiles_of_parent "$users_verbose")
+  done < <(prism_managed_profile_ids_of_parent "$users_verbose")
 
   prism_install_test_driver 0 "$REMOTE_TEST_APK" || return 1
   prism_run_driver 0 "$CREATE_METHOD" "$PRISM_DEVICE_SCENARIO_DIR/create-recovery-driver.txt"
