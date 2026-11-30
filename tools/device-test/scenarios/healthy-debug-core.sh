@@ -2,6 +2,7 @@
 set -euo pipefail
 
 source "${PRISM_DEVICE_TEST_COMMON:?}"
+source "$(dirname "$PRISM_DEVICE_TEST_COMMON")/prism-device.sh"
 require_device_test_environment
 
 readonly PRISM_PACKAGE="com.yzddmr6.prismspace"
@@ -44,20 +45,6 @@ content_shell() {
 read_baseline() {
   local key="$1"
   sed -n "s/^${key}=//p" "$BASELINE_FILE" | sed -n '1p'
-}
-
-profile_owner_package() {
-  local owners_file="$1"
-  local user_id="$2"
-  awk -v header="Profile Owner (User $user_id)" '
-    index($0, header) { in_owner = 1; next }
-    in_owner && /package=/ {
-      sub(/^.*package=/, "")
-      sub(/[[:space:]]+$/, "")
-      print
-      exit
-    }
-  ' "$owners_file"
 }
 
 find_single_apk() {
@@ -117,29 +104,12 @@ precondition() {
   fi
 
   local owners_file="$PRISM_DEVICE_SCENARIO_DIR/device-policy-owners.txt"
-  device_adb shell "dumpsys device_policy | sed -n '1,/^  Admin Services:/p'" \
-    | trim_cr > "$owners_file"
-  require_nonempty_file "$owners_file" "current device-policy owners"
-  # The device-policy dump can still list the owner of a user removed moments ago (seen on HyperOS
-  # right after the lifecycle stage); only users that exist count, as in prism_owned_profile_ids.
-  local live_users
-  live_users=" $(device_adb shell pm list users | trim_cr | sed -n 's/.*UserInfo{\([0-9][0-9]*\):.*/\1/p' | tr '\n' ' ') "
-  printf '%s\n' "$live_users" > "$PRISM_DEVICE_SCENARIO_DIR/live-users.txt"
-  local -a profile_ids=()
-  while IFS= read -r profile_id; do
-    [[ "$live_users" == *" $profile_id "* ]] && profile_ids+=("$profile_id")
-  done < <(sed -n 's/^  Profile Owner (User \([0-9][0-9]*\)):.*/\1/p' "$owners_file")
-  if ((${#profile_ids[@]} != 1)); then
-    echo "Expected exactly one managed profile owner, found ${#profile_ids[@]}" >&2
-    return 1
-  fi
-  local profile_id="${profile_ids[0]}"
-  local owner_package
-  owner_package="$(profile_owner_package "$owners_file" "$profile_id")"
-  if [[ "$owner_package" != "$PRISM_PACKAGE" ]]; then
-    echo "Profile $profile_id is owned by '$owner_package', not PrismSpace" >&2
-    return 1
-  fi
+  prism_capture_owners "$owners_file"
+  prism_capture_verbose_users "$PRISM_DEVICE_SCENARIO_DIR/users.txt"
+  # Users that are not PrismSpace-owned managed profiles of user 0 (a vendor clone profile,
+  # another app's work profile) are neither counted nor touched.
+  local profile_id
+  profile_id="$(prism_require_single_owned_profile "$owners_file" "$PRISM_PACKAGE")"
 
   local profile_state
   profile_state="$(device_adb shell "am get-started-user-state $profile_id" | trim_cr | tr -d '\n')"

@@ -48,19 +48,61 @@ prism_profile_owner_package() {
   ' "$owners_file"
 }
 
-# Only live Android users count: DevicePolicyManager can keep listing the owner of a user
-# that was already removed.
+# THE answer to "which Android users are PrismSpace-owned managed profiles of user 0"; every
+# helper that removes, counts or requires owned profiles goes through it. A user counts only
+# when (1) the device-policy dump names package_name as its profile owner, (2) the user exists
+# (DevicePolicyManager can keep listing the owner of a user that was already removed), and
+# (3) it is a managed profile of parent 0. Anything else (a vendor clone profile, another
+# app's work profile, a secondary user) is not ours: it is never counted and never removed.
+#   prism_owned_profile_ids <owners-file> <package> [<verbose-users-file>]
+# Without a verbose-users file the current `cmd user list -v` is read.
 prism_owned_profile_ids() {
   local owners_file="$1"
   local package_name="$2"
-  local user_id live_users
+  local users_verbose="${3:-}"
+  local users_text user_id live_users
+  if [[ -n "$users_verbose" ]]; then
+    users_text="$(<"$users_verbose")" || return
+  else
+    users_text="$(device_adb shell cmd user list -v | prism_trim_cr)" || return
+  fi
   live_users=" $(prism_user_ids | tr '\n' ' ') "
   while IFS= read -r user_id; do
     [[ "$live_users" == *" $user_id "* ]] || continue
+    prism_user_is_managed_profile_of_parent <(printf '%s\n' "$users_text") "$user_id" 0 || continue
     if [[ "$(prism_profile_owner_package "$owners_file" "$user_id")" == "$package_name" ]]; then
       printf '%s\n' "$user_id"
     fi
   done < <(sed -n 's/^  Profile Owner (User \([0-9][0-9]*\)):.*/\1/p' "$owners_file")
+}
+
+# Managed profiles of user 0, whoever owns them (nobody yet, PrismSpace or another app). For
+# diagnostics and the explicit slot precondition below; never a removal list by itself.
+prism_managed_profile_ids_of_parent() {
+  local users_verbose="$1"
+  awk '/type=profile[.]MANAGED/ && /[(]parentId=0[)]/ { sub(/^.*: id=/, ""); sub(/,.*$/, ""); print }' "$users_verbose"
+}
+
+# Explicit precondition of a stage that creates a dual space: Android allows one managed
+# profile per parent, so no managed profile of user 0 may belong to anyone but package_name.
+# Other kinds of users (vendor clone profiles, secondary users) do not occupy that slot.
+prism_require_no_foreign_managed_profile() {
+  local package_name="$1"
+  local evidence_dir="$2"
+  local owners="$evidence_dir/owners-slot.txt"
+  local users_verbose="$evidence_dir/users-slot.txt"
+  prism_capture_owners "$owners" || return
+  prism_capture_verbose_users "$users_verbose" || return
+  local owned user_id
+  local -a foreign=()
+  owned=" $(prism_owned_profile_ids "$owners" "$package_name" "$users_verbose" | tr '\n' ' ') "
+  while IFS= read -r user_id; do
+    [[ "$owned" == *" $user_id "* ]] || foreign+=("$user_id")
+  done < <(prism_managed_profile_ids_of_parent "$users_verbose")
+  if ((${#foreign[@]} != 0)); then
+    echo "The managed-profile slot of user 0 is occupied by a profile not owned by $package_name: ${foreign[*]}" >&2
+    return 1
+  fi
 }
 
 prism_require_single_owned_profile() {
@@ -241,8 +283,8 @@ prism_driver_has_explicit_failure() {
   grep -E 'FAILURES!!!|INSTRUMENTATION_STATUS_CODE: -2' "$1" >/dev/null 2>&1
 }
 
-# Removes every Android user other than parent 0, but only when each one is a managed
-# profile of parent 0 owned by the given package; otherwise it removes nothing. Removed
+# Removes every managed profile of user 0 owned by the given package (prism_owned_profile_ids)
+# and nothing else: users that are not ours are skipped silently and never removed. Removed
 # ids are recorded in "$evidence_dir/removed-profile-ids.txt".
 prism_remove_owned_profiles() {
   local package_name="$1"
@@ -252,18 +294,10 @@ prism_remove_owned_profiles() {
   prism_capture_owners "$owners" || return
   prism_capture_verbose_users "$users_verbose" || return
 
-  local -a owned=() removable=()
+  local -a removable=()
   local user_id
-  while IFS= read -r user_id; do owned+=("$user_id"); done < <(prism_owned_profile_ids "$owners" "$package_name")
-  while IFS= read -r user_id; do
-    [[ "$user_id" == "0" ]] && continue
-    if ! prism_user_is_managed_profile_of_parent "$users_verbose" "$user_id" 0 ||
-       [[ " ${owned[*]} " != *" $user_id "* ]]; then
-      echo "Refusing to remove Android user $user_id: not a $package_name-owned managed profile of user 0" >&2
-      return 1
-    fi
-    removable+=("$user_id")
-  done < <(prism_user_ids)
+  while IFS= read -r user_id; do removable+=("$user_id"); done \
+    < <(prism_owned_profile_ids "$owners" "$package_name" "$users_verbose")
 
   : > "$evidence_dir/removed-profile-ids.txt" || return
   for user_id in "${removable[@]}"; do
